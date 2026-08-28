@@ -79,7 +79,7 @@ export default function OnboardingContacts() {
         body: {
           name: draft.name.trim(),
           business_name: draft.businessName.trim(),
-          business_type: draft.businessType,
+          business_types: draft.businessTypes,
           city: draft.city.trim(),
           state: draft.state,
           commodity_ids: draft.commodityIds,

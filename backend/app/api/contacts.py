@@ -111,7 +111,7 @@ async def mutual_contacts(user: User = Depends(get_current_user)):
             {
                 "id": str(business["_id"]),
                 "business_name": business["business_name"],
-                "business_type": business["business_type"],
+                "business_types": business.get("business_types", []),
                 "city": business.get("city"),
                 "state": business.get("state"),
                 "initials": business.get("initials"),

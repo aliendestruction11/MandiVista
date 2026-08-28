@@ -23,7 +23,7 @@ export type MvUser = {
 export type MvBusiness = {
   id: string;
   business_name: string;
-  business_type: string;
+  business_types: string[];
   city: string;
   state: string;
   verification_status: string;

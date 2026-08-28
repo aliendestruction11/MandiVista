@@ -30,7 +30,7 @@ async def ensure_indexes() -> None:
     await db.business_profiles.create_index("owner_user_id")
     await db.business_profiles.create_index("verification_status")
     await db.business_profiles.create_index([("business_name", "text"), ("overview", "text")])
-    await db.business_profiles.create_index([("state", 1), ("business_type", 1)])
+    await db.business_profiles.create_index([("state", 1), ("business_types", 1)])
 
     await db.business_contacts.create_index("business_id")
     await db.business_contacts.create_index("mobile")

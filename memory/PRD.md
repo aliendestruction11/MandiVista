@@ -211,6 +211,10 @@ returning-user path, back navigation with state retention, sticky filter chip ro
 loading/empty/error states. Reports: `/app/test_reports/iteration_1.json`, `iteration_2.json`.
 
 **Bugs found and fixed during Batch 1**
+- Business Type is now a **multi-select** (user request): a business can be Trader + Exporter +
+  Processor simultaneously. `business_profiles.business_types` is an array, the compound index and
+  the Connect business-type counts query the array, `POST /onboarding` requires at least one type
+  (400 if empty, 422 for an unknown type), and the step-2 UI shows a live "N selected" count.
 - CRITICAL: `POST /auth/refresh` returned 500 (DuplicateKeyError) when two refresh tokens were
   minted in the same second — fixed with a `jti` claim.
 - Login showed no inline error for an invalid mobile because Continue was disabled — validation

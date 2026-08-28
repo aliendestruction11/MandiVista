@@ -63,7 +63,7 @@ class RefreshToken(BaseDocument):
 class BusinessProfile(BaseDocument):
     owner_user_id: PyObjectId
     business_name: str
-    business_type: BusinessType
+    business_types: list[BusinessType] = Field(default_factory=list)
     city: str
     state: str
     address: Optional[str] = None
@@ -326,7 +326,7 @@ class RefreshIn(BaseModel):
 class OnboardingIn(BaseModel):
     name: str
     business_name: str
-    business_type: BusinessType
+    business_types: list[BusinessType] = Field(default_factory=list)
     city: str
     state: str
     commodity_ids: list[str] = Field(default_factory=list)

@@ -38,7 +38,7 @@ async def business_types():
     out = []
     for bt in BUSINESS_TYPES:
         count = await db.business_profiles.count_documents(
-            {"business_type": bt["key"], "is_published": True}
+            {"business_types": bt["key"], "is_published": True}
         )
         out.append({**bt, "count": count})
     return {"business_types": out}

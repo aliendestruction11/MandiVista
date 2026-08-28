@@ -44,6 +44,13 @@ export default function OnboardingBusinessType() {
     load();
   }, []);
 
+  const toggle = (key: string) => {
+    const next = draft.businessTypes.includes(key)
+      ? draft.businessTypes.filter((item) => item !== key)
+      : [...draft.businessTypes, key];
+    update({ businessTypes: next });
+  };
+
   return (
     <OnboardingStep
       testID="onboarding-business-type"
@@ -51,7 +58,7 @@ export default function OnboardingBusinessType() {
       totalSteps={ONBOARDING_STEPS}
       title={t("onb.type.title")}
       subtitle={t("onb.type.subtitle")}
-      ctaDisabled={!draft.businessType}
+      ctaDisabled={draft.businessTypes.length === 0}
       onContinue={() => router.push("/onboarding/location")}
     >
       {loading ? (
@@ -69,14 +76,17 @@ export default function OnboardingBusinessType() {
         </View>
       ) : (
         <View style={styles.list}>
+          <Text testID="business-type-selected-count" style={styles.count}>
+            {draft.businessTypes.length} {t("onb.type.selected")}
+          </Text>
           {types.map((type) => (
             <SelectChip
               key={type.key}
               testID={`business-type-${type.key}`}
               label={lang === "hi" ? type.label_hi : type.label}
               icon={type.icon}
-              selected={draft.businessType === type.key}
-              onPress={() => update({ businessType: type.key })}
+              selected={draft.businessTypes.includes(type.key)}
+              onPress={() => toggle(type.key)}
             />
           ))}
         </View>
@@ -87,6 +97,7 @@ export default function OnboardingBusinessType() {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
+  count: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
   stateBlock: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxl },
   stateText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
   retry: { fontFamily: fonts.bold, fontSize: 14, color: colors.brand, paddingVertical: spacing.sm },

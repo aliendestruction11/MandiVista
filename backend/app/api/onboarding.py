@@ -41,13 +41,15 @@ async def complete_onboarding(payload: OnboardingIn, user: User = Depends(get_cu
         raise HTTPException(status_code=400, detail="Please enter your name")
     if not payload.business_name.strip():
         raise HTTPException(status_code=400, detail="Please enter your business name")
+    if not payload.business_types:
+        raise HTTPException(status_code=400, detail="Select at least one business type")
 
     existing = await db.business_profiles.find_one({"owner_user_id": user.id})
 
     profile = BusinessProfile(
         owner_user_id=user.id,
         business_name=payload.business_name.strip(),
-        business_type=payload.business_type,
+        business_types=payload.business_types,
         city=payload.city.strip(),
         state=payload.state.strip(),
         primary_contact_name=payload.name.strip(),
@@ -119,7 +121,7 @@ async def complete_onboarding(payload: OnboardingIn, user: User = Depends(get_cu
         AnalyticsEvent(
             user_id=user.id,
             event="onboarding_completed",
-            props={"business_type": payload.business_type, "state": payload.state},
+            props={"business_types": payload.business_types, "state": payload.state},
         ).to_mongo()
     )
 
@@ -177,7 +179,7 @@ async def _public_business(business_id: str) -> dict | None:
     return {
         "id": profile.id,
         "business_name": profile.business_name,
-        "business_type": profile.business_type,
+        "business_types": profile.business_types,
         "city": profile.city,
         "state": profile.state,
         "address": profile.address,

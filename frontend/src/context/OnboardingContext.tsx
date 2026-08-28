@@ -3,7 +3,7 @@ import React, { createContext, useContext, useMemo, useState } from "react";
 export type OnboardingDraft = {
   name: string;
   businessName: string;
-  businessType: string;
+  businessTypes: string[];
   state: string;
   city: string;
   commodityIds: string[];
@@ -13,7 +13,7 @@ export type OnboardingDraft = {
 const EMPTY: OnboardingDraft = {
   name: "",
   businessName: "",
-  businessType: "",
+  businessTypes: [],
   state: "",
   city: "",
   commodityIds: [],

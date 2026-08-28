@@ -58,7 +58,8 @@ const dictionary = {
     "onb.profile.businessPh": "e.g. Laxmi Traders",
 
     "onb.type.title": "What is your business?",
-    "onb.type.subtitle": "Pick the one that describes your primary activity.",
+    "onb.type.subtitle": "Select every activity your business does — you can pick more than one.",
+    "onb.type.selected": "selected",
 
     "onb.location.title": "Where do you operate?",
     "onb.location.subtitle": "Buyers and sellers find you by location.",
@@ -158,7 +159,8 @@ const dictionary = {
     "onb.profile.businessPh": "जैसे लक्ष्मी ट्रेडर्स",
 
     "onb.type.title": "आपका व्यवसाय क्या है?",
-    "onb.type.subtitle": "अपनी मुख्य गतिविधि चुनें।",
+    "onb.type.subtitle": "अपनी सभी गतिविधियाँ चुनें — आप एक से अधिक चुन सकते हैं।",
+    "onb.type.selected": "चयनित",
 
     "onb.location.title": "आप कहाँ कार्य करते हैं?",
     "onb.location.subtitle": "खरीदार और विक्रेता आपको स्थान से खोजते हैं।",
