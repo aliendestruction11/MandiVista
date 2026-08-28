@@ -1,0 +1,180 @@
+{
+  "app_name": "MandiVista",
+  "personality": "1 iOS-Native Clean (Premium B2B override)",
+  "personality_one_liner": "A premium, professional market-intelligence tool designed for clarity, trust, and frictionless commodity trading.",
+  "color": {
+    "surface": "#F8FAFC",
+    "onSurface": "#0B1F3A",
+    "surfaceSecondary": "#FFFFFF",
+    "onSurfaceSecondary": "#0B1F3A",
+    "surfaceTertiary": "#F1F5F9",
+    "onSurfaceTertiary": "#64748B",
+    "surfaceInverse": "#0B1F3A",
+    "onSurfaceInverse": "#FFFFFF",
+    "brand": "#0F6B3A",
+    "brandPrimary": "#0F6B3A",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#D4A017",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#22A06B",
+    "onBrandTertiary": "#FFFFFF",
+    "success": "#22A06B",
+    "onSuccess": "#FFFFFF",
+    "warning": "#D4A017",
+    "onWarning": "#FFFFFF",
+    "error": "#EF4444",
+    "onError": "#FFFFFF",
+    "info": "#3B82F6",
+    "onInfo": "#FFFFFF",
+    "border": "#E2E8F0",
+    "borderStrong": "#CBD5E1",
+    "divider": "#F1F5F9",
+    "priceUp": "#22A06B",
+    "priceDown": "#EF4444",
+    "textMuted": "#94A3B8"
+  },
+  "typography": {
+    "displayFontFamily": "Plus Jakarta Sans",
+    "textFontFamily": "Plus Jakarta Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous vertical breathing room for B2B readability; single-focus layout per screen in onboarding.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 10,
+    "lg": 16,
+    "pill": 999
+  },
+  "shadow_tier": 1,
+  "navigation": "stack_only_for_batch_1_bottom_tabs_for_later",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": [
+      "Use subtle frosted overlays only for future sticky headers or bottom sheets"
+    ],
+    "dont's": [
+      "Avoid glass in core Batch 1 input forms and basic cards to maintain high-contrast B2B legibility"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Splash",
+      "purpose": "Boot screen establishing trust via premium branding and core value pillars.",
+      "states": {
+        "loading": "Determinate progress bar 'Preparing MandiVista for you...'",
+        "empty": "N/A",
+        "error": "Generic retry if initial config fails to fetch"
+      },
+      "layout": "Off-white background (#F8FAFC) with faint dotted map top and layered pale-green waves bottom. Centered M logo, MandiVista wordmark, hairline divider with gold diamond, three-line tagline. Below: single row of five white cards (shadow_tier 1) showing features. Bottom: green determinate progress bar."
+    },
+    {
+      "name": "Login",
+      "purpose": "Phone number entry and social auth entrypoint.",
+      "states": {
+        "loading": "Button shows loading spinner upon 'Continue' tap.",
+        "empty": "N/A",
+        "error": "Inline red text below input for invalid phone numbers."
+      },
+      "layout": "Matches Splash background and header (logo + tagline). Bold 'Welcome to MandiVista'. White rounded input row (56pt) with +91 selector. 64pt deep-green 'Continue' button (10px radius). Divider. Social buttons (Google/Apple). Green tinted 100% secure badge strip. Bottom: Sign up link."
+    },
+    {
+      "name": "OTP Verification",
+      "purpose": "Secure 6-digit code entry with auto-advance and countdown.",
+      "states": {
+        "loading": "Button disabled with spinner during backend validation.",
+        "empty": "N/A",
+        "error": "Inputs shake/highlight red; text 'That code has expired or is incorrect.'."
+      },
+      "layout": "Matches Splash background. Back chevron top-left. Title 'Verify your number'. Subtitle showing masked phone (+91 98XXX XXXX). Six large square input boxes (borderStrong outline, brandPrimary border on focus). Auto-submits on 6th digit. Below: 'Resend code in 00:45'."
+    },
+    {
+      "name": "Onboarding Setup",
+      "purpose": "Progressive multi-step business profile builder.",
+      "states": {
+        "loading": "Skeleton UI between steps if network needed; otherwise instant.",
+        "empty": "N/A",
+        "error": "Validation error text below incomplete fields."
+      },
+      "layout": "Clean white background. Top thin progress bar. Single-focus rule: Step 1 (Name & Business), Step 2 (Business Type chips), Step 3 (City/State), Step 4 (Commodities grid). Always use single-column layout. Sticky 64pt Continue button pinned at thumb zone (bottom) above safe area."
+    },
+    {
+      "name": "Contact Permission Explainer",
+      "purpose": "Contextually prime the user before requesting OS-level contact access.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "If denied permanently, show 'Open Settings' button."
+      },
+      "layout": "Centered illustration/icon representing network. Title 'Find Mutual Contacts'. Body explaining privacy and value. Deep-green 'Allow Access' button (primary) and 'Not Now' ghost button (secondary) below."
+    },
+    {
+      "name": "Pending Verification",
+      "purpose": "Confirmation that account is created and user can enter the app immediately.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Success state. Large green checkmark. Title 'Profile Submitted'. Body 'Your business profile is under review by our team. In the meantime, you can start exploring MandiVista.' 64pt 'Explore Market' primary button."
+    }
+  ],
+  "images": {
+    "background_map_watermark": {
+      "url": "LOCAL_SVG",
+      "alt": "Use react-native-svg for performant rendering of a dotted map vector. Do not use an image asset for low-end Android performance."
+    },
+    "background_waves": {
+      "url": "LOCAL_SVG",
+      "alt": "Use react-native-svg layered paths with subtle opacity for the pale-green bottom waves."
+    },
+    "brand_logo": {
+      "url": "LOCAL_SVG",
+      "alt": "Provide as an SVG component (MandiVista_Logo.svg) comprising the deep-green 'M' bars and gold arrow for maximum crispness across pixel densities."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use Personality 1 (iOS-Native Clean) but strictly deeply themed to the MandiVista brand colors (Deep Green #0F6B3A, Gold #D4A017, Navy #0B1F3A, Off-white #F8FAFC). Ensure a premium B2B feel.",
+    "The user-provided screen descriptions for Splash and Login are the absolute visual source of truth. Layout structure, 64pt buttons with 10px radius, 56pt inputs, and centered logo lockups must be perfectly replicated.",
+    "For the Splash, Login, and OTP screens, render the background dotted-map watermark and bottom waves using react-native-svg. This guarantees clarity and high performance on low-end Android targets without pixelation.",
+    "The logo must be built as a robust SVG component to ensure flawless scaling and brand consistency (M shape bars + upward gold arrow).",
+    "OTP Screen Implementation: Adopt the 'invisible' standard. Use a 6-box layout equipped with 'textContentType=\"oneTimeCode\"' (iOS) and 'autoComplete=\"sms-otp\"' (Android). Display the masked phone number (e.g., +91 98XXX XXXX) above the inputs to build trust. Provide a live countdown timer for the resend function.",
+    "Onboarding Flow Implementation: Follow the 'Single-Focus Rule' (one primary question per step). Ensure all step views have a top determinate progress bar and utilize sticky 64pt thumb-zone buttons for 'Continue'. Before requesting OS-level contact permissions, show a dedicated primer screen explaining the 'Mutual Contacts' feature.",
+    "Strictly avoid any farming tropes, rustic styles, or generic AI aesthetics. Keep typography crisp using Plus Jakarta Sans.",
+    "Prepare the codebase for future Batch compatibility: Tokens for price movement semantics (#22A06B up, #EF4444 down) and the 5-item tab bar structure are set but will be implemented in subsequent phases."
+  ],
+  "haptics": {
+    "button_press": "impactLight",
+    "otp_success": "notificationSuccess",
+    "otp_error": "notificationError",
+    "onboarding_step_complete": "impactMedium",
+    "onboarding_progress_tick": "selection"
+  }
+}

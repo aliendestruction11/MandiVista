@@ -1,24 +1,28 @@
 {
   "expo": {
-    "name": "frontend",
+    "name": "MandiVista",
     "slug": "frontend",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
-    "userInterfaceStyle": "automatic",
+    "scheme": "mandivista",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.marketdata.gciw32"
+      "bundleIdentifier": "com.emergent.marketdata.gciw32",
+      "infoPlist": {
+        "NSContactsUsageDescription": "Match contacts to find mutual business connections"
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#F8FAFC"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.marketdata.gciw32"
+      "package": "com.emergent.marketdata.gciw32",
+      "permissions": ["android.permission.READ_CONTACTS"]
     },
     "web": {
       "bundler": "metro",
@@ -27,13 +31,20 @@
     },
     "plugins": [
       "expo-router",
+      "expo-font",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Match contacts to find mutual business connections"
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-image.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#F8FAFC"
         }
       ]
     ],

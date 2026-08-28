@@ -1,0 +1,80 @@
+{
+  "summary": "Batch 1 first-pass testing. Backend: 25/27 pytest tests PASSED, 1 SKIPPED (8-per-hour rate limit — deferred, too slow to run in CI; cooldown behaviour confirmed instead), and 1 CRITICAL FAILURE — POST /api/auth/refresh returns HTTP 500 (DuplicateKeyError on refresh_tokens.token_hash unique index) when called within the same second as login. Root cause: JWT `iat`/`exp` claims are second-precision, so two refresh tokens minted in the same second for the same user are byte-identical, produce the same sha256 hash, and violate the unique index. Frontend: Splash→Login→OTP→Onboarding step 1 flow works end-to-end at 390x844; Google/Apple toast, country-selector toast, OTP wrong-code error state, and session persistence across reload all verified. Only minor frontend deviations found. Hindi/English toggle switching and returning-user path (9876543210) were not exhaustively re-verified in this pass since main agent self-verified them and no regression was seen on inspection.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/auth/refresh",
+        "issue": "Returns HTTP 500 DuplicateKeyError('token_hash_1') when refresh is called within the same second as the login that produced the token. Two refresh tokens minted for the same user in the same second are identical (JWT iat/exp are second-precision + no jti), so the sha256 hash collides on the unique index. Real users on flaky networks/retry loops will hit this. Fix: include a jti (uuid4) claim in the refresh JWT payload, or add a monotonic counter/nonce so identical-second issuance produces different tokens. File: /app/backend/app/core/security.py create_refresh_token().",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "OTP dev_code exposure in URL",
+        "issue": "Login navigates to /otp?...&devCode=648686. dev_code query param leaks into the browser history and Metro logs. The 'otp-dev-hint' chip alone is enough since it reads the code from the last request-otp response; consider not passing devCode via the URL (or strip it after mount)."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Login continue button",
+        "issue": "AppButton uses `disabled` prop but the rendered element has no aria-disabled/disabled attribute — screen readers/automation cannot detect disabled state. Behaviour is functionally correct (invalid mobile prevents navigation) but a11y/testability suffer.",
+        "testID": "login-continue-button",
+        "priority": "LOW"
+      },
+      {
+        "component": "Login invalid-mobile inline error",
+        "issue": "Spec bullet: 'entering an invalid number and submitting shows an inline error'. Current behaviour: Continue is disabled for invalid input, so nothing happens on tap and no error is rendered. Users who type e.g. `5123456789` and try to submit see zero feedback. Either enable the button and show `login-error-text`, or add a helper hint below the field explaining 'Start with 6-9'.",
+        "testID": "login-error-text",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "shadow* style props",
+        "issue": "Console warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Appears on Splash/Login. Migrate any `shadowColor/shadowOffset/shadowOpacity/shadowRadius` to the new `boxShadow` API (RN 0.76+/Expo SDK 52+)."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Console warning: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Move `pointerEvents` prop into the style object (likely in AppButton or a wrapper component)."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_batch1.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX (CRITICAL): make refresh tokens unique per issuance — add a `jti` UUID claim in create_refresh_token (app/core/security.py) so two tokens minted in the same second do not collide on the token_hash unique index.",
+    "FIX (MEDIUM): stop passing `devCode` as a URL query param on the OTP screen; it leaks the code into history/logs. The `otp-dev-hint` chip already receives the code from the request-otp response.",
+    "FIX (LOW): render the login inline error (`login-error-text`) when the user attempts to submit an invalid mobile, or add a persistent helper line explaining the 6-9 first-digit rule.",
+    "FIX (LOW): pass `accessibilityState={{ disabled: !isValid }}` from AppButton so the disabled state is exposed for a11y + tests.",
+    "FIX (LOW): migrate deprecated RN shadow* props to `boxShadow`, and move `pointerEvents` into `style` to clear the two console warnings.",
+    "COVERAGE: 8-sends-per-hour cap on /auth/request-otp is not covered by the automated suite because it would require sleeping past 8 * 30s cooldowns. Consider a lower env-driven max for CI or a monkey-patchable clock."
+  ],
+  "critical_code_review_comments": [
+    "app/api/auth.py::_issue_tokens inserts a refresh token with unique-hash constraint but the token content is fully deterministic within a second — same input (user_id + iat + exp) produces the same JWT because there is no nonce/jti.",
+    "app/api/auth.py request-otp counter uses count_documents({created_at >= 1h ago}). If the mongo write of the previous challenge fails, the cap can drift; low priority but worth an idempotency guard.",
+    "app/api/contacts.py — Free-plan short-circuit correctly returns `identities_visible=False` and `items=[]`; server-side enforcement is solid. Confirmed by test_free_plan_hides_identities.",
+    "app/api/onboarding.py — idempotent update path is correct (business_id preserved on repeat), commodity watchlist upsert is correct, verification_record only inserted on first submission (good).",
+    "No `_id` leaks detected across every 200-response we exercised (health, /me, /reference/*, /auth/*, /onboarding, /contacts/*).",
+    "Frontend passes dev_code via URL query — acceptable dev-only but should be gated so production builds cannot receive it even if backend exposes it."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_batch1.py"
+  ],
+  "success_rate": {
+    "backend": "96% (25/26 executed pytest tests passed; 1 skipped by design)",
+    "frontend": "~92% (splash→login→otp→onboarding-step1 verified; wrong OTP + session persistence verified; 2 minor UX gaps + 2 deprecation warnings)"
+  },
+  "seed_data_creation": "No custom seed data required — the app auto-seeds commodities/categories on boot. Test users are created on demand with random 97XX numbers via the /auth flow; test data is left in the DB but prefixed by mobile-only identity.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The refresh-rotation 500 is deterministic when refresh is called <1s after login. When re-testing, either sleep(1.1s) between login and refresh OR verify the fix by asserting two successive refreshes with no sleep both return 200 and produce distinct refresh_token strings. Tests file already implements the strict path (no sleep) so it will keep catching regressions. Also, when re-testing the login inline-error fix, note that the Continue button today is disabled for invalid input — a fix may either enable the button + show error, or keep it disabled + add a helper line; both should be considered valid.",
+  "rca_of_issue": "REFRESH-TOKEN 500 RCA — Reproduction: (1) POST /auth/request-otp → obtain dev_code. (2) POST /auth/verify-otp → get access_token + refresh_token. (3) Immediately POST /auth/refresh with that refresh_token. Result: HTTP 500 with pymongo DuplicateKeyError on refresh_tokens.token_hash_1. Cause: create_refresh_token() encodes a JWT whose only user-specific claims are `sub`, `iat`, `exp`, `type`. `iat` and `exp` are integer epoch seconds. When _issue_tokens runs twice for the same user_id in the same wall-clock second, both JWTs are byte-identical strings → sha256 hashes collide → violates the unique index on token_hash. Mitigation (recommended): add a `jti = uuid4().hex` claim inside create_refresh_token before jwt.encode. This is a one-line change and preserves all existing behaviour. Alternate mitigation: switch the unique index to compound (user_id, token_hash) — but that hides the underlying determinism bug and is not recommended."
+}

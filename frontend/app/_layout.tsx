@@ -1,14 +1,19 @@
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { useFonts } from "expo-font";
 import { useEffect } from "react";
-import { LogBox } from "react-native";
+import { LogBox, StatusBar } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ToastProvider } from "@/src/components/Toast";
+import { AuthProvider } from "@/src/context/AuthContext";
+import { I18nProvider } from "@/src/i18n";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
-
 
 // Disable logbox errors etc so that users can see the app
 // and agent works as expected.
-LogBox.ignoreAllLogs(true)
+LogBox.ignoreAllLogs(true);
 
 // Keep the native splash visible from cold start until icon fonts register.
 // Required because @expo/vector-icons' componentDidMount fallback fires
@@ -17,17 +22,40 @@ LogBox.ignoreAllLogs(true)
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useIconFonts();
+  const [iconsLoaded, iconsError] = useIconFonts();
+  const [brandFontsLoaded, brandFontsError] = useFonts({
+    "PJS-400": require("../assets/fonts/PlusJakartaSans-400.ttf"),
+    "PJS-500": require("../assets/fonts/PlusJakartaSans-500.ttf"),
+    "PJS-600": require("../assets/fonts/PlusJakartaSans-600.ttf"),
+    "PJS-700": require("../assets/fonts/PlusJakartaSans-700.ttf"),
+    "PJS-800": require("../assets/fonts/PlusJakartaSans-800.ttf"),
+  });
+
+  const iconsReady = iconsLoaded || iconsError;
+  const brandReady = brandFontsLoaded || brandFontsError;
 
   useEffect(() => {
-    if (loaded || error) {
+    if (iconsReady && brandReady) {
       SplashScreen.hideAsync();
     }
-  }, [loaded, error]);
+  }, [iconsReady, brandReady]);
 
   // If the CDN is unreachable we fall through on error rather than wedging
   // the app — icons will tofu, but the app still boots.
-  if (!loaded && !error) return null;
+  if (!iconsReady || !brandReady) return null;
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <SafeAreaProvider>
+      <KeyboardProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <ToastProvider>
+              <StatusBar barStyle="dark-content" />
+              <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
+            </ToastProvider>
+          </AuthProvider>
+        </I18nProvider>
+      </KeyboardProvider>
+    </SafeAreaProvider>
+  );
 }

@@ -1,0 +1,74 @@
+{
+  "summary": "Batch 1 second-pass verification. BACKEND: 27/27 pytest tests passed + 1 skipped by design (8-per-hour cap; unchanged from iter 1 rationale). The CRITICAL refresh-token 500 from iter 1 is FIXED — added dedicated hammer_refresh_same_second regression test which fires 5 back-to-back /auth/refresh calls within the same wall-clock second and asserts 200s with distinct refresh_token strings and that each new access_token actually works against /me. No DuplicateKeyError in backend.err.log. FRONTEND: Full 5-step onboarding submission from a fresh mobile (9722200351) end-to-end: login → OTP (auto-verifies on 6th digit) → profile → business-type → location (picker searchable, Guj→Gujarat) → commodities (empty state, search, category switching preserves selection) → contacts (Not now) → done card (initials LT, Laxmi Traders, Rajkot Gujarat, Pending Verification) → /home showing plan FREE / verification Pending / mutual 0 / watchlist [Coriander Seed, Jeera (Cumin)] matching selections. Sign-out clears session (reload lands on /login), returning-user login with the same mobile lands directly on /home skipping onboarding. Session persistence on reload while on /home works. Both fixes from iter 1 verified: (1) login-error-text renders 'Enter a valid 10-digit mobile number' for '5123456789' and does not navigate; (2) OTP URL is only `?mobile=<num>` with NO devCode/masked/resendAfter leakage, and the dev-code chip still displays the working code. Hindi/English toggle switches heading, subtitles, step labels, business-type labels (Trader → व्यापारी from API label_hi) and persists across reload via localStorage. Deprecated packages detected: NONE from the expo-av/expo-barcode-scanner/expo-background-fetch list. Deprecated RN style warnings still present (shadow*, pointerEvents) — pre-existing, cosmetic on web only.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Duplicate testID `header-language-toggle` and `header-back-button`",
+        "issue": "On onboarding screens, two elements share each of these testIDs — one visible (rendered by AuthHeader inside OnboardingStep) and one hidden. Playwright's default first-match resolves to the hidden one and fails 'Element is not visible'. Fix: render exactly one AuthHeader per screen, or scope the testID (e.g. `onboarding-header-language-toggle`). Currently workable via `:visible` selector but this is fragile for future automation.",
+        "testID": "header-language-toggle, header-back-button",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "AppButton accessibility",
+        "issue": "Onboarding continue buttons (e.g. `onboarding-profile-continue`) render with no aria-disabled attribute even when the button is visually disabled/gated. Iter 1 action item to expose accessibilityState.disabled is still open. Functionally the gate works — tapping the disabled button is a no-op — but automation/screen-readers cannot detect state.",
+        "testID": "onboarding-profile-continue",
+        "priority": "LOW"
+      },
+      {
+        "component": "Business type Pressable a11y",
+        "issue": "`business-type-{key}` Pressables communicate selection only by class name (green border + checkmark). No aria-selected/aria-checked/aria-pressed is set, so automation cannot assert single-select behaviour without visual/CSS heuristics. Behaviour is functionally correct (single-select confirmed by DOM class diff).",
+        "testID": "business-type-*",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "shadow* style props",
+        "issue": "Console warning persists: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Migrate any `shadowColor/shadowOffset/shadowOpacity/shadowRadius` occurrences to the new `boxShadow` API for RN 0.76+/Expo SDK 52+. Reference: appears on splash/login on first mount."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Console warning persists: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Move any component using `pointerEvents={...}` prop into `style={{ pointerEvents: ... }}` (likely inside AppButton or a wrapper)."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_batch1.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX (MEDIUM): dedupe `header-language-toggle` and `header-back-button` testIDs so Playwright's default selector resolves to a single visible node (either render one AuthHeader per screen or namespace the testIDs).",
+    "FIX (LOW, still open from iter 1): expose accessibilityState.disabled on the shared AppButton so continue-gating is detectable via aria-disabled.",
+    "FIX (LOW): add accessibilityRole='radio' / accessibilityState={{selected: isPicked}} on business-type-* Pressables so single-select is detectable programmatically.",
+    "FIX (LOW, still open from iter 1): migrate deprecated shadow* props to boxShadow and move pointerEvents into style to silence the two RN Web deprecation warnings."
+  ],
+  "critical_code_review_comments": [
+    "app/core/security.py::create_refresh_token — jti now uses secrets.token_hex(16), which correctly forces byte-level uniqueness. Verified by hammer_refresh_same_second test (5 back-to-back same-second refreshes → 5 distinct refresh_token strings, no DuplicateKeyError).",
+    "app/core/security.py::create_access_token — still deterministic within a wall-clock second (no jti/nonce). Not a bug per se — access-token replay is a valid concern but not exploited in current flows — but be aware two 'rotated' access tokens minted in the same second are byte-identical.",
+    "frontend/src/api/otpSession.ts — in-memory store correctly keeps devCode/masked/resendAfter off the URL. Verified: /otp URL is now `?mobile=<num>` only.",
+    "onboarding step 4 category chip row confirmed to be a single-line 44px-tall horizontal strip (width=390, height=44) that stays present in loading/empty/loaded states. Layout integrity verified.",
+    "/home is minimal by design (per PRD, Home/Connect/Market/Commodities/Profile land in Batch 2+). Not flagged.",
+    "Onboarding done card correctly renders initials 'LT' from 'Laxmi Traders' and business city/state and Pending Verification pill.",
+    "Session persistence: reload during /home stays on /home; reload after sign-out stays on /login; returning-user (same mobile) skips onboarding and lands on /home. All verified end-to-end.",
+    "i18n: verified switching for login heading, onboarding subtitles, business-type labels (`label_hi` from /api/reference/business-types), and persistence across reload via localStorage."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_batch1.py"
+  ],
+  "success_rate": {
+    "backend": "100% (27/27 executed pytest tests passed; 1 skipped by design as previously)",
+    "frontend": "~97% (full onboarding + auth + returning-user + i18n + session persistence + sign-out + home data all verified end-to-end; only minor a11y/dedup-testID gaps)"
+  },
+  "seed_data_creation": "None required — commodities/business-types/states auto-seeded by backend on boot. Test users created on the fly with random mobiles in the 972220034x / 972220035x range.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "OTP resend-button behaviour was NOT re-verified in this pass because the 30s cooldown makes it slow in a live-URL Playwright run and iter-1 fixes did not touch that path — main agent can spot-check by tapping `otp-resend-button` after countdown and confirming the dev-code chip updates. Also, when using Playwright, prefer `[data-testid='header-language-toggle']:visible` on onboarding screens because two elements share that testID; same for `header-back-button`. To type into `otp-input`, click the wrapper then use `page.keyboard.type(code)` — the component swallows 6 digits and auto-verifies (no need to click the verify button in the happy path). Backend hammer regression test lives in TestRefreshAndLogout::test_hammer_refresh_same_second and will keep catching the DuplicateKeyError regression.",
+  "rca_of_issue": "N/A — iter-1 critical (refresh 500 / DuplicateKeyError) is fixed and covered by a dedicated regression test. Iter-1 minor frontend issues (login inline error, OTP URL leakage) are both fixed and verified. Remaining findings are LOW/MEDIUM a11y and dedup-testID improvements, not functional bugs."
+}

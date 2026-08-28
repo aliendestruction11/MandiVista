@@ -1,11 +1,11 @@
 # MandiVista — Master PRD & Build Plan (Working Memory)
 
-Status: **PRD accepted. Implementation NOT started — awaiting approved UI reference images from user.**
-Last updated: 2026-06
+Status: **Batch 1 delivered and verified. Awaiting user review + Batch 2 UI references.**
+Last updated: 2026-06 (Batch 1)
 
 ---
 
-## 1. Original Problem Statement (verbatim summary of intent)
+## 1. Original Problem Statement
 
 MandiVista — a mobile-first B2B commodity-trading network and market-intelligence platform for India.
 One complete system: mobile app, backend, database, admin panel, AI/data-processing layer,
@@ -13,39 +13,39 @@ subscription/payment system, notification system, market-data ingestion architec
 and a WhatsApp market-report ingestion module (a backend module, NOT a separate app).
 
 The user supplied a 96-section Master PRD (V1) which is the **functional source of truth**.
-The approved UI reference images (to be supplied) are the **visual source of truth**.
+The approved UI reference images are the **visual source of truth**.
 
-Explicit instruction (§96): do not implement until UI references + explicit go-ahead are given.
-Do not invent missing business logic. Ask before changing locked product decisions.
+Instruction (§96): build batch-wise, stop for review after each batch. Do not invent missing
+business logic. Ask before changing locked product decisions.
 
 ---
 
 ## 2. Architecture (confirmed with user)
 
 ```
-MandiVista Mobile App (Expo + expo-router)
+MandiVista Mobile App (Expo SDK 54 + expo-router)
         |
 MandiVista Backend (FastAPI, all routes /api)
         |
-Database (MongoDB)
+Database (MongoDB / motor)
         |
 AI / Market Intelligence Engine  (behind provider-agnostic interface)
         |
-External Data Sources (adapter pattern — swappable)
+External Data Sources (source-adapter pattern — swappable)
         |
 WhatsApp Market Report Ingestion (authorized WA Business API webhook)
 ```
 
-Market data pipeline (kept strictly layered, raw separate from normalized):
-`SOURCE -> INGESTION -> RAW STORE -> AI EXTRACTION -> NORMALIZATION -> VALIDATION -> STRUCTURED DB -> ANALYTICS -> FORECAST ENGINE -> AI REPORT GEN -> MOBILE APP`
+Market data pipeline (layered, raw kept separate from normalized):
+`SOURCE -> INGESTION -> RAW STORE -> AI EXTRACTION -> NORMALIZATION -> VALIDATION -> STRUCTURED DB -> ANALYTICS -> FORECAST -> AI REPORT GEN -> APP`
 
-Key architectural rules:
-- No data provider hard-coded. Every source behind a source-adapter interface.
+Key rules held throughout:
+- No data provider hard-coded. Every source behind an adapter interface.
 - Subscription/entitlement enforcement is **server-side only**. Never frontend flags.
-- Phone numbers never exposed as plain text in normal profile UI.
-- Forecast = direction only (Bullish/Neutral/Bearish · तेजी/स्थिर/मंदी). No fabricated target prices.
+- Phone numbers never rendered as plain text in normal profile UI.
+- Forecast = direction only (Bullish/Neutral/Bearish · तेजी/स्थिर/मंदी). No fabricated targets.
 - `Forecast unavailable — Insufficient data` when data is thin.
-- Raw ingested inputs retained for audit; corrections happen on normalized layer.
+- Raw ingested inputs retained for audit; corrections happen on the normalized layer.
 
 ---
 
@@ -62,44 +62,45 @@ Key architectural rules:
 Navigation: exactly 5 bottom tabs — Home, Connect, Market, Commodities, Profile.
 No Search tab. No Alerts tab. No social connections system.
 
-Auth: mobile + OTP mandatory. No email login. Immediate app access after registration;
-profile status = Pending Verification until admin review.
+Auth: mobile + OTP mandatory, no email login. Immediate app access after registration;
+status = Pending Verification until admin review.
 
 Verification: GST mandatory for Verified. No visiting card. `Trusted by MandiVista` is a
 separate admin-controlled premium distinction — never granted merely by paying.
 
-Mutual Contacts: phone-number matching ONLY (no business-name matching). No connection
-requests, no accept/decline, no social messaging. Free = count only; Pro/Elite = identities.
+Mutual Contacts: phone-number matching ONLY (no name matching), no connection requests.
+Free = count only; Pro/Elite = identities.
 
 Contact Business: Call + WhatsApp. Free = 3 businesses/day (one business = one contact even if
-both channels used). Pro/Elite unlimited. WhatsApp opens with editable pre-filled message.
+both channels used). Pro/Elite unlimited. WhatsApp opens with an editable pre-filled message.
 
 Ranking: verified/reliable first, then relevance. Premium NEVER outranks relevance.
-Recommended (organic) and Featured (premium, relevance-gated, shown BELOW Recommended) are separate.
+Recommended (organic) and Featured (premium, relevance-gated, BELOW Recommended) stay separate.
 
 Subscriptions: FREE / PRO ₹299 mo · ₹2,999 yr / ELITE ₹699 mo · ₹6,999 yr.
 7-day Pro trial only (no payment method, one per mobile, 1-day-before-expiry notice). Elite: no trial.
 Billing: monthly/yearly, auto-renew, cancel anytime, 1-day grace on failure then downgrade.
 
-Language: English + Hindi across all screens. Every screen needs loading / empty / error states.
+Language: English + Hindi throughout. Loading / empty / error states on every screen.
 
-Design direction: light-first, premium, professional B2B. White/neutral bg, deep sophisticated
-green primary, restrained gold accent, charcoal text, subtle borders, soft shadows, clean charts.
-Real commodity photographs only — no AI-generated/cartoon commodity imagery.
-Not farming/rustic, not social-media, not classifieds, not generic-AI looking.
+Design: light-first, premium, professional B2B. Palette from the approved brand sheet —
+`#0F6B3A` deep green, `#22A06B`, `#D4A017` gold, `#0B1F3A` charcoal-navy, `#94A3B8`, `#F8FAFC`.
+Real commodity photographs only. Not farming/rustic, not social, not classifieds.
 
 ---
 
 ## 5. Data Model — Core Entities (§79)
 
-Users · Business Profiles · Business Contacts · Business Commodities · Business Photos (future,
-approval fields) · Verification Records · Business Mutual-Contact Matches · Saved Traders ·
-Commodities · Commodity Grades · Market Observations · Market Sources · Market Reports ·
-Forecasts · Forecast Outcomes · Watchlist · Price Alerts · Notifications · Subscriptions ·
-Admin Audit Logs
+All declared in `/app/backend/app/models/entities.py`:
 
-MongoDB conventions: `PyObjectId` annotated type, `BaseDocument` base model with
-`to_mongo()` / `from_mongo()`, `_id` -> `id` as str, `datetime.now(timezone.utc)`.
+Users · OtpChallenge · RefreshToken · BusinessProfile · BusinessContact · BusinessCommodity ·
+BusinessPhoto (future, approval fields) · VerificationRecord · MutualContactMatch · SavedTrader ·
+Commodity · CommodityGrade · MarketSource · RawMarketInput · MarketObservation · MarketReport ·
+MarketNews · Forecast · ForecastOutcome · WatchlistItem · PriceAlert · Notification ·
+Subscription · ContactEvent · AdminAuditLog · AnalyticsEvent · HelpRequest
+
+Conventions: `PyObjectId` annotated type, `BaseDocument` with `to_mongo()` / `from_mongo()`,
+`_id` → `id` as str, `datetime.now(timezone.utc)`, ISO date strings for date-only fields.
 
 ---
 
@@ -119,23 +120,22 @@ financing, logistics product, advanced proprietary data, additional AI tools, tr
 
 ---
 
-## 7. User Decisions Captured (ask_human)
+## 7. User Decisions Captured
 
 | Question | Decision |
 |---|---|
 | Build approach | Batch-wise, user reviews each batch |
-| OTP / SMS provider | User will supply provider details later |
-| AI provider | User's own key; decided at AI stage. Build AI layer behind an interface meanwhile |
-| Market data for V1 | Seed realistic dataset now + build WhatsApp ingestion webhook and admin ingestion UI ready for credentials |
-| Payments | Build plans + server-side entitlements + trial logic now; wire gateway later |
-| Batch 1 scope | Backend foundation (all §79 collections, auth, entitlement middleware, seed dataset) together with Batch 1 screens |
+| OTP / SMS provider | User will supply provider details later → `SMS_PROVIDER=console` for now |
+| AI provider | User's own key, decided at AI stage → `AI_PROVIDER=none`, AI behind an interface |
+| Market data for V1 | Seed data now + WhatsApp webhook and admin ingestion UI ready for credentials |
+| Payments | Plans + server-side entitlements + trial now; gateway wired later |
+| Batch 1 scope | Backend foundation together with Batch 1 screens |
 
 ---
 
-## 8. Approved Batch Plan (execution order, starts on user go-ahead + UI refs)
+## 8. Approved Batch Plan
 
-- **Batch 1** — Backend foundation (all §79 collections, mobile+OTP auth with pluggable SMS
-  interface, entitlement middleware, seed dataset) + Splash, Login/OTP, Onboarding
+- **Batch 1 ✅ DONE** — Backend foundation + Splash, Login/OTP, Onboarding
 - **Batch 2** — Home, Connect, Business Profile
 - **Batch 3** — Market, Commodity Market Page, Commodity AI Analysis, Market News, News Detail,
   Market Movers flow
@@ -143,32 +143,107 @@ financing, logistics product, advanced proprietary data, additional AI tools, tr
 - **Batch 5** — Profile, Notifications, Watchlist, Price Alerts, Business Information,
   Subscription/Plans
 - **Batch 6** — Admin panel (3 roles, dashboard, audit log, duplicate review, CSV/Excel import)
-  + WhatsApp ingestion module (webhook, raw store, AI/OCR extraction, normalization,
-  cross-check, admin review queue)
+  + WhatsApp ingestion module
 
 ---
 
 ## 9. Implemented So Far
 
-Nothing yet. Awaiting approved UI reference images and explicit instruction to begin (per §96).
+### Batch 1 — 2026-06
+
+**Brand assets**
+- Authentic MandiVista mark and wordmark extracted from the supplied brand/splash references
+  → `assets/images/brand-lockup.png`, `brand-wordmark.png` (background alpha-removed).
+- App icon, Android adaptive icon, splash image and favicon generated from the mark.
+- Plus Jakarta Sans static instances (400/500/600/700/800) generated from the variable font and
+  shipped locally in `assets/fonts/` — loaded via `expo-font` (no `@expo-google-fonts` package).
+
+**Backend** (`/app/backend/`)
+- `server.py` — app assembly, `/api` router, lifespan runs index creation + idempotent seed.
+- `app/core/` — `config.py` (all values from env, fails fast), `db.py` (motor + indexes for every
+  collection), `security.py` (bcrypt OTP hashing, JWT access/refresh with `jti`, sha256 helper).
+- `app/models/` — `base.py` (`PyObjectId`, `BaseDocument`), `entities.py` (all §79 entities).
+- `app/services/sms.py` — `SmsProvider` ABC + `ConsoleSmsProvider` (dev, returns `dev_code`) +
+  `Msg91SmsProvider` placeholder. Selected by `SMS_PROVIDER`.
+- `app/services/ai.py` — `AiProvider` ABC + `UnavailableAiProvider` returning honest
+  `{available:false}` / `Forecast unavailable — Insufficient data`. Selected by `AI_PROVIDER`.
+- `app/services/entitlements.py` — FREE/PRO/ELITE feature matrix, `effective_plan()` (trial grants
+  Pro, expiry falls back to Free), `start_pro_trial()` (one per account), daily contact quota.
+- `app/api/auth.py` — `POST /auth/request-otp` (mobile normalisation, 30s resend cooldown,
+  8 sends/hour cap), `POST /auth/verify-otp` (5-attempt limit, 5-min expiry, creates user +
+  subscription, reactivates deactivated accounts), `POST /auth/refresh` (rotation + revocation),
+  `POST /auth/logout`.
+- `app/api/onboarding.py` — `POST /onboarding` (idempotent, creates business profile with
+  `verification_status=pending`, `is_published=false`, auto initials, primary contact,
+  verification record, seeds watchlist from traded commodities, raises a verification
+  notification), `GET /me`, `PATCH /me/language`.
+- `app/api/reference.py` — 7 business types with live counts, Indian states, commodities + the
+  5 categories.
+- `app/api/contacts.py` — `POST /contacts/sync` (mobile-number matching only, excludes own
+  business), `GET /contacts/mutual` (Free = count only, identities hidden server-side).
+- `app/seed.py` — 18 commodities across all 5 categories with Hindi names, 5 coriander grades,
+  8 market sources (Market Wizard, Agriworld, Krishi Vyapaar Services, curated broker reports,
+  AGMARKNET, UPAg, TRADESTAT/DGCI&S, IMD Weather), and 60 days of normalized
+  `market_observations` (~1,080 docs) flowing through the real pipeline schema.
+
+**Frontend** (`/app/frontend/`)
+- `src/theme/tokens.ts` — colours, spacing, radius, type scale, shadows, control sizes.
+- `src/i18n/index.tsx` — full English + Hindi dictionary with persisted language choice.
+- `src/api/client.ts` — fetch wrapper with secure-store tokens and transparent refresh.
+- `src/api/otpSession.ts` — in-memory OTP challenge holder (dev code never enters the URL).
+- `src/context/AuthContext.tsx`, `src/context/OnboardingContext.tsx`.
+- `src/components/` — `BrandBackground` (SVG dotted world-map watermark + pale-green waves),
+  `BrandLogo`, `AppButton`, `TextField`, `PickerField` (searchable bottom sheet), `SelectChip`,
+  `OtpInput`, `ProgressBar`, `Toast`, `AuthHeader`, `OnboardingStep` (sticky header + progress +
+  keyboard-riding CTA).
+- Routes: `index.tsx` (Splash), `login.tsx`, `otp.tsx`, `onboarding/profile.tsx`,
+  `onboarding/business-type.tsx`, `onboarding/location.tsx`, `onboarding/commodities.tsx`,
+  `onboarding/contacts.tsx`, `onboarding/done.tsx`, `home.tsx` (Batch 1 landing surface).
+- Contacts permission follows the full contract: check → contextual primer with the three
+  privacy points → request → honour `canAskAgain` → Open Settings on block → never dead-ends.
+- `app.json` — MandiVista name, `mandivista` scheme, contacts permission + iOS usage string,
+  branded splash/icons. Bundle identifier and Android package unchanged.
+
+**Testing** — two full testing-agent passes. Backend 27/27 pytest tests pass
+(`/app/backend/tests/test_batch1.py`). Frontend verified end-to-end at 390×844: Splash →
+Login → OTP → 5-step onboarding → "You're in" → Home, plus Hindi toggle, session persistence,
+returning-user path, back navigation with state retention, sticky filter chip row, and
+loading/empty/error states. Reports: `/app/test_reports/iteration_1.json`, `iteration_2.json`.
+
+**Bugs found and fixed during Batch 1**
+- CRITICAL: `POST /auth/refresh` returned 500 (DuplicateKeyError) when two refresh tokens were
+  minted in the same second — fixed with a `jti` claim.
+- Login showed no inline error for an invalid mobile because Continue was disabled — validation
+  now runs on press.
+- Dev OTP code leaked into the navigation URL — moved to an in-memory session store.
+- Duplicate `header-*` testIDs across stacked screens — namespaced per screen.
+- Filter chip row scrolled away with the list — moved into the sticky header.
 
 ---
 
 ## 10. Backlog / Next Tasks
 
-P0 (blocked on user input):
-1. Receive approved UI reference images for the 20-screen initial set (§88)
-2. Receive design system tokens (§89)
-3. Begin Batch 1 on explicit go-ahead
+### P0 — blocked on user input
+1. Batch 1 review sign-off.
+2. UI reference images for Batch 2 (Home, Connect, Business Profile).
+3. Confirmation on the Google/Apple buttons: they appear in the approved Login reference but
+   PRD §6 makes mobile OTP mandatory, so they currently show an explanatory toast. Options:
+   remove them, or approve Emergent-managed Google auth as an additional path.
+4. Confirmation that the OTP-entry screen and the 5-step onboarding flow (designed as faithful
+   extensions of the approved screens, since no references were supplied for them) are approved.
 
-P1 (blocked on credentials):
-- SMS/OTP provider credentials
-- AI provider key (OpenAI / Anthropic / Gemini)
-- Payment gateway credentials
-- WhatsApp Business API (Meta) approval + credentials
-- Market data source API keys (AGMARKNET, UPAg, TRADESTAT, weather)
+### P1 — blocked on credentials
+- SMS/OTP provider credentials (MSG91 or Twilio) → flip `SMS_PROVIDER`, removes the dev-code chip.
+- AI provider key (OpenAI / Anthropic / Gemini) → implement a real `AiProvider`.
+- Payment gateway credentials (Razorpay or RevenueCat).
+- WhatsApp Business API (Meta) approval + credentials.
+- Market data source API keys (AGMARKNET, UPAg, TRADESTAT, weather).
+- Licensed authentic commodity photography (PRD §57) — `commodities.photo_url` is deliberately
+  null rather than filled with AI-generated imagery.
 
-P2:
-- Internal analytics events (§93)
-- Forecast accuracy tracking (internal only until enough observations)
-- Backup/export tooling for authorized admins (§76)
+### P2
+- Internal analytics event coverage (§93) — `analytics_events` collection is live, currently
+  recording signup, login, onboarding_completed and mutual_contacts_synced.
+- Forecast accuracy tracking (internal only until enough observations).
+- Backup/export tooling for authorized admins (§76).
+- Duplicate business detection surface (§67) — schema ready, admin UI is Batch 6.

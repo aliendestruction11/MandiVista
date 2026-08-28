@@ -1,0 +1,67 @@
+"""Reference data used by onboarding pickers and (later) Connect filters."""
+
+from fastapi import APIRouter
+
+from app.core.db import get_db
+
+router = APIRouter(prefix="/reference", tags=["reference"])
+
+BUSINESS_TYPES = [
+    {"key": "trader", "label": "Trader", "label_hi": "व्यापारी", "icon": "briefcase"},
+    {"key": "exporter", "label": "Exporter", "label_hi": "निर्यातक", "icon": "send"},
+    {"key": "importer", "label": "Importer", "label_hi": "आयातक", "icon": "download"},
+    {"key": "broker", "label": "Broker", "label_hi": "दलाल", "icon": "users"},
+    {"key": "processor", "label": "Processor", "label_hi": "प्रोसेसर", "icon": "settings"},
+    {"key": "warehouse", "label": "Warehouse", "label_hi": "गोदाम", "icon": "home"},
+    {"key": "manufacturer", "label": "Manufacturer", "label_hi": "निर्माता", "icon": "tool"},
+]
+
+STATES = [
+    "Andhra Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi", "Goa", "Gujarat",
+    "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka", "Kerala",
+    "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu",
+    "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+]
+
+CATEGORIES = [
+    {"key": "grains", "label": "Grains", "label_hi": "अनाज"},
+    {"key": "spices", "label": "Spices", "label_hi": "मसाले"},
+    {"key": "pulses", "label": "Pulses", "label_hi": "दालें"},
+    {"key": "oilseeds", "label": "Oilseeds", "label_hi": "तिलहन"},
+    {"key": "cotton", "label": "Cotton", "label_hi": "कपास"},
+]
+
+
+@router.get("/business-types")
+async def business_types():
+    db = get_db()
+    out = []
+    for bt in BUSINESS_TYPES:
+        count = await db.business_profiles.count_documents(
+            {"business_type": bt["key"], "is_published": True}
+        )
+        out.append({**bt, "count": count})
+    return {"business_types": out}
+
+
+@router.get("/states")
+async def states():
+    return {"states": STATES}
+
+
+@router.get("/commodities")
+async def commodities():
+    db = get_db()
+    items = []
+    async for doc in db.commodities.find({"publication_status": "published"}).sort("name", 1):
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "slug": doc["slug"],
+                "name": doc["name"],
+                "name_hi": doc.get("name_hi"),
+                "category": doc["category"],
+                "photo_url": doc.get("photo_url"),
+            }
+        )
+    return {"categories": CATEGORIES, "commodities": items}
