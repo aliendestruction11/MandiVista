@@ -18,7 +18,7 @@ export function Sparkline({
   testID?: string;
 }) {
   if (!values || values.length < 2) {
-    return <View testID={testID} style={{ width, height }} pointerEvents="none" />;
+    return <View testID={testID} style={{ width, height, pointerEvents: "none" }} />;
   }
 
   const min = Math.min(...values);

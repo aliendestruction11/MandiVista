@@ -21,10 +21,12 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from app.api import (  # noqa: E402
     auth,
     businesses,
+    commodities,
     connect,
     contacts,
     home,
     market,
+    news,
     onboarding,
     reference,
     watchlist,
@@ -33,6 +35,7 @@ from app.core.config import settings  # noqa: E402
 from app.core.db import close_client, ensure_indexes  # noqa: E402
 from app.seed import run_seed  # noqa: E402
 from app.seed_directory import run_directory_seed  # noqa: E402
+from app.seed_encyclopedia import run_batch4_seed  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -45,6 +48,7 @@ async def lifespan(_app: FastAPI):
     await ensure_indexes()
     await run_seed()
     await run_directory_seed()
+    await run_batch4_seed()
     logger.info(
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
     )
@@ -80,6 +84,8 @@ api_router.include_router(watchlist.router)
 api_router.include_router(connect.router)
 api_router.include_router(businesses.router)
 api_router.include_router(market.router)
+api_router.include_router(commodities.router)
+api_router.include_router(news.router)
 
 app.include_router(api_router)
 

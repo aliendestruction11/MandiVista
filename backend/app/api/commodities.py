@@ -1,0 +1,119 @@
+"""Commodities tab listing and the Commodity Encyclopedia (PRD §44-§53)."""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.api.deps import get_current_user, to_object_id
+from app.core.db import get_db
+from app.models.entities import User
+from app.services.market import commodity_snapshot, snapshots_for
+
+router = APIRouter(prefix="/commodities", tags=["commodities"])
+
+CATEGORY_LABELS = {
+    "spices": "Spices",
+    "oilseeds": "Oilseeds",
+    "pulses": "Pulses",
+    "grains": "Grains",
+    "cotton": "Others",
+}
+
+
+@router.get("")
+async def list_commodities(
+    category: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    user: User = Depends(get_current_user),
+):
+    db = get_db()
+    snapshots = await snapshots_for(db)
+
+    watch_docs = await db.watchlist.find({"user_id": user.id}).to_list(500)
+    watch_ids = {d["commodity_id"] for d in watch_docs}
+
+    items = snapshots
+    if category and category != "all":
+        items = [s for s in items if s["category"] == category]
+    if q:
+        term = q.strip().lower()
+        if term:
+            items = [
+                s
+                for s in items
+                if term in s["name"].lower()
+                or term in (s.get("name_hi") or "")
+                or term in s["slug"].replace("-", " ")
+            ]
+
+    counts: dict[str, int] = {}
+    for snapshot in snapshots:
+        counts[snapshot["category"]] = counts.get(snapshot["category"], 0) + 1
+
+    def decorate(rows: list[dict]) -> list[dict]:
+        return [{**row, "in_watchlist": row["id"] in watch_ids} for row in rows]
+
+    return {
+        "watchlist": decorate([s for s in snapshots if s["id"] in watch_ids]),
+        "items": decorate(sorted(items, key=lambda s: s["name"])),
+        "categories": [{"key": "all", "label": "All", "count": len(snapshots)}]
+        + [
+            {"key": key, "label": CATEGORY_LABELS.get(key, key.title()), "count": counts[key]}
+            for key in sorted(counts)
+        ],
+        "active_category": category or "all",
+        "total": len(snapshots),
+    }
+
+
+@router.get("/{commodity_id}/encyclopedia")
+async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_current_user)):
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+
+    enc = commodity.get("encyclopedia", {})
+    snapshot = await commodity_snapshot(db, commodity)
+    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
+    news_count = await db.market_news.count_documents({"commodity_ids": commodity_id})
+
+    return {
+        **snapshot,
+        "in_watchlist": bool(
+            await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
+        ),
+        "botanical_name": enc.get("botanical_name"),
+        "family": enc.get("family"),
+        "origin": enc.get("origin"),
+        "type": enc.get("type"),
+        "major_producers": enc.get("major_producers", []),
+        "about": enc.get("about") or commodity.get("description"),
+        "highlights": enc.get("highlights", []),
+        "quick_facts": enc.get("quick_facts", {}),
+        "cultivation": enc.get("cultivation", {}),
+        "uses": enc.get("uses", []),
+        "grades": [
+            {
+                "id": str(g["_id"]),
+                "grade_name": g["grade_name"],
+                "description": g.get("description"),
+                "colour": g.get("colour"),
+                "characteristics": g.get("characteristics", []),
+                "commercial_use": g.get("commercial_use"),
+                "quality_parameters": g.get("quality_parameters", {}),
+                "photo_url": g.get("photo_url"),
+            }
+            for g in grades
+        ],
+        # Sections that need a licensed source stay explicitly unavailable (PRD §40).
+        "trade_export": {
+            "hsn_heading": enc.get("quick_facts", {}).get("hsn_heading"),
+            "available": False,
+            "reason": "Export volume data source not connected",
+        },
+        "nutrition": {
+            "available": False,
+            "reason": "Nutrition data source not connected",
+        },
+        "news_count": news_count,
+        "has_encyclopedia": bool(enc.get("about")),
+    }

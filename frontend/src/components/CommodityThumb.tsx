@@ -67,8 +67,7 @@ export function CommodityThumb({
   return (
     <View
       testID={testID}
-      style={[styles.tile, { width: size, height: size, borderRadius, backgroundColor: base }, style]}
-      pointerEvents="none"
+      style={[styles.tile, { width: size, height: size, borderRadius, backgroundColor: base, pointerEvents: "none" }, style]}
     >
       <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
         {SEEDS.map(([x, y], index) => (

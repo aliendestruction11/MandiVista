@@ -204,10 +204,18 @@ export default function MarketScreen() {
         {/* Market News */}
         <View style={styles.sectionHead}>
           <Text style={styles.sectionTitle}>Market News</Text>
+          <Pressable testID="market-news-view-all" onPress={() => router.push("/news")} hitSlop={8}>
+            <Text style={styles.link}>{t("home.viewAll")} →</Text>
+          </Pressable>
         </View>
         <View style={styles.listCard}>
           {data.news.map((item: any, index: number) => (
-            <View key={item.id} testID={`market-news-${item.id}`} style={[styles.newsRow, index < data.news.length - 1 && styles.newsBorder]}>
+            <Pressable
+              key={item.id}
+              testID={`market-news-${item.id}`}
+              onPress={() => router.push(`/news/${item.id}`)}
+              style={[styles.newsRow, index < data.news.length - 1 && styles.newsBorder]}
+            >
               <View style={styles.newsMeta}>
                 <Text style={styles.newsHeadline}>{item.headline}</Text>
                 <View style={styles.rowGap}>
@@ -217,7 +225,8 @@ export default function MarketScreen() {
                   <Text style={styles.newsSource}>{item.source_name}</Text>
                 </View>
               </View>
-            </View>
+              <Feather name="chevron-right" size={18} color={colors.textMuted} />
+            </Pressable>
           ))}
         </View>
       </ScrollView>

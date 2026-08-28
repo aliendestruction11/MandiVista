@@ -315,6 +315,43 @@ Tests: 78 passed (`tests/test_batch3.py` adds 23).
   no reference image was supplied) — headlines render inline; bookmarking is not wired.
 - New Batch 3 labels are English-only; Hindi strings for these screens are still to be added.
 
+
+## Batch 4 — Market News, News Detail, Commodities, Encyclopedia (DELIVERED)
+
+Backend:
+- `app/api/news.py` — `GET /api/news` (category facet, search over headline/summary/body,
+  commodity filter), `GET /api/news/{id}` (paragraphs, takeaways, related commodities with live
+  snapshots, related news), `GET /api/news/saved`, `POST|DELETE /api/news/{id}/bookmark`.
+  Rows carry `is_sample: true` — preview news is MandiVista desk copy, disclosed in the UI.
+- `app/api/commodities.py` — `GET /api/commodities` (watchlist strip, category facet, search
+  including Hindi names) and `GET /api/commodities/{id}/encyclopedia`.
+- `app/seed_encyclopedia.py` — encyclopedia entries for all 18 commodities (botanical name,
+  family, origin, major producers, about, highlights, quick facts incl. HSN heading, cultivation,
+  uses), coriander grade characteristics + commercial use, and 12 news items across categories.
+  Quality parameter VALUES are deliberately null, and export/nutrition sections return
+  `available: false` with a reason — no invented specs, tonnages or nutrition tables (PRD §40).
+- `saved_news` collection with a unique (user_id, news_id) index.
+
+Frontend:
+- `app/(tabs)/news/index.tsx` — Market News list (search, category chips with counts, bookmark
+  toggle, empty state, sample-source note).
+- `app/(tabs)/news/[id].tsx` — News Detail (paragraphs, Key Takeaways, source, related commodities,
+  more related news, analysis CTA, share, bookmark).
+- `app/(tabs)/commodities.tsx` — Commodities tab (search, category chips, My Watchlist strip,
+  All Commodities table with sparklines and star toggles, plans teaser).
+- `app/(tabs)/encyclopedia/[id].tsx` — Encyclopedia with Encyclopedia/Market segmented control and
+  7 sections: Overview, Varieties & Grades, Cultivation, Quality, Uses, Trade & Export, Nutrition.
+- `src/utils/time.ts` — relative and long date formatting.
+- Market tab news rows and "View all" now open the news screens.
+
+Tests: 97 passed, 1 skipped (`tests/test_batch4.py` adds 19).
+
+### Batch 4 — open items
+- Encyclopedia grade standards exist only for coriander; other commodities show "not published yet".
+- Quality numeric limits, export volumes and nutrition tables await your standards / licensed feeds.
+- News is desk copy until a licensed news feed is connected.
+- Batch 4 labels are English-only; Hindi strings pending.
+
 ### P0 — blocked on user input
 1. Batch 2 review sign-off.
 2. UI reference images for Batch 3 (Market, Commodity Market Page, Commodity AI Analysis,

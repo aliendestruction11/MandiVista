@@ -49,6 +49,7 @@ async def ensure_indexes() -> None:
     await db.raw_market_inputs.create_index("received_at")
     await db.market_reports.create_index([("commodity_id", 1), ("report_date", -1)])
     await db.market_news.create_index("published_at")
+    await db.saved_news.create_index([("user_id", 1), ("news_id", 1)], unique=True)
 
     await db.forecasts.create_index([("commodity_id", 1), ("created_at", -1)])
     await db.forecast_outcomes.create_index("forecast_id")

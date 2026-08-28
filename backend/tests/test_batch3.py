@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from tests.conftest import login
+from conftest import login
 
 
 # ----- helpers -----
