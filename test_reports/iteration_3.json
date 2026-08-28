@@ -1,0 +1,53 @@
+{
+  "summary": "Batch 2 first-pass verification. BACKEND: 28/28 pytest tests passed in /app/backend/tests/test_batch2.py covering Home shape + snapshot=watchlist / explore=complement / empty-watchlist path, Watchlist add/delete idempotency + unknown-id 404 + explore->snapshot transition, Connect home 7 business types + separate recommended/featured + user's own business excluded, Connect search (commodity/state/name/type/multi-token/gibberish/verified_only/state+type combo), Business Profile masking (no 10-digit mobile anywhere in JSON, gst_masked non-full, mutual_contacts.identities_visible=false, items=[], related excludes self), invalid ObjectId -> 404/400 not 500, Contact quota (Free 3/day 402 on 4th DIFFERENT business, repeat same business with call+whatsapp does NOT consume additional quota, remaining=2/1/0, tel: and whatsapp/wa.me links + exact PRD prefilled_message wording), Saved Traders toggle + list, Notifications list + read-all -> /me.unread_notifications=0, Help-Requests success + <8-char returns success=false, and auth-guard 401 on /home /watchlist /connect/home /connect/search /saved-traders /notifications. FRONTEND (390x844): Signed-out /connect and /business/<id> both correctly redirect to /login (both fixes confirmed). After OTP+onboarding, /home renders with all key testIDs (home-screen, market-pulse-card, pulse-stat-up/down/updates/positive, pulse-view-market, pulse-outlook, snapshot-row + snapshot-<slug> cards, market-summary-card, summary-read-full, top-gainers-card, top-losers-card, explore-row + explore-<slug> + explore-star-<slug>). 'View Market' and 'Read Full Summary' button labels are visible with the trailing arrow — no overlap regression. /connect renders sticky title, search field, filters button, Find by Business Type row, Recommended for You list with verified tick + View Profile, Featured section, and 'Looking for a specific business?' card with Find for Me. /business/<id> renders back arrow, Business Profile title, bookmark, initials 'BP', Verified Business pill, name Bikaner Pulse Mills, Processor, Since 2002, commodity tags, Read more, Mutual Contacts, About Business, Contact Information with masked '+91 ••••••027', 'Numbers stay private. Tap Call or WhatsApp to connect.', Call button, Business Details with GSTIN, Top Commodities, Related Businesses, Save Trader, View on Map. CRITICAL PRIVACY CHECK: full-page innerText scan on Business Profile shows ZERO 10-digit sequences and ZERO 15-char unmasked GSTIN. Bottom bar shows exactly 5 tabs (Home, Connect, Market, Commodities, Profile) with all labels present. Deprecated packages detected: NONE from the expo-av / expo-barcode-scanner / expo-background-fetch list. Deprecated shadow*/pointerEvents console warnings still present (pre-existing, RN-Web cosmetic).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Bottom tab bar testIDs",
+        "issue": "Bottom tabs render correct labels + icons and are tappable, but no `tab-<name>` (or similar) testID is exposed on the tab buttons. Automation currently has to rely on visible text 'Home'/'Connect'/'Market'/'Commodities'/'Profile'. Adding testID='tab-home' etc. on the 5 tab bar buttons in /app/frontend/app/(tabs)/_layout.tsx would harden future test suites.",
+        "testID": "(missing) tab-home, tab-connect, tab-market, tab-commodities, tab-profile",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "shadow* style props",
+        "issue": "Console warning persists: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Same as iter 2 — still open across app-wide card shadows. Reference: shown on both /login and /home first mount."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Console warning persists: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Same as iter 2 — still open."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_batch2.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/batch2_results.xml"
+  ],
+  "action_items": [
+    "FIX (LOW): expose testID='tab-home'/'tab-connect'/'tab-market'/'tab-commodities'/'tab-profile' on the 5 bottom tabs in /app/frontend/app/(tabs)/_layout.tsx for reliable automation.",
+    "FIX (LOW, still open from iter 2): migrate deprecated `shadow*` style props to `boxShadow` and `pointerEvents` prop into `style` to silence the RN-Web deprecation warnings."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/app/api/businesses.py::business_profile — mask_mobile is applied to every contact and the raw `mobile` field is stripped from the returned dict; verified via full-JSON regex that no 10-digit sequence leaks. mutual_contacts on Free plan correctly returns identities_visible=false and items=[] regardless of match count. Related businesses exclude self via {'_id': {'$ne': ...}} and skip candidates where owner_user_id == user.id.",
+    "/app/backend/app/api/businesses.py::contact_business — 'already contacted today' branch uses find_one + $addToSet channels, so a second call for the same business does NOT hit the `used >= limit` gate and does NOT increment the day counter. Verified with a real 3-of-3 spend and a 4th business returning 402.",
+    "/app/backend/app/api/home.py::home — explore is derived as `s['id'] not in set(watch_ids)` so watchlisted commodities are guaranteed excluded from explore. Empty-watchlist path returns snapshot=[] and outlook=[] cleanly, and market_positive_pct is computed from the full pool so it's still meaningful.",
+    "Frontend routing guard confirmed at /connect and /business/<id> — both redirect to /login when no session token is in AsyncStorage."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_batch2.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (28/28 Batch 2 tests passed; Batch 1 not re-run this pass)",
+    "frontend": "~98% (Home, Connect, Business Profile all render at 390x844 with correct testIDs, 5-tab bottom bar, no phone/GSTIN leakage on rendered screen, both fixed regressions confirmed; only LOW-priority tab testID gap)"
+  },
+  "seed_data_creation": "Seeded directory + market observations auto-loaded on backend boot. Test users created on the fly with unique mobiles from 972... and 9755500600-699 ranges.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "AsyncStorage on web is backed by localStorage with keys 'mv.accessToken' and 'mv.refreshToken', and values are JSON.stringify'd (so raw JWT gets quoted). To skip the OTP UI and jump straight to a signed-in screen: (1) request-otp + verify-otp via fetch, (2) call /api/onboarding, (3) localStorage.setItem('mv.accessToken', JSON.stringify(access_token)) and same for refresh, (4) page.goto('/home'). Bottom tabs do NOT currently expose 'tab-*' testIDs — target them by visible text label instead. The two just-fixed regressions (redirect signed-out tab route to /login, and trailing arrow no longer overlapping button labels) are both confirmed live. Batch 2 backend tests live in /app/backend/tests/test_batch2.py; keep test_batch1.py for the auth regression suite.",
+  "rca_of_issue": "N/A — no critical bugs. All Batch 2 endpoints + screens behave per PRD. Only minor a11y/testability gap: bottom tab bar buttons don't expose per-tab testIDs."
+}

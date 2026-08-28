@@ -18,10 +18,11 @@ load_dotenv(ROOT_DIR / ".env")
 from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
-from app.api import auth, contacts, onboarding, reference  # noqa: E402
+from app.api import auth, businesses, connect, contacts, home, onboarding, reference, watchlist  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.db import close_client, ensure_indexes  # noqa: E402
 from app.seed import run_seed  # noqa: E402
+from app.seed_directory import run_directory_seed  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -33,6 +34,7 @@ logger = logging.getLogger("mandivista")
 async def lifespan(_app: FastAPI):
     await ensure_indexes()
     await run_seed()
+    await run_directory_seed()
     logger.info(
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
     )
@@ -63,6 +65,10 @@ api_router.include_router(auth.router)
 api_router.include_router(onboarding.router)
 api_router.include_router(reference.router)
 api_router.include_router(contacts.router)
+api_router.include_router(home.router)
+api_router.include_router(watchlist.router)
+api_router.include_router(connect.router)
+api_router.include_router(businesses.router)
 
 app.include_router(api_router)
 

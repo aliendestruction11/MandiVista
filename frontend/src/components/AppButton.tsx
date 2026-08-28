@@ -72,7 +72,10 @@ export function AppButton({
           {leadingIcon ? (
             <Feather name={leadingIcon} size={18} color={textColor} style={styles.leading} />
           ) : null}
-          <Text style={[styles.label, { color: textColor }]} numberOfLines={1}>
+          <Text
+            style={[styles.label, { color: textColor }, trailingIcon ? styles.labelWithTrailing : null]}
+            numberOfLines={1}
+          >
             {label}
           </Text>
           {trailingIcon ? (
@@ -103,6 +106,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   content: { flexDirection: "row", alignItems: "center", justifyContent: "center", width: "100%" },
   label: { fontFamily: fonts.bold, fontSize: 17 },
+  labelWithTrailing: { flex: 1, textAlign: "center" },
   leading: { marginRight: spacing.sm },
-  trailing: { position: "absolute", right: 0 },
+  trailing: { marginLeft: spacing.sm },
 });

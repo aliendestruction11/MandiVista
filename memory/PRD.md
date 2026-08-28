@@ -136,7 +136,7 @@ financing, logistics product, advanced proprietary data, additional AI tools, tr
 ## 8. Approved Batch Plan
 
 - **Batch 1 ✅ DONE** — Backend foundation + Splash, Login/OTP, Onboarding
-- **Batch 2** — Home, Connect, Business Profile
+- **Batch 2 ✅ DONE** — Home, Connect, Business Profile + 5-tab navigation
 - **Batch 3** — Market, Commodity Market Page, Commodity AI Analysis, Market News, News Detail,
   Market Movers flow
 - **Batch 4** — Commodities Home, Commodity Encyclopedia, Grades & Quality
@@ -225,25 +225,87 @@ loading/empty/error states. Reports: `/app/test_reports/iteration_1.json`, `iter
 
 ---
 
-## 10. Backlog / Next Tasks
+### Batch 2 — 2026-06 (Home, Connect, Business Profile)
 
+**Backend**
+- `app/services/market.py` — analytics derived strictly from `market_observations`: latest modal
+  price, ₹/% day change, arrivals, 24-point sparkline, and a deterministic short-vs-medium
+  momentum signal (bullish/neutral/bearish/unavailable). Also market-wide top movers and a
+  template market summary assembled only from observed numbers. Nothing is fabricated (PRD §78).
+- `app/services/directory.py` — card shaping, `mask_mobile()`, `mask_gst()`, mutual-contact
+  counting, and `relevance_score()` (commodity overlap 6pts, same state 3, verified 5, trusted 2).
+- `app/api/home.py` — `GET /home` (pulse, snapshot=watchlist only, summary, movers, explore=non
+  watchlist), `GET /notifications`, `POST /notifications/read-all`.
+- `app/api/watchlist.py` — `GET /watchlist`, `POST|DELETE /watchlist/{id}` (unlimited, idempotent).
+- `app/api/connect.py` — `GET /connect/home` (7 types with counts, organic Recommended, separate
+  relevance-gated Featured), `GET /connect/search` (multi-token match on name/city/state/type/
+  commodity + location, type, commodity and verified-only filters), `POST /help-requests` (private).
+- `app/api/businesses.py` — `GET /businesses/{id}` (masked mobile + masked GST, mutual contacts
+  gated by plan, relevance-filtered Related), `POST /businesses/{id}/contact` (Free 3/day quota,
+  one business counts once across both channels, tel:/wa.me deep links, PRD-worded prefilled
+  message, 402 when exhausted), `POST /businesses/{id}/save`, `GET /saved-traders`.
+- `app/seed_directory.py` — 28 placeholder businesses across all 7 types and 12 states plus 5
+  market-news items. Skipped once real businesses arrive via the Batch 6 admin import.
+- Seed volatility raised so the demo shows realistic daily movement.
+
+**Frontend**
+- `app/(tabs)/_layout.tsx` — 5-tab bottom navigation with per-tab testIDs, selected/unselected
+  colour separation, and a signed-out redirect guard.
+- `app/(tabs)/home.tsx` — Market Pulse card (headline + 4 stats + View Market + per-commodity
+  outlook), horizontal Market Snapshot with sparklines, Market Summary, Top Gainers/Losers,
+  Explore Commodities with add-to-watchlist stars, pull-to-refresh, loading/empty/error states.
+- `app/(tabs)/connect.tsx` — sticky title + search + Filters, Find by Business Type row,
+  Recommended list, Featured row, private "Find for Me" request sheet, filters bottom sheet.
+- `app/(tabs)/business/[id].tsx` — full profile with verified/trusted pills, masked contacts,
+  Call/WhatsApp with quota feedback, Business Details, Top Commodities, Related Businesses,
+  Save Trader and View on Map.
+- `app/notifications.tsx`, `app/saved-traders.tsx`, `src/components/AppHeader.tsx` (menu sheet,
+  unread bell dot, initials avatar), `CommodityThumb`, `Sparkline`, `BusinessBits`, `TabStub`.
+- Full English/Hindi coverage for every Batch 2 string.
+
+**Testing** — `/app/test_reports/iteration_3.json`; backend 28/28 in
+`/app/backend/tests/test_batch2.py`, frontend verified at 390×844. Privacy scan confirmed zero
+10-digit numbers and zero unmasked GSTINs anywhere in the rendered UI or API responses.
+
+**Batch 2 fixes** — trailing arrow overlapped narrow button labels; deep-linking to a tab while
+signed out rendered an error shell; tab labels were vertically clipped; per-tab testIDs added.
+
+---
+
+## 10. Backlog / Next Tasks
 ### P0 — blocked on user input
-1. Batch 1 review sign-off.
-2. UI reference images for Batch 2 (Home, Connect, Business Profile).
-3. Confirmation on the Google/Apple buttons: they appear in the approved Login reference but
-   PRD §6 makes mobile OTP mandatory, so they currently show an explanatory toast. Options:
-   remove them, or approve Emergent-managed Google auth as an additional path.
-4. Confirmation that the OTP-entry screen and the 5-step onboarding flow (designed as faithful
-   extensions of the approved screens, since no references were supplied for them) are approved.
+1. Batch 2 review sign-off.
+2. UI reference images for Batch 3 (Market, Commodity Market Page, Commodity AI Analysis,
+   Market News, News Detail, Market Movers flow).
+3. **Reference vs PRD conflicts awaiting your decision** (built to the reference, flagged here):
+   - Home shows THREE top gainers and THREE top losers; PRD §27 says only one of each.
+   - Home Market Snapshot cards omit arrivals, which PRD §28 lists as a required field.
+   - Home has no separate "Important Updates" list; PRD §30 requires one. Currently surfaced as
+     the "Key Market Updates" count in the pulse card.
+   - Business Profile reference shows the full phone number and full GSTIN as plain text; PRD §77
+     forbids it, so both are masked with Call/WhatsApp deep links instead.
+   - Business Profile reference shows Call and WhatsApp as two direct buttons; PRD §21 specifies a
+     single "Contact Business" action that then offers both. Built as two buttons, quota enforced
+     on either.
+   - Connect reference labels the mutual count "mutual connections"; PRD §22 bans "connections"
+     language, so it reads "mutual contacts".
+   - Header shows a hamburger menu, which is not part of the 5-tab architecture. Implemented as a
+     small quick-access sheet (Saved Traders, Notifications, Language, Sign out).
+   - Business Location shows a real map in the reference. Real tiles need react-native-maps plus a
+     Google Maps key; currently the address with a "View on Map" deep link.
+4. Confirmation on the Google/Apple buttons on Login (still explanatory-toast only).
 
 ### P1 — blocked on credentials
 - SMS/OTP provider credentials (MSG91 or Twilio) → flip `SMS_PROVIDER`, removes the dev-code chip.
-- AI provider key (OpenAI / Anthropic / Gemini) → implement a real `AiProvider`.
+- AI provider key (OpenAI / Anthropic / Gemini) → real `AiProvider`, real AI Market Brief, real
+  commodity analysis, and the PRD §38 forecasting engine.
 - Payment gateway credentials (Razorpay or RevenueCat).
 - WhatsApp Business API (Meta) approval + credentials.
 - Market data source API keys (AGMARKNET, UPAg, TRADESTAT, weather).
-- Licensed authentic commodity photography (PRD §57) — `commodities.photo_url` is deliberately
-  null rather than filled with AI-generated imagery.
+- Licensed authentic commodity photography (PRD §57) — `commodities.photo_url` stays null and a
+  commodity tile renders instead. Wikimedia/Wikipedia sourcing returned botanical illustrations,
+  which §57 explicitly bans, so nothing was substituted.
+- Google Maps key if the Business Location map is wanted in-app.
 
 ### P2
 - Internal analytics event coverage (§93) — `analytics_events` collection is live, currently

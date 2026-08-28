@@ -73,6 +73,7 @@ class BusinessProfile(BaseDocument):
     primary_contact_mobile: str
     gst_number: Optional[str] = None
     iec_number: Optional[str] = None
+    website: Optional[str] = None
     verification_status: VerificationStatus = "pending"
     trusted_by_mandivista: bool = False
     featured: bool = False

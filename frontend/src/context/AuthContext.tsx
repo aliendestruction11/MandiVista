@@ -48,6 +48,7 @@ type Ctx = {
   business: MvBusiness | null;
   entitlements: Entitlements | null;
   mutualContactsCount: number;
+  unreadNotifications: number;
   requestOtp: (mobile: string) => Promise<RequestOtpResult>;
   verifyOtp: (mobile: string, code: string) => Promise<MvUser>;
   refreshMe: () => Promise<void>;
@@ -67,6 +68,7 @@ type MeResponse = {
   business: MvBusiness | null;
   entitlements: Entitlements;
   mutual_contacts_count: number;
+  unread_notifications: number;
 };
 
 const AuthContext = createContext<Ctx | undefined>(undefined);
@@ -78,12 +80,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<MvBusiness | null>(null);
   const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
   const [mutualContactsCount, setMutualContactsCount] = useState(0);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const applyMe = useCallback((data: MeResponse) => {
     setUser(data.user);
     setBusiness(data.business);
     setEntitlements(data.entitlements);
     setMutualContactsCount(data.mutual_contacts_count ?? 0);
+    setUnreadNotifications(data.unread_notifications ?? 0);
   }, []);
 
   const bootstrap = useCallback(async () => {
@@ -141,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setBusiness(null);
     setEntitlements(null);
     setMutualContactsCount(0);
+    setUnreadNotifications(0);
   }, []);
 
   const value = useMemo<Ctx>(
@@ -151,6 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       business,
       entitlements,
       mutualContactsCount,
+      unreadNotifications,
       requestOtp,
       verifyOtp,
       refreshMe,
@@ -164,6 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       business,
       entitlements,
       mutualContactsCount,
+      unreadNotifications,
       requestOtp,
       verifyOtp,
       refreshMe,

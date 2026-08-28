@@ -125,7 +125,7 @@ async def run_seed() -> None:
             price = float(base_price)
             for offset in range(59, -1, -1):
                 day = (now - timedelta(days=offset)).date().isoformat()
-                drift = rng.uniform(-0.011, 0.012)
+                drift = rng.uniform(-0.022, 0.024)
                 price = max(base_price * 0.82, price * (1 + drift))
                 modal = round(price, 2)
                 spread = modal * rng.uniform(0.02, 0.05)
