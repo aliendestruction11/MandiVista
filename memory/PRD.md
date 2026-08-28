@@ -273,6 +273,48 @@ signed out rendered an error shell; tab labels were vertically clipped; per-tab 
 ---
 
 ## 10. Backlog / Next Tasks
+
+## Batch 3 — Market, Commodity Market Page, Commodity AI Analysis (DELIVERED)
+
+Backend: `/app/backend/app/api/market.py`
+- `GET /api/market` — Market Pulse (watchlist snapshots + sparkline), 1 top gainer + 1 top loser,
+  market summary, Market Insights (7-day price trend, arrivals today vs yesterday, trend signal),
+  Market News, `last_updated`, `watchlist_empty`.
+- `GET /api/commodities/{id}/market?period=7D|1M|3M|1Y|ALL` — price, change, chart series,
+  arrivals series, day/period high-low, prev close, observation count, arrivals today/yesterday,
+  reporting mandis, grades, export snapshot (returns `available: false` — no licensed
+  TRADESTAT/DGCI&S feed), summary, commodity news, `in_watchlist`.
+- `GET /api/commodities/{id}/analysis` — factor engine over stored observations. Price momentum,
+  price position and arrivals/supply carry real signals with the evidence numbers they were
+  derived from; demand, weather and policy return `signal: "unavailable"` until those sources are
+  connected. Outlook returns a DIRECTION plus the observed range and days of history — never a
+  target price and never a confidence percentage (PRD §37, §38, §41). Under 20 observations the
+  endpoint returns `available: false` with "Forecast unavailable — Insufficient data".
+
+Frontend:
+- `/app/frontend/app/(tabs)/market.tsx` — Market tab.
+- `/app/frontend/app/(tabs)/commodity/[id].tsx` — Commodity Market Page (period chips, price/
+  arrivals chart toggle, stats grid, mandi list, grade chips, export placeholder, summary, news).
+- `/app/frontend/app/(tabs)/analysis/[id].tsx` — Commodity AI Analysis (summary, key factors with
+  signal pills, outlook, what to watch next, disclaimer).
+- Home now deep-links: snapshot cards and Explore cards open the Commodity Market Page, and
+  "Read Full Summary" opens the Analysis page. The Explore star still toggles the watchlist only.
+- Fixed: `Sparkline` and `CommodityThumb` now render with `pointerEvents="none"` — on web the SVG
+  was swallowing taps meant for the card Pressable wrapping it.
+
+Tests: 78 passed (`tests/test_batch3.py` adds 23).
+
+### Batch 3 — reference vs PRD deltas awaiting your decision
+- The reference shows exact scenario target prices (₹7,800+ / ₹7,300–7,800 / ₹7,000-) and a
+  "Confidence: 72%" bar. PRD §37 forbids fabricated target prices and §41 forbids publishing
+  accuracy, so the Outlook shows direction + the observed price range + days of history instead.
+- The reference Overview has a 1D intraday chart. Observations are daily, so periods start at 7D.
+- Export Snapshot, Season Outlook, Weather, Global Prices and Government/Policy factors render as
+  "source not connected" rather than invented numbers.
+- Market News has no dedicated News Detail screen yet (it was listed in your Batch 3 sequence but
+  no reference image was supplied) — headlines render inline; bookmarking is not wired.
+- New Batch 3 labels are English-only; Hindi strings for these screens are still to be added.
+
 ### P0 — blocked on user input
 1. Batch 2 review sign-off.
 2. UI reference images for Batch 3 (Market, Commodity Market Page, Commodity AI Analysis,

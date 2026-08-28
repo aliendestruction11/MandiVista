@@ -1,0 +1,75 @@
+{
+  "summary": "Batch 3 verification (Market tab + Commodity Market page + AI Analysis page). BACKEND: 23/23 new pytest tests in /app/backend/tests/test_batch3.py pass (78/78 across all batches, 1 skipped). Verified: (a) GET /api/market — 401 without token, watchlist_empty=true for fresh user, populated shape (pulse/movers gainers=1 loser=1/summary/insights/news/last_updated), no target_price/forecast_price/confidence_pct fields. (b) GET /api/commodities/{id}/market — 404 for bogus id, period chips 7D/1M/3M/1Y/ALL return non-decreasing chart lengths, stats has day_high/day_low/period_high/period_low/prev_close/observations, arrivals unit='bags', mandis list, coriander-seed grades==5, export_snapshot.available=false with reason string (NOT fabricated), in_watchlist reflects add/delete, no fabricated numeric fields. (c) GET /api/commodities/{id}/analysis — 404 for bogus id, available=true for coriander-seed (>=20 obs), factors: price/position/arrivals in bullish/bearish/neutral, demand/weather/policy signal='unavailable'; outlook has direction+basis+observed_range+days_of_history and NO target_price, NO confidence, NO forecast_price at any level; watch_next has >=3 items; disclaimer >20 chars; auth guard 401 on both endpoints. FRONTEND (390x844): Market tab renders market-title / market-pulse-row / market-movers-card / market-summary-card / market-summary-read-more / insights-row / insights-view-all / market-news; empty-watchlist user correctly sees market-pulse-empty. Tapping a market-pulse card opens /commodity/{id}. Commodity Market page renders every card (cm-name / cm-price-card / cm-chart / cm-arrivals-toggle / cm-arrivals-card / cm-mandis-card / cm-export-card / cm-summary-card / cm-watchlist-toggle / cm-analysis-cta / cm-back); all 5 period chips reload the chart without error state; arrivals toggle flips 'Show arrivals chart →' ↔ 'Show price chart →'; watchlist button flips 'In Watchlist' ↔ 'Add to Watchlist' after tap. Read Full Analysis (cm-analysis-cta) opens /analysis/{id}. Analysis page renders an-name / an-summary-card / an-factors-card (with all 6 factor rows: price, position, arrivals, demand, weather, policy) / an-outlook-card / an-outlook-direction / an-watch-card / an-disclaimer / an-watchlist-toggle / an-open-market. an-open-market returns to /commodity/{id}. Bogus commodity/analysis ids show cm-error / an-error (UI 404 handling correct). Home summary-read-full opens /analysis/{id} correctly. Explore star (explore-star-<slug>) correctly toggles watchlist and DOES NOT navigate. Bottom bar shows exactly 5 tabs (Home, Connect, Market, Commodities, Profile). No fabricated data on Market screen and no forecast/confidence/target price *values* on the Analysis screen. REGRESSION BUGS FOUND: (1) Home tab snapshot cards (testID='snapshot-<slug>') do NOT navigate to /commodity/{id} when tapped — URL stays on /home. (2) Home tab Explore cards (testID='explore-<slug>', non-star region) do NOT navigate to /commodity/{id} either. Both are direct regressions vs the Batch 3 spec bullet: 'Home tab snapshot cards and Explore commodity cards now navigate to /commodity/{id}'. Deprecated packages detected: NONE from expo-av / expo-barcode-scanner / expo-background-fetch list. Persistent RN-Web console warnings (from prior iterations): shadow* deprecation and props.pointerEvents deprecation — still open, cosmetic only.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Home > snapshot cards (My Watchlist row)",
+        "issue": "Tapping the snapshot card (testID='snapshot-<slug>' e.g. 'snapshot-coriander-seed') on /home does NOT navigate to /commodity/{id}. URL stays on /home. Batch 3 spec explicitly requires 'Home tab snapshot cards ... now navigate to /commodity/{id}'. File: /app/frontend/app/(tabs)/home.tsx — the Pressable wrapping the snapshot row likely has no router.push(`/commodity/${item.id}`) onPress handler, or the onPress is intercepted by an inner star Pressable/CommodityThumb that stops propagation.",
+        "testID": "snapshot-coriander-seed / snapshot-<slug>",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Home > Explore commodity cards",
+        "issue": "Tapping an Explore card body (testID='explore-<slug>' e.g. 'explore-turmeric') on /home does NOT navigate to /commodity/{id}. URL stays on /home. Batch 3 spec: 'Explore commodity cards now navigate to /commodity/{id} (the star button on an Explore card must still toggle the watchlist and NOT navigate)'. The star (explore-star-<slug>) correctly does NOT navigate, but the parent card also does nothing — the outer Pressable is either not wired to router.push or its onPress is being swallowed. File: /app/frontend/app/(tabs)/home.tsx.",
+        "testID": "explore-turmeric / explore-<slug>",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Commodity Market (/commodity/[id])",
+        "issues": [
+          "cm-back button was clicked but the URL remained /commodity/{id} (no back navigation happened). Probable cause: when the analysis page is opened via an-open-market it may router.push /commodity/{id} on top of an already /commodity/{id} history entry, so router.back() lands back on the same page. Consider replacing router.back with router.replace('/market') or router.push('/market') as a fallback when history is empty. Low priority; back arrow works from a normal deep-link entry."
+        ]
+      }
+    ],
+    "react_native_issues": [
+      {
+        "component": "shadow* style props",
+        "issue": "Deprecation warning still open from iter 2/3: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Emitted on /login, /home, /market, /commodity/{id}, /analysis/{id}. Cosmetic on web, but should migrate. Reference: theme tokens `shadow.card` in /app/frontend/src/theme/tokens.ts."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Deprecation warning still open from iter 2/3: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Emitted on the same screens."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_batch3.py",
+    "/app/test_reports/pytest/batch3_results.xml",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX (HIGH): In /app/frontend/app/(tabs)/home.tsx, wire the snapshot card Pressable (testID='snapshot-<slug>') onPress to router.push(`/commodity/${item.id}`) so tapping any watchlist card opens the commodity market page. Verify the star sub-Pressable stops event propagation but does NOT block the card's own onPress.",
+    "FIX (HIGH): Same file — the Explore card outer Pressable (testID='explore-<slug>') must onPress to router.push(`/commodity/${item.id}`). The star (explore-star-<slug>) must keep its own onPress that toggles watchlist and calls e.stopPropagation() (or is a sibling Pressable outside the card's hit area) so the card still navigates when tapped elsewhere.",
+    "FIX (LOW): Improve cm-back on /commodity/{id} — when opened via an-open-market the router history may double the same route; consider `if (router.canGoBack()) router.back(); else router.replace('/market');`.",
+    "FIX (LOW, from iter 2/3): migrate deprecated shadow* -> boxShadow and props.pointerEvents -> style.pointerEvents in theme tokens.",
+    "OPTIONAL (LOW): expose testID='tab-home/tab-connect/tab-market/tab-commodities/tab-profile' on the 5 bottom tabs in /app/frontend/app/(tabs)/_layout.tsx (still not added from iter 3)."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/app/api/market.py — verified: no target_price, forecast_price, predicted_price, confidence, confidence_pct anywhere in /market, /commodities/{id}/market or /commodities/{id}/analysis payloads. Outlook returns direction + basis + observed_range + days_of_history only. Export snapshot is explicit {available:false, reason: '...'} instead of invented numbers. Demand/weather/policy factors carry signal='unavailable' with a 'Data source not connected yet' detail — correct per PRD §40/§78/§92.",
+    "/app/backend/app/services/market.py::_trend — deterministic short-vs-medium momentum; when history < 12 points it returns 'unavailable' instead of guessing. Sparkline points capped to 24 and step-decimated correctly.",
+    "/app/backend/app/api/watchlist.py — POST is idempotent via $setOnInsert upsert; DELETE always returns success. commodity_snapshot is reused so the /watchlist list returns identical shape to /market pulse items.",
+    "/app/frontend/app/(tabs)/analysis/[id].tsx — displays an explicit note 'MandiVista does not publish target prices' under the Observed range, which is desirable and NOT fabricated data (my forbidden-substring scan matched 'target price' inside this disclaimer sentence — treated as expected, not a bug).",
+    "/app/frontend/app/(tabs)/home.tsx — snapshot and explore card onPress handlers appear to be missing or misrouted (see UI bugs). This is the only meaningful frontend gap in Batch 3."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_batch3.py (new — 23 tests covering all Batch 3 endpoints, empty-watchlist path, 404s, no-fabricated-data checks, watchlist reflection)",
+    "/app/test_reports/pytest/batch3_results.xml (updated)",
+    "/app/test_reports/pytest/pytest_results.xml (updated to 78 passed 1 skipped)"
+  ],
+  "success_rate": {
+    "backend": "100% (23/23 Batch 3 + 78/78 overall)",
+    "frontend": "~85% (Market, Commodity, Analysis screens fully functional; Home regression FAILS on 2 of the 3 navigation flows required by Batch 3 spec — snapshot->commodity and explore->commodity both do not navigate)"
+  },
+  "seed_data_creation": "Seeded backend commodities/observations auto-loaded on boot. Test users created with unique 972... mobiles inside the test fixture; each user is onboarded via /api/onboarding with business_types=['trader'] and (for the 'existing_user' fixture) watchlist populated with coriander-seed + wheat via POST /api/watchlist/{cid}.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Coriander's slug is 'coriander-seed' (not 'coriander'). Test users get rate-limited (429) on repeat OTP requests to the same mobile — rotate mobiles per fixture (unique_mobile() helper). Onboarding payload MUST use keys: name, business_name, business_types (list), state, city, commodity_ids, contacts_permission_granted. pytest.ini pins -n 2 --dist loadscope; to serialize an OTP-heavy suite use `-n 0` (NOT -p no:xdist). AsyncStorage on web = localStorage with keys 'mv.accessToken' / 'mv.refreshToken', JSON.stringified. Home snapshot card testID pattern is 'snapshot-<slug>', Explore card is 'explore-<slug>' with sibling 'explore-star-<slug>' — verify onPress wiring after main agent's fix. Batch 3 tests live in /app/backend/tests/test_batch3.py; do not delete test_batch1.py / test_batch2.py.",
+  "rca_of_issue": "Home snapshot & explore navigation regression: the /market feature added new commodity+analysis routes and the main agent updated /market and /commodity/[id] and /analysis/[id] correctly, but on the Home screen the pre-existing snapshot card Pressable and Explore card Pressable never received their new onPress -> router.push(`/commodity/${id}`) wiring. Reproduction: (1) log in with a user that has coriander-seed and wheat in the watchlist, (2) open /home, (3) tap the 'snapshot-coriander-seed' card — the URL stays on /home; (4) tap 'explore-turmeric' (the card body, NOT the star) — URL still stays on /home. Expected: navigate to /commodity/{id}. Mitigation: in /app/frontend/app/(tabs)/home.tsx locate the two Pressables and add onPress={() => router.push(`/commodity/${item.id}`)}; ensure the inner star Pressable calls e.stopPropagation() (or is a sibling positioned absolutely outside the parent's hit region) so it can still toggle watchlist without triggering navigation."
+}

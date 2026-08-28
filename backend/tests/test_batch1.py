@@ -243,7 +243,7 @@ class TestOnboarding:
         payload = {
             "name": "Laxmi Trader",
             "business_name": "Laxmi Traders",
-            "business_type": "trader",
+            "business_types": ["trader"],
             "city": "Kota",
             "state": "Rajasthan",
             "commodity_ids": cids,
@@ -271,8 +271,8 @@ class TestOnboarding:
     def test_blank_validation(self, client):
         tokens, _ = login(client)
         for payload in (
-            {"name": "  ", "business_name": "X", "business_type": "trader", "city": "A", "state": "Rajasthan", "commodity_ids": [], "contacts_permission_granted": False},
-            {"name": "N", "business_name": "  ", "business_type": "trader", "city": "A", "state": "Rajasthan", "commodity_ids": [], "contacts_permission_granted": False},
+            {"name": "  ", "business_name": "X", "business_types": ["trader"], "city": "A", "state": "Rajasthan", "commodity_ids": [], "contacts_permission_granted": False},
+            {"name": "N", "business_name": "  ", "business_types": ["trader"], "city": "A", "state": "Rajasthan", "commodity_ids": [], "contacts_permission_granted": False},
         ):
             r = client.post(f"{API}/onboarding", json=payload, headers=_bearer(tokens["access_token"]))
             assert r.status_code == 400, r.text
@@ -283,7 +283,7 @@ class TestOnboarding:
         payload = {
             "name": "Amit K",
             "business_name": "Amit Kumar Traders",
-            "business_type": "broker",
+            "business_types": ["broker"],
             "city": "Jaipur",
             "state": "Rajasthan",
             "commodity_ids": cids,
@@ -319,7 +319,7 @@ class TestContactsAndEntitlement:
         client.post(
             f"{API}/onboarding",
             json={
-                "name": name, "business_name": biz, "business_type": "trader",
+                "name": name, "business_name": biz, "business_types": ["trader"],
                 "city": city, "state": state, "commodity_ids": cids,
                 "contacts_permission_granted": True,
             },

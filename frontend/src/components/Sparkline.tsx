@@ -18,7 +18,7 @@ export function Sparkline({
   testID?: string;
 }) {
   if (!values || values.length < 2) {
-    return <View testID={testID} style={{ width, height }} />;
+    return <View testID={testID} style={{ width, height }} pointerEvents="none" />;
   }
 
   const min = Math.min(...values);
@@ -39,7 +39,9 @@ export function Sparkline({
   const gradientId = `grad-${positive ? "up" : "down"}`;
 
   return (
-    <Svg testID={testID} width={width} height={height}>
+    // pointerEvents none: on web the SVG would otherwise swallow taps meant for the
+    // card Pressable wrapping the chart.
+    <Svg testID={testID} width={width} height={height} pointerEvents="none">
       <Defs>
         <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={stroke} stopOpacity={0.22} />

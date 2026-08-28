@@ -18,7 +18,17 @@ load_dotenv(ROOT_DIR / ".env")
 from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
-from app.api import auth, businesses, connect, contacts, home, onboarding, reference, watchlist  # noqa: E402
+from app.api import (  # noqa: E402
+    auth,
+    businesses,
+    connect,
+    contacts,
+    home,
+    market,
+    onboarding,
+    reference,
+    watchlist,
+)
 from app.core.config import settings  # noqa: E402
 from app.core.db import close_client, ensure_indexes  # noqa: E402
 from app.seed import run_seed  # noqa: E402
@@ -69,6 +79,7 @@ api_router.include_router(home.router)
 api_router.include_router(watchlist.router)
 api_router.include_router(connect.router)
 api_router.include_router(businesses.router)
+api_router.include_router(market.router)
 
 app.include_router(api_router)
 

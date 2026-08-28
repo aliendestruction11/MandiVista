@@ -80,6 +80,8 @@ export default function TabsLayout() {
       />
       {/* Detail routes that keep the tab bar visible. */}
       <Tabs.Screen name="business/[id]" options={{ href: null }} />
+      <Tabs.Screen name="commodity/[id]" options={{ href: null }} />
+      <Tabs.Screen name="analysis/[id]" options={{ href: null }} />
     </Tabs>
   );
 }

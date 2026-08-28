@@ -237,7 +237,7 @@ export default function HomeScreen() {
                     <Pressable
                       key={item.id}
                       testID={`snapshot-${item.slug}`}
-                      onPress={() => router.push("/market")}
+                      onPress={() => router.push(`/commodity/${item.id}`)}
                       style={({ pressed }) => [styles.snapCard, pressed && styles.pressed]}
                     >
                       <View style={styles.snapTop}>
@@ -304,7 +304,11 @@ export default function HomeScreen() {
                 label={t("home.readFull")}
                 variant="outline"
                 trailingIcon="arrow-right"
-                onPress={() => toast.show(t("home.summaryPending"))}
+                onPress={() => {
+                  const lead = data.snapshot[0] ?? data.explore[0];
+                  if (lead) router.push(`/analysis/${lead.id}`);
+                  else toast.show(t("home.summaryPending"));
+                }}
                 style={styles.summaryCta}
               />
             </View>
@@ -355,7 +359,12 @@ export default function HomeScreen() {
                 {data.explore.map((item) => {
                   const positive = (item.change_pct ?? 0) >= 0;
                   return (
-                    <View key={item.id} testID={`explore-${item.slug}`} style={styles.exploreCard}>
+                    <Pressable
+                      key={item.id}
+                      testID={`explore-${item.slug}`}
+                      onPress={() => router.push(`/commodity/${item.id}`)}
+                      style={styles.exploreCard}
+                    >
                       <CommodityThumb
                         photoUrl={item.photo_url}
                         category={item.category}
@@ -389,7 +398,7 @@ export default function HomeScreen() {
                         {positive ? "+" : ""}
                         {item.change} ({item.change_pct}%)
                       </Text>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </ScrollView>

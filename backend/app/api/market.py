@@ -1,0 +1,316 @@
+"""Market tab, Commodity Market Page and Commodity AI Analysis (PRD §31-§40).
+
+Every number is derived from stored `market_observations`. Where evidence is
+insufficient the payload says so instead of inventing a value (PRD §40, §78, §92).
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.api.deps import get_current_user, to_object_id
+from app.core.db import get_db
+from app.models.entities import User
+from app.services.market import commodity_snapshot, market_summary, snapshots_for, top_movers
+
+router = APIRouter(tags=["market"])
+
+PERIOD_DAYS = {"7D": 7, "1M": 30, "3M": 90, "1Y": 365, "ALL": 3650}
+
+
+async def _news(db, commodity_id: str | None = None, limit: int = 8):
+    query = {} if commodity_id is None else {"commodity_ids": commodity_id}
+    docs = await db.market_news.find(query).sort("published_at", -1).to_list(limit)
+    return [
+        {
+            "id": str(d["_id"]),
+            "headline": d["headline"],
+            "summary": d.get("summary"),
+            "category": d.get("category"),
+            "source_name": d.get("source_name"),
+            "published_at": d.get("published_at"),
+        }
+        for d in docs
+    ]
+
+
+@router.get("/market")
+async def market_home(user: User = Depends(get_current_user)):
+    db = get_db()
+    watch = await db.watchlist.find({"user_id": user.id}).to_list(500)
+    watch_ids = [w["commodity_id"] for w in watch]
+
+    all_snapshots = await snapshots_for(db)
+    by_id = {s["id"]: s for s in all_snapshots}
+    pulse = [by_id[cid] for cid in watch_ids if cid in by_id]
+
+    movers = top_movers(all_snapshots, limit=1)
+    summary = market_summary(pulse or all_snapshots)
+
+    lead = pulse[0] if pulse else next((s for s in all_snapshots if s["has_data"]), None)
+    insights = None
+    if lead:
+        series = lead["sparkline"]
+        window = series[-7:] if len(series) >= 7 else series
+        pct = (
+            round((window[-1] - window[0]) / window[0] * 100, 2)
+            if len(window) > 1 and window[0]
+            else None
+        )
+        prev = await (
+            db.market_observations.find({"commodity_id": lead["id"]})
+            .sort("observed_on", -1)
+            .to_list(2)
+        )
+        yesterday = prev[1].get("arrivals") if len(prev) > 1 else None
+        arrivals_pct = (
+            round((lead["arrivals"] - yesterday) / yesterday * 100, 1)
+            if yesterday and lead["arrivals"]
+            else None
+        )
+        insights = {
+            "commodity": {"id": lead["id"], "name": lead["name"], "slug": lead["slug"]},
+            "price_trend_pct": pct,
+            "price_trend_series": window,
+            "arrivals_today": lead["arrivals"],
+            "arrivals_yesterday": yesterday,
+            "arrivals_change_pct": arrivals_pct,
+            "market_name": lead.get("market_name"),
+            "outlook": lead["trend"],
+        }
+
+    return {
+        "pulse": pulse,
+        "movers": movers,
+        "summary": summary,
+        "insights": insights,
+        "news": await _news(db),
+        "last_updated": max(
+            (s["last_updated"] for s in all_snapshots if s["last_updated"]), default=None
+        ),
+        "watchlist_empty": len(pulse) == 0,
+    }
+
+
+@router.get("/commodities/{commodity_id}/market")
+async def commodity_market(
+    commodity_id: str,
+    period: str = Query(default="1M"),
+    user: User = Depends(get_current_user),
+):
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+
+    snapshot = await commodity_snapshot(db, commodity)
+    days = PERIOD_DAYS.get(period.upper(), 30)
+
+    docs = (
+        await db.market_observations.find({"commodity_id": commodity_id})
+        .sort("observed_on", -1)
+        .to_list(days)
+    )
+    docs = list(reversed(docs))
+    chart = [
+        {"date": d["observed_on"], "price": d.get("modal_price")}
+        for d in docs
+        if d.get("modal_price") is not None
+    ]
+    arrivals_chart = [
+        {"date": d["observed_on"], "arrivals": d.get("arrivals")}
+        for d in docs
+        if d.get("arrivals") is not None
+    ]
+
+    full = (
+        await db.market_observations.find({"commodity_id": commodity_id})
+        .sort("observed_on", -1)
+        .to_list(400)
+    )
+    prices = [d["modal_price"] for d in full if d.get("modal_price") is not None]
+    latest = full[0] if full else None
+
+    # Mandi rows: whatever markets are actually reporting — never padded out.
+    mandis: list[dict] = []
+    seen: set[str] = set()
+    for d in full:
+        name = d.get("market_name")
+        if name and name not in seen:
+            seen.add(name)
+            mandis.append(
+                {
+                    "market_name": name,
+                    "state": d.get("state"),
+                    "price": d.get("modal_price"),
+                    "min_price": d.get("min_price"),
+                    "max_price": d.get("max_price"),
+                    "direction": d.get("direction"),
+                    "observed_on": d.get("observed_on"),
+                }
+            )
+
+    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
+
+    return {
+        **snapshot,
+        "description": commodity.get("description"),
+        "in_watchlist": bool(
+            await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
+        ),
+        "period": period.upper(),
+        "available_periods": ["7D", "1M", "3M", "1Y", "ALL"],
+        "chart": chart,
+        "arrivals_chart": arrivals_chart,
+        "stats": {
+            "day_high": latest.get("max_price") if latest else None,
+            "day_low": latest.get("min_price") if latest else None,
+            "period_high": round(max(prices), 2) if prices else None,
+            "period_low": round(min(prices), 2) if prices else None,
+            "prev_close": round(prices[1], 2) if len(prices) > 1 else None,
+            "observations": len(prices),
+        },
+        "arrivals": {
+            "today": latest.get("arrivals") if latest else None,
+            "yesterday": full[1].get("arrivals") if len(full) > 1 else None,
+            "unit": "bags",
+        },
+        "mandis": mandis,
+        "grades": [
+            {
+                "id": str(g["_id"]),
+                "grade_name": g["grade_name"],
+                "description": g.get("description"),
+                "colour": g.get("colour"),
+                "commercial_use": g.get("commercial_use"),
+                "photo_url": g.get("photo_url"),
+            }
+            for g in grades
+        ],
+        # Export data requires a licensed TRADESTAT/DGCI&S feed (PRD §36, §43).
+        "export_snapshot": {"available": False, "reason": "Export data source not connected"},
+        "summary": market_summary([snapshot]),
+        "news": await _news(db, commodity_id, limit=6),
+    }
+
+
+@router.get("/commodities/{commodity_id}/analysis")
+async def commodity_analysis(commodity_id: str, user: User = Depends(get_current_user)):
+    """Factor-based analysis. Direction only — no fabricated target prices (PRD §37, §38)."""
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+
+    snapshot = await commodity_snapshot(db, commodity)
+    full = (
+        await db.market_observations.find({"commodity_id": commodity_id})
+        .sort("observed_on", -1)
+        .to_list(400)
+    )
+    prices = [d["modal_price"] for d in full if d.get("modal_price") is not None]
+    arrivals = [d["arrivals"] for d in full if d.get("arrivals") is not None]
+
+    if len(prices) < 20:
+        return {
+            **snapshot,
+            "in_watchlist": bool(
+                await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
+            ),
+            "available": False,
+            "message": "Forecast unavailable — Insufficient data",
+            "factors": [],
+            "outlook": {"direction": "unavailable"},
+            "watch_next": [],
+        }
+
+    avg_recent = sum(prices[:5]) / 5
+    avg_medium = sum(prices[:20]) / 20
+    price_pct = round((avg_recent - avg_medium) / avg_medium * 100, 2)
+    hist_high = round(max(prices), 2)
+    hist_low = round(min(prices), 2)
+    position = round((prices[0] - hist_low) / (hist_high - hist_low) * 100) if hist_high > hist_low else 50
+
+    arrivals_pct = None
+    if len(arrivals) > 20:
+        a_recent = sum(arrivals[:5]) / 5
+        a_medium = sum(arrivals[:20]) / 20
+        arrivals_pct = round((a_recent - a_medium) / a_medium * 100, 1)
+
+    factors = [
+        {
+            "key": "price",
+            "label": "Price momentum",
+            "signal": "bullish" if price_pct > 0.75 else "bearish" if price_pct < -0.75 else "neutral",
+            "detail": f"5-day average is {price_pct:+.2f}% against the 20-day average.",
+            "evidence": {
+                "5_day_average": round(avg_recent, 2),
+                "20_day_average": round(avg_medium, 2),
+            },
+        },
+        {
+            "key": "position",
+            "label": "Price position",
+            "signal": "bullish" if position > 66 else "bearish" if position < 33 else "neutral",
+            "detail": f"Trading {position}% of the way up the observed range.",
+            "evidence": {"observed_high": hist_high, "observed_low": hist_low},
+        },
+    ]
+    if arrivals_pct is not None:
+        factors.append(
+            {
+                "key": "arrivals",
+                "label": "Arrivals / Supply",
+                "signal": "bullish" if arrivals_pct < -5 else "bearish" if arrivals_pct > 5 else "neutral",
+                "detail": f"Recent arrivals are {arrivals_pct:+.1f}% against the 20-day average.",
+                "evidence": {
+                    "recent_average_bags": round(sum(arrivals[:5]) / 5),
+                    "benchmark_bags": round(sum(arrivals[:20]) / 20),
+                },
+            }
+        )
+    for key, label in (
+        ("demand", "Domestic & export demand"),
+        ("weather", "Weather"),
+        ("policy", "Government & policy"),
+    ):
+        factors.append(
+            {
+                "key": key,
+                "label": label,
+                "signal": "unavailable",
+                "detail": "Data source not connected yet.",
+                "evidence": {},
+            }
+        )
+
+    scored = [f for f in factors if f["signal"] in ("bullish", "bearish", "neutral")]
+    bull = len([f for f in scored if f["signal"] == "bullish"])
+    bear = len([f for f in scored if f["signal"] == "bearish"])
+    direction = "bullish" if bull > bear else "bearish" if bear > bull else "neutral"
+
+    return {
+        **snapshot,
+        "in_watchlist": bool(
+            await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
+        ),
+        "available": True,
+        "summary": market_summary([snapshot]),
+        "factors": factors,
+        "outlook": {
+            "direction": direction,
+            "basis": f"{len(scored)} of {len(factors)} factors have connected data.",
+            # Observed range only — never a fabricated target price (PRD §37).
+            "observed_range": {"low": hist_low, "high": hist_high},
+            "days_of_history": len(prices),
+        },
+        "watch_next": [
+            {"key": "arrivals", "label": "Daily arrivals"},
+            {"key": "export", "label": "Export demand"},
+            {"key": "weather", "label": "Weather updates"},
+            {"key": "global", "label": "Global prices"},
+            {"key": "policy", "label": "Policy & market news"},
+        ],
+        "disclaimer": (
+            "Analysis is generated from stored market observations and historical trends. "
+            "For information only, not financial advice."
+        ),
+    }
