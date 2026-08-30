@@ -352,6 +352,51 @@ Tests: 97 passed, 1 skipped (`tests/test_batch4.py` adds 19).
 - News is desk copy until a licensed news feed is connected.
 - Batch 4 labels are English-only; Hindi strings pending.
 
+
+## Batch 5 — Profile, Notifications, Watchlist, Price Alerts, Plans, Hindi (DELIVERED)
+
+Backend:
+- `app/api/profile.py` — `GET /api/profile` (identity with masked mobile, business summary, plan,
+  entitlements, quick-access counts, mutual contacts, unread count, preferences),
+  `GET|PATCH /api/profile/personal` (mobile is not editable), `GET|PATCH /api/profile/business`
+  (multi-select types; a new GSTIN resets verification to pending — Verified is never
+  self-declared), `GET|PATCH /api/profile/preferences` (4 notification toggles, price unit, theme).
+- `app/api/alerts.py` — full CRUD. Free plan is capped at 3 ACTIVE alerts server-side (4th → 403,
+  resuming past the cap → 403); duplicates → 409. Alerts are evaluated against stored observations
+  on each list read, flipping to `triggered` and writing a real notification.
+- `app/api/notifications.py` — Today/Yesterday/Earlier grouping, category counts, mark one /
+  mark all read. Market-update rows are derived from the user's watchlist movers with the correct
+  direction. The old `/api/home/notifications` route was removed.
+- `app/api/plans.py` — Free/Pro/Elite catalogue (₹299/₹2999, ₹699/₹6999), 7-day Pro trial
+  (`POST /api/plans/trial`, 409 on reuse). `POST /api/plans/upgrade` returns 503 —
+  no entitlement is ever granted without a real payment.
+- Fixed: `services/entitlements.py` compared naive Mongo datetimes with aware ones and crashed
+  `/api/profile` once a trial existed; all comparisons are normalised to UTC now.
+- New collections: `price_alerts`, `user_preferences` (indexed).
+
+Frontend:
+- `app/(tabs)/profile.tsx` — identity, verification state, mutual contacts, saved traders, plan
+  card with trial CTA, quick-access tiles, Account / App Settings / Support rows, sign out.
+- `app/(tabs)/watchlist.tsx`, `app/(tabs)/alerts.tsx` (tabs + create/edit bottom sheet),
+  `app/(tabs)/notifications.tsx` (moved into the tab group; `?from=` preserves the back target).
+- `app/(tabs)/settings/` — personal, business, preferences, appearance, language, plans, help,
+  privacy, saved-news, mutual-contacts, all on the shared `src/components/SettingsShell.tsx`.
+- Hindi: `src/i18n` now carries ~130 additional keys in both languages; the Language screen
+  switches instantly and syncs to `PATCH /api/me/language`. Profile, Notifications, Watchlist,
+  Alerts, Settings and the tab bar are translated. Market / News / Commodities screens are still
+  English — their strings are the remaining translation work.
+- Navigation note: tab routes share one history stack, so Settings/Watchlist/Alerts back buttons
+  replace to `/profile` rather than calling `back()`.
+
+Tests: 130 passed, 1 skipped (`tests/test_batch5.py` adds 33).
+
+### Batch 5 — open items
+- Payments: Razorpay/Stripe keys needed before Pro/Elite can be bought in-app.
+- Dark theme saves the preference only; the dark palette needs the theme-context refactor.
+- `price_unit: kg` is stored but price displays still render per quintal.
+- Push delivery of alerts needs a build with notifications enabled.
+- Support WhatsApp number and email are not configured, so Help contact buttons show a note.
+
 ### P0 — blocked on user input
 1. Batch 2 review sign-off.
 2. UI reference images for Batch 3 (Market, Commodity Market Page, Commodity AI Analysis,

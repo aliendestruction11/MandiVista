@@ -85,6 +85,19 @@ export default function TabsLayout() {
       <Tabs.Screen name="encyclopedia/[id]" options={{ href: null }} />
       <Tabs.Screen name="news/index" options={{ href: null }} />
       <Tabs.Screen name="news/[id]" options={{ href: null }} />
+      <Tabs.Screen name="watchlist" options={{ href: null }} />
+      <Tabs.Screen name="alerts" options={{ href: null }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
+      <Tabs.Screen name="settings/personal" options={{ href: null }} />
+      <Tabs.Screen name="settings/business" options={{ href: null }} />
+      <Tabs.Screen name="settings/preferences" options={{ href: null }} />
+      <Tabs.Screen name="settings/appearance" options={{ href: null }} />
+      <Tabs.Screen name="settings/language" options={{ href: null }} />
+      <Tabs.Screen name="settings/plans" options={{ href: null }} />
+      <Tabs.Screen name="settings/help" options={{ href: null }} />
+      <Tabs.Screen name="settings/privacy" options={{ href: null }} />
+      <Tabs.Screen name="settings/saved-news" options={{ href: null }} />
+      <Tabs.Screen name="settings/mutual-contacts" options={{ href: null }} />
     </Tabs>
   );
 }

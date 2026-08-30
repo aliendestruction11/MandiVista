@@ -44,7 +44,7 @@ export function AppHeader() {
           <Pressable
             testID="header-notifications-button"
             accessibilityRole="button"
-            onPress={() => router.push("/notifications")}
+            onPress={() => router.push("/notifications?from=home")}
             hitSlop={10}
             style={styles.iconButton}
           >
@@ -88,7 +88,7 @@ export function AppHeader() {
             label={t("menu.notifications")}
             onPress={() => {
               close();
-              router.push("/notifications");
+              router.push("/notifications?from=home");
             }}
           />
           <MenuRow

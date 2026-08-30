@@ -422,10 +422,11 @@ class TestNotifications:
         assert r.status_code == 200
         j = r.json()
         assert_no_oid_leaks(j)
-        assert "items" in j and "unread" in j
+        assert "groups" in j and "unread" in j and "counts" in j
+        items = [item for group in j["groups"] for item in group["items"]]
         # Onboarding notification 'Profile submitted for verification' should exist
-        assert any("verification" in (i.get("title", "") + i.get("body", "")).lower()
-                   for i in j["items"])
+        assert any("verification" in (i.get("title", "") + (i.get("body") or "")).lower()
+                   for i in items)
 
         # Mark all read
         mr = client.post(f"{API}/notifications/read-all", headers=h)

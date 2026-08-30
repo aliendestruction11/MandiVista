@@ -66,30 +66,3 @@ async def home(user: User = Depends(get_current_user)):
         "explore": explore[:EXPLORE_LIMIT],
         "last_updated": last_updated,
     }
-
-
-@router.get("/notifications")
-async def notifications(user: User = Depends(get_current_user)):
-    db = get_db()
-    docs = (
-        await db.notifications.find({"user_id": user.id}).sort("created_at", -1).to_list(100)
-    )
-    items = [
-        {
-            "id": str(doc["_id"]),
-            "type": doc.get("notif_type"),
-            "title": doc.get("title"),
-            "body": doc.get("body"),
-            "read": doc.get("read", False),
-            "created_at": doc.get("created_at"),
-        }
-        for doc in docs
-    ]
-    return {"items": items, "unread": len([i for i in items if not i["read"]])}
-
-
-@router.post("/notifications/read-all")
-async def mark_all_read(user: User = Depends(get_current_user)):
-    db = get_db()
-    await db.notifications.update_many({"user_id": user.id}, {"$set": {"read": True}})
-    return {"success": True}

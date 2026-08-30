@@ -52,6 +52,13 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _aware(value: datetime | None) -> datetime | None:
+    """Mongo hands back naive datetimes; compare everything in UTC."""
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
 async def get_or_create_subscription(db: AsyncIOMotorDatabase, user_id: str) -> Subscription:
     doc = await db.subscriptions.find_one({"user_id": user_id})
     if doc:
@@ -65,12 +72,15 @@ async def get_or_create_subscription(db: AsyncIOMotorDatabase, user_id: str) -> 
 def effective_plan(sub: Subscription) -> str:
     """Trial grants Pro. Expired paid plans fall back to Free."""
     now = _now()
-    if sub.trial_status == "active" and sub.trial_expiry and sub.trial_expiry > now:
+    trial_expiry = _aware(sub.trial_expiry)
+    if sub.trial_status == "active" and trial_expiry and trial_expiry > now:
         return "pro"
     if sub.plan in ("pro", "elite"):
-        if sub.expiry_date and sub.expiry_date > now:
+        expiry = _aware(sub.expiry_date)
+        grace = _aware(sub.grace_until)
+        if expiry and expiry > now:
             return sub.plan
-        if sub.grace_until and sub.grace_until > now:
+        if grace and grace > now:
             return sub.plan
         return "free"
     return "free"
@@ -79,8 +89,8 @@ def effective_plan(sub: Subscription) -> str:
 def entitlements(sub: Subscription) -> dict[str, Any]:
     plan = effective_plan(sub)
     trial_days_left = None
-    if sub.trial_status == "active" and sub.trial_expiry:
-        trial_days_left = max(0, (sub.trial_expiry - _now()).days)
+    if sub.trial_status == "active" and _aware(sub.trial_expiry):
+        trial_days_left = max(0, (_aware(sub.trial_expiry) - _now()).days)
     return {
         "plan": plan,
         "declared_plan": sub.plan,

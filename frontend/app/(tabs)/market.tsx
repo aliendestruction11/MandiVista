@@ -72,7 +72,7 @@ export default function MarketScreen() {
             <Text testID="market-title" style={styles.title}>{t("nav.market")}</Text>
             <Text style={styles.subtitle}>Real prices. Real data. Real insights.</Text>
           </View>
-          <Pressable testID="market-notifications" onPress={() => router.push("/notifications")} hitSlop={10}>
+          <Pressable testID="market-notifications" onPress={() => router.push("/notifications?from=market")} hitSlop={10}>
             <Feather name="bell" size={21} color={colors.text} />
           </Pressable>
         </View>

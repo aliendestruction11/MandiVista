@@ -19,6 +19,7 @@ from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
 from app.api import (  # noqa: E402
+    alerts,
     auth,
     businesses,
     commodities,
@@ -27,7 +28,10 @@ from app.api import (  # noqa: E402
     home,
     market,
     news,
+    notifications,
     onboarding,
+    plans,
+    profile,
     reference,
     watchlist,
 )
@@ -86,6 +90,10 @@ api_router.include_router(businesses.router)
 api_router.include_router(market.router)
 api_router.include_router(commodities.router)
 api_router.include_router(news.router)
+api_router.include_router(profile.router)
+api_router.include_router(alerts.router)
+api_router.include_router(notifications.router)
+api_router.include_router(plans.router)
 
 app.include_router(api_router)
 

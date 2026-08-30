@@ -93,7 +93,7 @@ export default function MarketNewsScreen() {
           </View>
           <Pressable
             testID="news-notifications"
-            onPress={() => router.push("/notifications")}
+            onPress={() => router.push("/notifications?from=news")}
             hitSlop={10}
             style={styles.iconButton}
           >

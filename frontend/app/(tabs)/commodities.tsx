@@ -82,7 +82,7 @@ export default function CommoditiesScreen() {
           </View>
           <Pressable
             testID="commodities-notifications"
-            onPress={() => router.push("/notifications")}
+            onPress={() => router.push("/notifications?from=commodities")}
             hitSlop={10}
           >
             <Feather name="bell" size={21} color={colors.text} />
