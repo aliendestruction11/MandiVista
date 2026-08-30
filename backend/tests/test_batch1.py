@@ -326,25 +326,37 @@ class TestContactsAndEntitlement:
             headers=_bearer(tokens["access_token"]),
         )
 
-    def test_sync_matches_only_on_mobile_and_excludes_self(self, client):
-        # Onboard user A -> business A with mobile mA
+    def test_mutual_comes_from_shared_phonebook_not_membership(self, client):
+        """A shared contact need not be a MandiVista user; self must never match."""
+        shared = unique_mobile()
+
         tokensA, mA = login(client)
         self._onboard(client, tokensA, "A One", "Alpha Traders")
-
-        # Onboard user B with mobile mB
         tokensB, mB = login(client)
         self._onboard(client, tokensB, "B Two", "Beta Traders")
 
-        # A syncs contacts containing B's mobile and A's own mobile
+        # B has the shared person saved
+        client.post(
+            f"{API}/contacts/sync",
+            json={"contacts": [{"mobile": shared, "name": "Ramesh Broker"}]},
+            headers=_bearer(tokensB["access_token"]),
+        )
+        # A has the same person plus their own number and a stranger
         r = client.post(
             f"{API}/contacts/sync",
-            json={"mobiles": [mB, mA, "9999999999"]},
+            json={
+                "contacts": [
+                    {"mobile": shared, "name": "Ramesh Broker"},
+                    {"mobile": mA, "name": "Me"},
+                    {"mobile": unique_mobile(), "name": "Nobody"},
+                ]
+            },
             headers=_bearer(tokensA["access_token"]),
         )
         assert r.status_code == 200, r.text
         j = r.json()
         assert j["scanned"] == 3
-        # Must match B, must NOT match A's own business
+        # One business (B) shares a contact; A's own business must not match
         assert j["matched"] == 1, f"expected 1 (B only), got {j}"
 
     def test_free_plan_hides_identities(self, client):
@@ -352,9 +364,15 @@ class TestContactsAndEntitlement:
         self._onboard(client, tokensA, "A Free", "Free Traders")
         tokensB, mB = login(client)
         self._onboard(client, tokensB, "B Real", "Real Traders")
+        shared = unique_mobile()
         client.post(
             f"{API}/contacts/sync",
-            json={"mobiles": [mB]},
+            json={"contacts": [{"mobile": shared, "name": "Shared Person"}]},
+            headers=_bearer(tokensB["access_token"]),
+        )
+        client.post(
+            f"{API}/contacts/sync",
+            json={"contacts": [{"mobile": shared, "name": "Shared Person"}]},
             headers=_bearer(tokensA["access_token"]),
         )
         r = client.get(f"{API}/contacts/mutual", headers=_bearer(tokensA["access_token"]))

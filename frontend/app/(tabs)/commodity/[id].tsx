@@ -21,7 +21,7 @@ export default function CommodityMarketScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [period, setPeriod] = useState("1M");
@@ -51,7 +51,7 @@ export default function CommodityMarketScreen() {
     const method = data.in_watchlist ? "DELETE" : "POST";
     await api(`/watchlist/${id}`, { method, auth: true });
     setData({ ...data, in_watchlist: !data.in_watchlist });
-    toast.show(data.in_watchlist ? "Removed from watchlist" : "Added to watchlist", "success");
+    toast.show(data.in_watchlist ? "Removed from watchlist" : p("Added to watchlist"), "success");
   };
 
   const up = (data?.change_pct ?? 0) >= 0;
@@ -91,7 +91,7 @@ export default function CommodityMarketScreen() {
                   <Pressable testID="cm-watchlist-toggle" onPress={toggleWatch} style={[styles.chipButton, data.in_watchlist && styles.chipButtonActive]}>
                     <Feather name="star" size={13} color={data.in_watchlist ? colors.onBrand : colors.brand} />
                     <Text style={[styles.chipButtonText, data.in_watchlist && styles.chipButtonTextActive]}>
-                      {data.in_watchlist ? "In Watchlist" : "Add to Watchlist"}
+                      {data.in_watchlist ? "In Watchlist" : p("Add to Watchlist")}
                     </Text>
                   </Pressable>
                 </View>
@@ -100,7 +100,7 @@ export default function CommodityMarketScreen() {
           </View>
 
           <View testID="cm-price-card" style={styles.card}>
-            <Text style={styles.kicker}>Current Price (reference mandi)</Text>
+            <Text style={styles.kicker}>{p("Current Price (reference mandi)")}</Text>
             <Text testID="cm-price" style={styles.price}>{money(data.price)} <Text style={styles.unit}>/qtl</Text></Text>
             <Text style={[styles.change, { color: up ? colors.priceUp : colors.priceDown }]}>
               {up ? "+" : ""}{data.change} ({data.change_pct}%)
@@ -117,33 +117,36 @@ export default function CommodityMarketScreen() {
 
             <Sparkline values={series} width={318} height={150} positive={showArrivals ? true : up} testID="cm-chart" />
             <Pressable testID="cm-arrivals-toggle" onPress={() => setShowArrivals(!showArrivals)} hitSlop={8}>
-              <Text style={styles.link}>{showArrivals ? "Show price chart" : "Show arrivals chart"} →</Text>
+              <Text style={styles.link}>{showArrivals ? "Show price chart" : p("Show arrivals chart")} →</Text>
             </Pressable>
 
             <View style={styles.statGrid}>
-              <Stat label="Day High" value={money(data.stats.day_high)} />
-              <Stat label="Day Low" value={money(data.stats.day_low)} />
-              <Stat label="Period High" value={money(data.stats.period_high)} />
-              <Stat label="Period Low" value={money(data.stats.period_low)} />
-              <Stat label="Prev Close" value={money(data.stats.prev_close)} />
-              <Stat label="Observations" value={String(data.stats.observations)} />
+              <Stat label={p("Day High")} value={money(data.stats.day_high)} />
+              <Stat label={p("Day Low")} value={money(data.stats.day_low)} />
+              <Stat label={p("Period High")} value={money(data.stats.period_high)} />
+              <Stat label={p("Period Low")} value={money(data.stats.period_low)} />
+              <Stat label={p("Prev Close")} value={money(data.stats.prev_close)} />
+              <Stat label={p("Observations")} value={String(data.stats.observations)} />
             </View>
           </View>
 
           <View testID="cm-arrivals-card" style={styles.card}>
-            <Text style={styles.cardTitle}>Arrivals</Text>
+            <Text style={styles.cardTitle}>{p("Arrivals")}</Text>
             <Text style={styles.big}>{Math.round(data.arrivals.today ?? 0).toLocaleString("en-IN")} <Text style={styles.unit}>bags</Text></Text>
             <Text style={styles.sub}>Yesterday: {Math.round(data.arrivals.yesterday ?? 0).toLocaleString("en-IN")} bags</Text>
           </View>
 
           <View testID="cm-mandis-card" style={styles.card}>
-            <Text style={styles.cardTitle}>Major Mandi Prices</Text>
+            <Text style={styles.cardTitle}>{p("Major Mandi Prices")}</Text>
             {data.mandis.map((m: any) => (
               <View key={m.market_name} style={styles.mandiRow}>
                 <Text style={styles.mandiName}>{m.market_name} ({m.state})</Text>
                 <Text style={styles.mandiPrice}>{money(m.price)}</Text>
               </View>
             ))}
+            <Pressable testID="cm-view-all-mandis" onPress={() => router.push(`/mandis/${id}`)} hitSlop={8}>
+              <Text style={styles.link}>{p("Major Mandi Prices")} →</Text>
+            </Pressable>
             {data.mandis.length < 2 ? (
               <Text style={styles.note}>Only one mandi is reporting for this commodity right now. More appear as additional sources connect.</Text>
             ) : null}
@@ -151,7 +154,7 @@ export default function CommodityMarketScreen() {
 
           {data.grades.length ? (
             <View testID="cm-grades-card" style={styles.card}>
-              <Text style={styles.cardTitle}>Grades & Quality</Text>
+              <Text style={styles.cardTitle}>{p("Grades & Quality")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gradeRow} testID="cm-grade-chips">
                 {data.grades.map((g: any, i: number) => (
                   <Pressable key={g.id} testID={`cm-grade-${i}`} onPress={() => setGrade(i)} style={[styles.periodChip, grade === i && styles.periodChipActive]}>
@@ -166,8 +169,11 @@ export default function CommodityMarketScreen() {
           ) : null}
 
           <View testID="cm-export-card" style={styles.card}>
-            <Text style={styles.cardTitle}>Export Snapshot</Text>
+            <Text style={styles.cardTitle}>{p("Export Snapshot")}</Text>
             <Text style={styles.note}>{data.export_snapshot.reason}. Connect a TRADESTAT / DGCI&S feed to enable this section.</Text>
+            <Pressable testID="cm-open-export" onPress={() => router.push(`/mandis/${id}`)} hitSlop={8}>
+              <Text style={styles.link}>{p("Export Snapshot")} →</Text>
+            </Pressable>
           </View>
 
           <View testID="cm-summary-card" style={[styles.card, styles.summaryCard]}>
@@ -176,12 +182,12 @@ export default function CommodityMarketScreen() {
               <Text style={styles.cardTitle}>{t("home.aiSummary")}</Text>
             </View>
             <Text style={styles.body}>{data.summary.body}</Text>
-            <AppButton testID="cm-analysis-cta" label="Read Full Analysis" variant="outline" trailingIcon="arrow-right" onPress={() => router.push(`/analysis/${id}`)} />
+            <AppButton testID="cm-analysis-cta" label={p("Read Full Analysis")} variant="outline" trailingIcon="arrow-right" onPress={() => router.push(`/analysis/${id}`)} />
           </View>
 
           {data.news.length ? (
             <View testID="cm-news-card" style={styles.card}>
-              <Text style={styles.cardTitle}>Market News</Text>
+              <Text style={styles.cardTitle}>{p("Market News")}</Text>
               {data.news.map((n: any) => (
                 <Text key={n.id} style={styles.newsHeadline}>• {n.headline}</Text>
               ))}

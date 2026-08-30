@@ -28,7 +28,7 @@ export default function CommoditiesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [category, setCategory] = useState("all");
@@ -78,7 +78,7 @@ export default function CommoditiesScreen() {
         <View style={styles.headerRow}>
           <View style={styles.headerTexts}>
             <Text testID="commodities-title" style={styles.title}>{t("nav.commodities")}</Text>
-            <Text style={styles.subtitle}>Explore, analyse and track major commodities</Text>
+            <Text style={styles.subtitle}>{p("Explore, analyse and track major commodities")}</Text>
           </View>
           <Pressable
             testID="commodities-notifications"
@@ -95,7 +95,7 @@ export default function CommoditiesScreen() {
             testID="commodities-search-input"
             value={query}
             onChangeText={setQuery}
-            placeholder="Search commodities…"
+            placeholder={p("Search commodities…")}
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
@@ -162,7 +162,7 @@ export default function CommoditiesScreen() {
           {data.watchlist.length ? (
             <>
               <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>My Watchlist</Text>
+                <Text style={styles.sectionTitle}>{p("My Watchlist")}</Text>
                 <Text style={styles.sectionCount}>{data.watchlist.length} tracked</Text>
               </View>
               <ScrollView
@@ -215,7 +215,7 @@ export default function CommoditiesScreen() {
           )}
 
           <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>All Commodities</Text>
+            <Text style={styles.sectionTitle}>{p("All Commodities")}</Text>
             <Text style={styles.sectionCount}>{data.items.length} of {data.total}</Text>
           </View>
 
@@ -227,9 +227,9 @@ export default function CommoditiesScreen() {
           ) : (
             <View style={styles.listCard}>
               <View style={styles.tableHead}>
-                <Text style={[styles.tableHeadText, styles.colName]}>Commodity</Text>
+                <Text style={[styles.tableHeadText, styles.colName]}>{p("Commodity")}</Text>
                 <Text style={[styles.tableHeadText, styles.colPrice]}>₹/qtl</Text>
-                <Text style={[styles.tableHeadText, styles.colChange]}>Change</Text>
+                <Text style={[styles.tableHeadText, styles.colChange]}>{p("Change")}</Text>
                 <View style={styles.colTrend} />
               </View>
               {data.items.map((item: any, index: number) => {
@@ -295,14 +295,14 @@ export default function CommoditiesScreen() {
               <Feather name="trending-up" size={18} color={colors.brand} />
             </View>
             <View style={styles.planTexts}>
-              <Text style={styles.planTitle}>Track. Analyse. Grow.</Text>
+              <Text style={styles.planTitle}>{p("Track. Analyse. Grow.")}</Text>
               <Text style={styles.planBody}>
                 Pro unlocks longer history, unlimited alerts and deeper analysis.
               </Text>
             </View>
             <AppButton
               testID="commodities-go-premium"
-              label="Plans"
+              label={p("Plans")}
               variant="outline"
               onPress={() => toast.show("Plans and billing arrive in Batch 5", "info")}
             />

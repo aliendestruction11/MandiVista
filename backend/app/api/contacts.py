@@ -1,72 +1,59 @@
-"""Mutual Contacts — phone-number matching ONLY (PRD §22).
+"""Contact sync and Mutual Contacts (PRD §22, corrected).
 
-No business-name matching. No connection requests. Free users see the count,
-Pro/Elite see identities — enforced here on the server.
+Mutual contacts come from the OVERLAP of two users' permitted phone contact books — the shared
+person does not need to be on MandiVista. Only hashes are compared, and the name shown always
+comes from the viewer's own phonebook.
 """
 
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from app.api.auth import normalise_mobile
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.core.security import sha256
-from app.models.entities import ContactsSyncIn, MutualContactMatch, User
-from app.services.entitlements import (
-    FEATURES,
-    effective_plan,
-    get_or_create_subscription,
-)
+from app.models.entities import User
+from app.services.entitlements import FEATURES, effective_plan, get_or_create_subscription
+from app.services.mutual import businesses_with_mutuals, my_contact_map
 
 router = APIRouter(prefix="/contacts", tags=["contacts"])
 
 
+class ContactIn(BaseModel):
+    mobile: str
+    name: str | None = Field(default=None, max_length=80)
+
+
+class SyncIn(BaseModel):
+    # `contacts` carries names; `mobiles` stays supported for number-only clients.
+    contacts: list[ContactIn] = Field(default_factory=list)
+    mobiles: list[str] = Field(default_factory=list)
+
+
 @router.post("/sync")
-async def sync_contacts(payload: ContactsSyncIn, user: User = Depends(get_current_user)):
+async def sync_contacts(payload: SyncIn, user: User = Depends(get_current_user)):
     db = get_db()
     now = datetime.now(timezone.utc)
 
-    normalised: set[str] = set()
-    for raw in payload.mobiles[:5000]:
+    entries: dict[str, str | None] = {}
+    raw_entries = [(c.mobile, c.name) for c in payload.contacts] + [(m, None) for m in payload.mobiles]
+    for raw, name in raw_entries[:5000]:
         try:
-            normalised.add(normalise_mobile(raw))
+            mobile = normalise_mobile(raw)
         except Exception:
             continue
+        digest = sha256(mobile)
+        if name or digest not in entries:
+            entries[digest] = name
 
-    own_business = await db.business_profiles.find_one({"owner_user_id": user.id})
-    own_id = str(own_business["_id"]) if own_business else None
-
-    matched_business_ids: set[str] = set()
-    if normalised:
-        mobiles = list(normalised)
-        async for doc in db.business_profiles.find(
-            {"primary_contact_mobile": {"$in": mobiles}, "verification_status": {"$ne": "rejected"}}
-        ):
-            matched_business_ids.add(str(doc["_id"]))
-        async for doc in db.business_contacts.find({"mobile": {"$in": mobiles}, "status": "active"}):
-            matched_business_ids.add(doc["business_id"])
-
-    matched_business_ids.discard(own_id)
-
-    await db.mutual_contact_matches.update_many({"user_id": user.id}, {"$set": {"status": "stale"}})
-    for business_id in matched_business_ids:
-        business = await db.business_profiles.find_one({"_id": to_object_id(business_id)})
-        if not business:
-            continue
-        await db.mutual_contact_matches.update_one(
-            {"user_id": user.id, "matched_business_id": business_id},
+    for digest, name in entries.items():
+        await db.user_contacts.update_one(
+            {"user_id": user.id, "mobile_hash": digest},
             {
-                "$set": {
-                    "status": "active",
-                    "matched_mobile_hash": sha256(business.get("primary_contact_mobile", "")),
-                    "updated_at": now,
-                },
-                "$setOnInsert": {
-                    "user_id": user.id,
-                    "matched_business_id": business_id,
-                    "created_at": now,
-                },
+                "$set": {"name": name, "updated_at": now},
+                "$setOnInsert": {"user_id": user.id, "mobile_hash": digest, "created_at": now},
             },
             upsert=True,
         )
@@ -75,47 +62,56 @@ async def sync_contacts(payload: ContactsSyncIn, user: User = Depends(get_curren
         {"_id": to_object_id(user.id)},
         {"$set": {"contacts_permission_granted": True, "updated_at": now}},
     )
+
+    matches = await businesses_with_mutuals(db, user.id)
     await db.analytics_events.insert_one(
         {
             "user_id": user.id,
             "event": "mutual_contacts_synced",
-            "props": {"scanned": len(normalised), "matched": len(matched_business_ids)},
+            "props": {"scanned": len(entries), "matched": len(matches)},
             "created_at": now,
             "updated_at": now,
         }
     )
-    return {"scanned": len(normalised), "matched": len(matched_business_ids)}
+    return {"scanned": len(entries), "matched": len(matches), "stored": len(entries)}
 
 
 @router.get("/mutual")
 async def mutual_contacts(user: User = Depends(get_current_user)):
+    """Every business the viewer shares at least one phone contact with."""
     db = get_db()
     sub = await get_or_create_subscription(db, user.id)
     plan = effective_plan(sub)
-    can_see_identities = FEATURES[plan]["mutual_contact_identities"]
+    identities_visible = FEATURES[plan]["mutual_contact_identities"]
 
-    matches = await db.mutual_contact_matches.find(
-        {"user_id": user.id, "status": "active"}
-    ).to_list(500)
-    result = {"count": len(matches), "identities_visible": can_see_identities, "items": []}
-    if not can_see_identities:
+    counts = await businesses_with_mutuals(db, user.id)
+    my_map = await my_contact_map(db, user.id)
+
+    result = {
+        "count": sum(counts.values()),
+        "business_count": len(counts),
+        "identities_visible": identities_visible,
+        "contacts_synced": len(my_map),
+        "items": [],
+    }
+    if not identities_visible or not counts:
         return result
 
-    for match in matches:
-        business = await db.business_profiles.find_one(
-            {"_id": to_object_id(match["matched_business_id"])}
-        )
+    for business_id, shared in counts.items():
+        business = await db.business_profiles.find_one({"_id": to_object_id(business_id)})
         if not business:
             continue
         result["items"].append(
             {
-                "id": str(business["_id"]),
-                "business_name": business["business_name"],
+                "id": business_id,
+                "business_name": business.get("business_name"),
                 "business_types": business.get("business_types", []),
                 "city": business.get("city"),
                 "state": business.get("state"),
                 "initials": business.get("initials"),
                 "verification_status": business.get("verification_status"),
+                "shared_contacts": shared,
             }
         )
+    result["items"].sort(key=lambda item: -item["shared_contacts"])
     return result

@@ -43,7 +43,7 @@ export default function CommodityAnalysisScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +69,7 @@ export default function CommodityAnalysisScreen() {
     if (!data) return;
     await api(`/watchlist/${id}`, { method: data.in_watchlist ? "DELETE" : "POST", auth: true });
     setData({ ...data, in_watchlist: !data.in_watchlist });
-    toast.show(data.in_watchlist ? "Removed from watchlist" : "Added to watchlist", "success");
+    toast.show(data.in_watchlist ? "Removed from watchlist" : p("Added to watchlist"), "success");
   };
 
   const up = (data?.change_pct ?? 0) >= 0;
@@ -81,7 +81,7 @@ export default function CommodityAnalysisScreen() {
         <Pressable testID="an-back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/market"))} hitSlop={10} style={styles.iconButton}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Market Analysis</Text>
+        <Text style={styles.headerTitle}>{p("Market Analysis")}</Text>
       </View>
 
       {loading ? (
@@ -112,7 +112,7 @@ export default function CommodityAnalysisScreen() {
             <Pressable testID="an-watchlist-toggle" onPress={toggleWatch} style={[styles.chipButton, data.in_watchlist && styles.chipButtonActive]}>
               <Feather name="star" size={13} color={data.in_watchlist ? colors.onBrand : colors.brand} />
               <Text style={[styles.chipButtonText, data.in_watchlist && styles.chipButtonTextActive]}>
-                {data.in_watchlist ? "In Watchlist" : "Add to Watchlist"}
+                {data.in_watchlist ? "In Watchlist" : p("Add to Watchlist")}
               </Text>
             </Pressable>
           </View>
@@ -131,13 +131,13 @@ export default function CommodityAnalysisScreen() {
               <View testID="an-summary-card" style={[styles.card, styles.summaryCard]}>
                 <View style={styles.rowGap}>
                   <Feather name="zap" size={16} color={colors.brand} />
-                  <Text style={styles.cardTitle}>Market Summary</Text>
+                  <Text style={styles.cardTitle}>{p("Market Summary")}</Text>
                 </View>
                 <Text style={styles.body}>{data.summary.body}</Text>
               </View>
 
               <View testID="an-factors-card" style={styles.card}>
-                <Text style={styles.cardTitle}>Key Factors Affecting the Market</Text>
+                <Text style={styles.cardTitle}>{p("Key Factors Affecting the Market")}</Text>
                 {data.factors.map((f: any) => {
                   const s = SIGNAL[f.signal] ?? SIGNAL.unavailable;
                   return (
@@ -150,7 +150,7 @@ export default function CommodityAnalysisScreen() {
                         <Text style={styles.factorDetail}>{f.detail}</Text>
                       </View>
                       <View style={[styles.signalPill, { backgroundColor: `${s.colour}1A` }]}>
-                        <Text style={[styles.signalText, { color: s.colour }]}>{s.label}</Text>
+                        <Text style={[styles.signalText, { color: s.colour }]}>{p(s.label)}</Text>
                         <Feather name={s.icon} size={11} color={s.colour} />
                       </View>
                     </View>
@@ -159,27 +159,27 @@ export default function CommodityAnalysisScreen() {
               </View>
 
               <View testID="an-outlook-card" style={styles.card}>
-                <Text style={styles.cardTitle}>Outlook</Text>
+                <Text style={styles.cardTitle}>{p("Outlook")}</Text>
                 <View style={styles.rowGap}>
                   <View style={[styles.outlookBadge, { backgroundColor: `${outlook.colour}1A` }]}>
                     <Feather name={outlook.icon} size={18} color={outlook.colour} />
                   </View>
                   <Text testID="an-outlook-direction" style={[styles.outlookText, { color: outlook.colour }]}>
-                    {outlook.label}
+                    {p(outlook.label)}
                   </Text>
                 </View>
                 <Text style={styles.body}>{data.outlook.basis}</Text>
                 <View style={styles.rangeRow}>
                   <View>
-                    <Text style={styles.statLabel}>Observed low</Text>
+                    <Text style={styles.statLabel}>{p("Observed low")}</Text>
                     <Text style={styles.statValue}>{money(data.outlook.observed_range.low)}</Text>
                   </View>
                   <View>
-                    <Text style={styles.statLabel}>Observed high</Text>
+                    <Text style={styles.statLabel}>{p("Observed high")}</Text>
                     <Text style={styles.statValue}>{money(data.outlook.observed_range.high)}</Text>
                   </View>
                   <View>
-                    <Text style={styles.statLabel}>History</Text>
+                    <Text style={styles.statLabel}>{p("History")}</Text>
                     <Text style={styles.statValue}>{data.outlook.days_of_history} days</Text>
                   </View>
                 </View>
@@ -189,7 +189,7 @@ export default function CommodityAnalysisScreen() {
               </View>
 
               <View testID="an-watch-card" style={styles.card}>
-                <Text style={styles.cardTitle}>What to Watch Next</Text>
+                <Text style={styles.cardTitle}>{p("What to Watch Next")}</Text>
                 <View style={styles.watchGrid}>
                   {data.watch_next.map((w: any) => (
                     <View key={w.key} style={styles.watchItem}>
@@ -207,7 +207,7 @@ export default function CommodityAnalysisScreen() {
             </>
           )}
 
-          <AppButton testID="an-open-market" label="Open Market Page" variant="outline" trailingIcon="arrow-right" onPress={() => router.push(`/commodity/${id}`)} />
+          <AppButton testID="an-open-market" label={p("Open Market Page")} variant="outline" trailingIcon="arrow-right" onPress={() => router.push(`/commodity/${id}`)} />
         </ScrollView>
       )}
     </View>

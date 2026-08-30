@@ -90,18 +90,24 @@ export default function OnboardingContacts() {
       if (permission === "granted") {
         try {
           const { data } = await Contacts.getContactsAsync({
-            fields: [Contacts.Fields.PhoneNumbers],
+            fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
             pageSize: 2000,
           });
-          const mobiles = data
-            .flatMap((contact) => contact.phoneNumbers ?? [])
-            .map((entry) => entry.number ?? "")
-            .filter(Boolean);
-          if (mobiles.length) {
+          // Names travel with the number so a shared contact can be shown by name to the
+          // person who already has them saved. Only hashes are stored for matching.
+          const contacts = data
+            .flatMap((contact) =>
+              (contact.phoneNumbers ?? []).map((entry) => ({
+                mobile: entry.number ?? "",
+                name: contact.name ?? null,
+              })),
+            )
+            .filter((entry) => entry.mobile);
+          if (contacts.length) {
             const result = await api<{ matched: number }>("/contacts/sync", {
               method: "POST",
               auth: true,
-              body: { mobiles },
+              body: { contacts },
             });
             if (result.matched > 0) {
               toast.show(`${result.matched} ${t("onb.contacts.matched")}`, "success");

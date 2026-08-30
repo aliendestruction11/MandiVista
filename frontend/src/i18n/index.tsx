@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { storage } from "@/src/utils/storage";
+import { PHRASES_HI } from "./phrases";
 
 export type Lang = "en" | "hi";
 
@@ -690,6 +691,8 @@ export type TKey = keyof typeof dictionary.en;
 type Ctx = {
   lang: Lang;
   t: (key: TKey) => string;
+  /** Phrase lookup for screens written with English literals; falls back to the literal. */
+  p: (phrase: string) => string;
   setLang: (lang: Lang) => void;
   toggleLang: () => void;
 };
@@ -717,6 +720,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       setLang,
       toggleLang: () => setLang(lang === "en" ? "hi" : "en"),
       t: (key: TKey) => dictionary[lang][key] ?? dictionary.en[key] ?? String(key),
+      p: (phrase: string) => (lang === "hi" ? PHRASES_HI[phrase] ?? phrase : phrase),
     }),
     [lang, setLang],
   );

@@ -11,6 +11,7 @@ from app.core.db import get_db
 from app.api.reference import BUSINESS_TYPES
 from app.models.entities import User
 from app.services.entitlements import entitlements, get_or_create_subscription
+from app.services.mutual import businesses_with_mutuals
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -98,9 +99,8 @@ async def profile_summary(user: User = Depends(get_current_user)):
     active_alerts = await db.price_alerts.count_documents({"user_id": user.id, "status": "active"})
     saved_traders = await db.saved_traders.count_documents({"user_id": user.id})
     saved_news = await db.saved_news.count_documents({"user_id": user.id})
-    mutual = await db.mutual_contact_matches.count_documents(
-        {"user_id": user.id, "status": "active"}
-    )
+    mutual_counts = await businesses_with_mutuals(db, user.id)
+    mutual = sum(mutual_counts.values())
     unread = await db.notifications.count_documents({"user_id": user.id, "read": False})
 
     days_left = None

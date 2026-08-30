@@ -58,7 +58,9 @@ export default function OtpScreen() {
         if (Platform.OS !== "web") {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
-        router.replace(user.onboarding_completed ? "/home" : "/onboarding/profile");
+        router.replace(
+          user.role !== "user" ? "/admin" : user.onboarding_completed ? "/home" : "/onboarding/profile",
+        );
       } catch (e: any) {
         if (Platform.OS !== "web") {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

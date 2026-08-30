@@ -12,15 +12,18 @@ import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 const money = (v: number | null) => (v === null ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`);
-const trendLabel = (x: string) =>
-  x === "bullish" ? "Bullish" : x === "bearish" ? "Bearish" : x === "neutral" ? "Neutral" : "No signal";
+const TREND_LABEL: Record<string, string> = {
+  bullish: "Bullish",
+  bearish: "Bearish",
+  neutral: "Neutral",
+};
 const trendColor = (x: string) =>
   x === "bullish" ? colors.priceUp : x === "bearish" ? colors.priceDown : colors.gold;
 
 export default function MarketScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -70,7 +73,7 @@ export default function MarketScreen() {
         <View style={styles.headerRow}>
           <View style={styles.headerTexts}>
             <Text testID="market-title" style={styles.title}>{t("nav.market")}</Text>
-            <Text style={styles.subtitle}>Real prices. Real data. Real insights.</Text>
+            <Text style={styles.subtitle}>{p("Real prices. Real data. Real insights.")}</Text>
           </View>
           <Pressable testID="market-notifications" onPress={() => router.push("/notifications?from=market")} hitSlop={10}>
             <Feather name="bell" size={21} color={colors.text} />
@@ -90,7 +93,7 @@ export default function MarketScreen() {
       >
         {/* Market Pulse */}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionKicker}>MARKET PULSE</Text>
+          <Text style={styles.sectionKicker}>{p("MARKET PULSE")}</Text>
         </View>
         {data.watchlist_empty ? (
           <View testID="market-pulse-empty" style={styles.card}>
@@ -166,14 +169,14 @@ export default function MarketScreen() {
         {data.insights ? (
           <>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Market Insights</Text>
+              <Text style={styles.sectionTitle}>{p("Market Insights")}</Text>
               <Pressable testID="insights-view-all" onPress={() => router.push(`/commodity/${data.insights.commodity.id}`)} hitSlop={8}>
                 <Text style={styles.link}>{t("home.viewAll")} →</Text>
               </Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll} testID="insights-row">
               <View style={[styles.insightCard, { backgroundColor: colors.brandTint }]}>
-                <Text style={styles.insightKicker}>Price Trend (7 days)</Text>
+                <Text style={styles.insightKicker}>{p("Price Trend (7 days)")}</Text>
                 <Text style={styles.insightSub}>{data.insights.commodity.name}</Text>
                 <Sparkline values={data.insights.price_trend_series} width={132} height={40} positive={(data.insights.price_trend_pct ?? 0) >= 0} />
                 <Text style={[styles.insightValue, { color: (data.insights.price_trend_pct ?? 0) >= 0 ? colors.priceUp : colors.priceDown }]}>
@@ -181,21 +184,21 @@ export default function MarketScreen() {
                 </Text>
               </View>
               <View style={[styles.insightCard, { backgroundColor: colors.goldTint }]}>
-                <Text style={styles.insightKicker}>Arrivals (Today)</Text>
+                <Text style={styles.insightKicker}>{p("Arrivals (Today)")}</Text>
                 <Text style={styles.insightSub}>{data.insights.market_name} Mandi</Text>
                 <Text style={styles.insightBig}>{Math.round(data.insights.arrivals_today ?? 0).toLocaleString("en-IN")}</Text>
-                <Text style={styles.insightSub}>Bags</Text>
+                <Text style={styles.insightSub}>{p("Bags")}</Text>
                 <Text style={[styles.insightValue, { color: (data.insights.arrivals_change_pct ?? 0) >= 0 ? colors.priceUp : colors.priceDown }]}>
                   {data.insights.arrivals_change_pct}%
                 </Text>
               </View>
               <View style={[styles.insightCard, { backgroundColor: colors.surfaceMuted }]}>
-                <Text style={styles.insightKicker}>Trend Signal</Text>
+                <Text style={styles.insightKicker}>{p("Trend Signal")}</Text>
                 <Text style={styles.insightSub}>{data.insights.commodity.name}</Text>
                 <Text style={[styles.insightBig, { color: trendColor(data.insights.outlook) }]}>
-                  {trendLabel(data.insights.outlook)}
+                  {p(TREND_LABEL[data.insights.outlook] ?? "No signal")}
                 </Text>
-                <Text style={styles.insightSub}>From observed price momentum</Text>
+                <Text style={styles.insightSub}>{p("From observed price momentum")}</Text>
               </View>
             </ScrollView>
           </>
@@ -203,7 +206,7 @@ export default function MarketScreen() {
 
         {/* Market News */}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>Market News</Text>
+          <Text style={styles.sectionTitle}>{p("Market News")}</Text>
           <Pressable testID="market-news-view-all" onPress={() => router.push("/news")} hitSlop={8}>
             <Text style={styles.link}>{t("home.viewAll")} →</Text>
           </Pressable>

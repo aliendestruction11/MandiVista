@@ -19,6 +19,7 @@ from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
 from app.api import (  # noqa: E402
+    admin,
     alerts,
     auth,
     businesses,
@@ -39,6 +40,7 @@ from app.core.config import settings  # noqa: E402
 from app.core.db import close_client, ensure_indexes  # noqa: E402
 from app.seed import run_seed  # noqa: E402
 from app.seed_directory import run_directory_seed  # noqa: E402
+from app.seed_admin import run_admin_seed  # noqa: E402
 from app.seed_encyclopedia import run_batch4_seed  # noqa: E402
 
 logging.basicConfig(
@@ -53,6 +55,7 @@ async def lifespan(_app: FastAPI):
     await run_seed()
     await run_directory_seed()
     await run_batch4_seed()
+    await run_admin_seed()
     logger.info(
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
     )
@@ -94,6 +97,7 @@ api_router.include_router(profile.router)
 api_router.include_router(alerts.router)
 api_router.include_router(notifications.router)
 api_router.include_router(plans.router)
+api_router.include_router(admin.router)
 
 app.include_router(api_router)
 

@@ -20,7 +20,7 @@ export default function NewsDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +48,7 @@ export default function NewsDetailScreen() {
     setData({ ...data, bookmarked: next });
     try {
       await api(`/news/${id}/bookmark`, { method: next ? "POST" : "DELETE", auth: true });
-      toast.show(next ? "Saved to your reading list" : "Removed from saved news", "success");
+      toast.show(next ? "Saved to your reading list" : p("Removed from saved news"), "success");
     } catch {
       setData({ ...data, bookmarked: !next });
       toast.show(t("common.error"), "error");
@@ -75,7 +75,7 @@ export default function NewsDetailScreen() {
         >
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>News Detail</Text>
+        <Text style={styles.headerTitle}>{p("News Detail")}</Text>
         <Pressable testID="nd-share" onPress={share} hitSlop={10} style={styles.iconButton}>
           <Feather name="share-2" size={19} color={colors.text} />
         </Pressable>
@@ -104,7 +104,7 @@ export default function NewsDetailScreen() {
             {data.is_top ? (
               <View style={styles.topTag}>
                 <Feather name="star" size={11} color={colors.brand} />
-                <Text style={styles.topTagText}>Top News</Text>
+                <Text style={styles.topTagText}>{p("Top News")}</Text>
               </View>
             ) : null}
           </View>
@@ -124,7 +124,7 @@ export default function NewsDetailScreen() {
 
           {data.takeaways.length ? (
             <View testID="nd-takeaways" style={styles.takeawayCard}>
-              <Text style={styles.takeawayTitle}>Key Takeaways</Text>
+              <Text style={styles.takeawayTitle}>{p("Key Takeaways")}</Text>
               {data.takeaways.map((takeaway: string) => (
                 <View key={takeaway} style={styles.takeawayRow}>
                   <Feather name="check-circle" size={14} color={colors.brand} />
@@ -143,7 +143,7 @@ export default function NewsDetailScreen() {
 
           {data.related_commodities.length ? (
             <>
-              <Text style={styles.sectionTitle}>Related Commodities</Text>
+              <Text style={styles.sectionTitle}>{p("Related Commodities")}</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -177,7 +177,7 @@ export default function NewsDetailScreen() {
           {data.related_news.length ? (
             <>
               <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>More Related News</Text>
+                <Text style={styles.sectionTitle}>{p("More Related News")}</Text>
                 <Pressable testID="nd-view-all-news" onPress={() => router.replace("/news")} hitSlop={8}>
                   <Text style={styles.link}>View All →</Text>
                 </Pressable>
@@ -215,7 +215,7 @@ export default function NewsDetailScreen() {
                 <Text style={styles.ctaTitle}>
                   Want deeper insight on {data.related_commodities[0].name}?
                 </Text>
-                <Text style={styles.ctaSub}>Open the factor-by-factor market analysis</Text>
+                <Text style={styles.ctaSub}>{p("Open the factor-by-factor market analysis")}</Text>
               </View>
               <Feather name="chevron-right" size={20} color={colors.brand} />
             </Pressable>

@@ -140,9 +140,9 @@ async def me(user: User = Depends(get_current_user)):
     db = get_db()
     business = await db.business_profiles.find_one({"owner_user_id": user.id})
     sub = await get_or_create_subscription(db, user.id)
-    mutual_count = await db.mutual_contact_matches.count_documents(
-        {"user_id": user.id, "status": "active"}
-    )
+    from app.services.mutual import businesses_with_mutuals
+
+    mutual_count = sum((await businesses_with_mutuals(db, user.id)).values())
     unread = await db.notifications.count_documents({"user_id": user.id, "read": False})
     return {
         "user": _public_user(user),

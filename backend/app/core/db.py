@@ -56,6 +56,8 @@ async def ensure_indexes() -> None:
 
     await db.watchlist.create_index([("user_id", 1), ("commodity_id", 1)], unique=True)
     await db.price_alerts.create_index([("user_id", 1), ("status", 1)])
+    await db.user_contacts.create_index([("user_id", 1), ("mobile_hash", 1)], unique=True)
+    await db.user_contacts.create_index("mobile_hash")
     await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
     await db.subscriptions.create_index("user_id", unique=True)
     await db.contact_events.create_index([("user_id", 1), ("contact_date", 1)])

@@ -40,7 +40,15 @@ export default function MutualContactsScreen() {
     >
       <SettingsCard testID="mutual-summary">
         <Text style={styles.count}>{data?.count ?? 0}</Text>
-        <Text style={styles.countLabel}>businesses share contacts with you</Text>
+        <Text style={styles.countLabel}>
+          shared contacts across {data?.business_count ?? 0} businesses
+        </Text>
+        {data?.contacts_synced === 0 ? (
+          <Text style={styles.body}>
+            No phone contacts synced yet. Allow contact access and MandiVista compares only hashed
+            numbers to find people you both already know.
+          </Text>
+        ) : null}
       </SettingsCard>
 
       {!data?.identities_visible ? (
@@ -51,7 +59,8 @@ export default function MutualContactsScreen() {
           </View>
           <Text style={styles.body}>
             On the Free plan you see how many contacts you share with a business, which is enough to
-            judge trust. Pro reveals who they are.
+            judge trust. Pro shows their names — taken from your own phonebook, so you never learn
+            a name you did not already have.
           </Text>
           <AppButton
             testID="mutual-upgrade"
@@ -81,13 +90,16 @@ export default function MutualContactsScreen() {
             <View style={styles.cardTexts}>
               <Text style={styles.cardName}>{item.business_name}</Text>
               <Text style={styles.cardMeta}>{item.city}, {item.state}</Text>
+              <Text style={styles.cardShared}>
+                {item.shared_contacts} shared contact{item.shared_contacts > 1 ? "s" : ""}
+              </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
         ))
       )}
 
-      <SettingsNote testID="mutual-privacy-note" text="Your contact list never leaves your device as a list. MandiVista only counts overlaps to show shared-contact numbers." />
+      <SettingsNote testID="mutual-privacy-note" text="A mutual contact is anyone saved in both phonebooks — they do not need to be on MandiVista. Only hashed numbers are compared, and names shown always come from your own contacts." />
     </SettingsShell>
   );
 }
@@ -111,4 +123,5 @@ const styles = StyleSheet.create({
   cardTexts: { flex: 1 },
   cardName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   cardMeta: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  cardShared: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
 });

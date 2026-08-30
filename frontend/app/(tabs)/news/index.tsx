@@ -24,11 +24,11 @@ export default function MarketNewsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All News");
+  const [category, setCategory] = useState(p("All News"));
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -65,7 +65,7 @@ export default function MarketNewsScreen() {
     });
     try {
       await api(`/news/${item.id}/bookmark`, { method: next ? "POST" : "DELETE", auth: true });
-      toast.show(next ? "Saved to your reading list" : "Removed from saved news", "success");
+      toast.show(next ? "Saved to your reading list" : p("Removed from saved news"), "success");
     } catch {
       setData({
         ...data,
@@ -88,8 +88,8 @@ export default function MarketNewsScreen() {
             <Feather name="arrow-left" size={22} color={colors.text} />
           </Pressable>
           <View style={styles.headerTexts}>
-            <Text testID="news-title" style={styles.headerTitle}>Market News</Text>
-            <Text style={styles.headerSub}>Stay updated with market developments</Text>
+            <Text testID="news-title" style={styles.headerTitle}>{p("Market News")}</Text>
+            <Text style={styles.headerSub}>{p("Stay updated with market developments")}</Text>
           </View>
           <Pressable
             testID="news-notifications"
@@ -107,7 +107,7 @@ export default function MarketNewsScreen() {
             testID="news-search-input"
             value={query}
             onChangeText={setQuery}
-            placeholder="Search news…"
+            placeholder={p("Search news…")}
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
@@ -171,7 +171,7 @@ export default function MarketNewsScreen() {
             <View testID="news-empty" style={styles.emptyCard}>
               <Feather name="file-text" size={20} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>No news matched “{query}”</Text>
-              <Text style={styles.emptyBody}>Try a commodity name like coriander or chana.</Text>
+              <Text style={styles.emptyBody}>{p("Try a commodity name like coriander or chana.")}</Text>
             </View>
           ) : (
             data.items.map((item: any) => (
@@ -191,7 +191,7 @@ export default function MarketNewsScreen() {
                     {item.is_top ? (
                       <View style={styles.topTag}>
                         <Feather name="star" size={10} color={colors.brand} />
-                        <Text style={styles.topTagText}>Top News</Text>
+                        <Text style={styles.topTagText}>{p("Top News")}</Text>
                       </View>
                     ) : null}
                   </View>

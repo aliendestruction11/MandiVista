@@ -48,7 +48,7 @@ export default function EncyclopediaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [section, setSection] = useState<string>("overview");
@@ -75,7 +75,7 @@ export default function EncyclopediaScreen() {
     if (!data) return;
     await api(`/watchlist/${id}`, { method: data.in_watchlist ? "DELETE" : "POST", auth: true });
     setData({ ...data, in_watchlist: !data.in_watchlist });
-    toast.show(data.in_watchlist ? "Removed from watchlist" : "Added to watchlist", "success");
+    toast.show(data.in_watchlist ? "Removed from watchlist" : p("Added to watchlist"), "success");
   };
 
   return (
@@ -89,7 +89,7 @@ export default function EncyclopediaScreen() {
         >
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{data?.name ?? "Encyclopedia"}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{data?.name ?? p("Encyclopedia")}</Text>
         <Pressable testID="enc-watchlist-toggle" onPress={toggleWatch} hitSlop={10} style={styles.iconButton}>
           <Feather name="star" size={20} color={data?.in_watchlist ? colors.brand : colors.text} />
         </Pressable>
@@ -129,7 +129,7 @@ export default function EncyclopediaScreen() {
             <View style={styles.toggleRow}>
               <View style={styles.toggleActive}>
                 <Feather name="book-open" size={14} color={colors.onBrand} />
-                <Text style={styles.toggleActiveText}>Encyclopedia</Text>
+                <Text style={styles.toggleActiveText}>{p("Encyclopedia")}</Text>
               </View>
               <Pressable
                 testID="enc-open-market"
@@ -137,7 +137,7 @@ export default function EncyclopediaScreen() {
                 style={styles.toggleIdle}
               >
                 <Feather name="bar-chart-2" size={14} color={colors.brand} />
-                <Text style={styles.toggleIdleText}>Market</Text>
+                <Text style={styles.toggleIdleText}>{p("Market")}</Text>
                 <Feather name="chevron-right" size={14} color={colors.brand} />
               </Pressable>
             </View>
@@ -146,10 +146,10 @@ export default function EncyclopediaScreen() {
 
             <View style={styles.metaGrid}>
               {[
-                ["Family", data.family],
-                ["Origin", data.origin],
-                ["Type", data.type],
-                ["Major producers", (data.major_producers ?? []).join(", ")],
+                [p("Family"), data.family],
+                [p("Origin"), data.origin],
+                [p("Type"), data.type],
+                [p("Major producers"), (data.major_producers ?? []).join(", ")],
               ].map(([label, value]) => (
                 <View key={label as string} style={styles.metaItem}>
                   <Text style={styles.metaLabel}>{label}</Text>
@@ -162,13 +162,13 @@ export default function EncyclopediaScreen() {
           {!data.has_encyclopedia ? (
             <View testID="enc-unavailable" style={styles.card}>
               <Feather name="info" size={18} color={colors.gold} />
-              <Text style={styles.cardTitle}>Encyclopedia entry not published yet</Text>
+              <Text style={styles.cardTitle}>{p("Encyclopedia entry not published yet")}</Text>
               <Text style={styles.note}>
                 Live prices and arrivals for this commodity are already available on the market page.
               </Text>
               <AppButton
                 testID="enc-market-fallback"
-                label="Open Market Page"
+                label={p("Open Market Page")}
                 variant="outline"
                 trailingIcon="arrow-right"
                 onPress={() => router.push(`/commodity/${id}`)}
@@ -196,7 +196,7 @@ export default function EncyclopediaScreen() {
                         size={14}
                         color={active ? colors.brand : colors.textMuted}
                       />
-                      <Text style={[styles.tabText, active && styles.tabTextActive]}>{s.label}</Text>
+                      <Text style={[styles.tabText, active && styles.tabTextActive]}>{p(s.label)}</Text>
                     </Pressable>
                   );
                 })}
@@ -213,12 +213,12 @@ export default function EncyclopediaScreen() {
                     </View>
                   ))}
                   <View style={styles.factCard}>
-                    <Text style={styles.factTitle}>Quick Facts</Text>
+                    <Text style={styles.factTitle}>{p("Quick Facts")}</Text>
                     {Object.entries(data.quick_facts ?? {}).map(([key, value]) => (
                       <View key={key} style={styles.factRow}>
                         <Feather name={FACT_ICONS[key] ?? "circle"} size={14} color={colors.brand} />
                         <View style={styles.factTexts}>
-                          <Text style={styles.factLabel}>{FACT_LABELS[key] ?? key}</Text>
+                          <Text style={styles.factLabel}>{p(FACT_LABELS[key] ?? key)}</Text>
                           <Text style={styles.factValue}>{String(value)}</Text>
                         </View>
                       </View>
@@ -229,7 +229,7 @@ export default function EncyclopediaScreen() {
 
               {section === "grades" ? (
                 <View testID="enc-section-grades" style={styles.card}>
-                  <Text style={styles.cardTitle}>Varieties & Grades</Text>
+                  <Text style={styles.cardTitle}>{p("Varieties & Grades")}</Text>
                   {data.grades.length === 0 ? (
                     <Text style={styles.note}>
                       Grade standards for {data.name} are not published yet. Coriander is live today;
@@ -242,7 +242,7 @@ export default function EncyclopediaScreen() {
                           <Text style={styles.gradeName}>{g.grade_name}</Text>
                           {index === 0 ? (
                             <View style={styles.premiumTag}>
-                              <Text style={styles.premiumText}>Premium</Text>
+                              <Text style={styles.premiumText}>{p("Premium")}</Text>
                             </View>
                           ) : null}
                         </View>
@@ -267,15 +267,15 @@ export default function EncyclopediaScreen() {
 
               {section === "cultivation" ? (
                 <View testID="enc-section-cultivation" style={styles.card}>
-                  <Text style={styles.cardTitle}>Cultivation</Text>
+                  <Text style={styles.cardTitle}>{p("Cultivation")}</Text>
                   {Object.keys(data.cultivation ?? {}).length === 0 ? (
-                    <Text style={styles.note}>Cultivation guide not published yet.</Text>
+                    <Text style={styles.note}>{p("Cultivation guide not published yet.")}</Text>
                   ) : (
                     Object.entries(data.cultivation).map(([key, value]) => (
                       <View key={key} style={styles.factRow}>
                         <Feather name="feather" size={14} color={colors.brand} />
                         <View style={styles.factTexts}>
-                          <Text style={styles.factLabel}>{CULTIVATION_LABELS[key] ?? key}</Text>
+                          <Text style={styles.factLabel}>{p(CULTIVATION_LABELS[key] ?? key)}</Text>
                           <Text style={styles.factValue}>{String(value)}</Text>
                         </View>
                       </View>
@@ -286,7 +286,7 @@ export default function EncyclopediaScreen() {
 
               {section === "quality" ? (
                 <View testID="enc-section-quality" style={styles.card}>
-                  <Text style={styles.cardTitle}>Quality Parameters</Text>
+                  <Text style={styles.cardTitle}>{p("Quality Parameters")}</Text>
                   {data.grades.length === 0 ? (
                     <Text style={styles.note}>Quality standards for {data.name} are not published yet.</Text>
                   ) : (
@@ -294,7 +294,7 @@ export default function EncyclopediaScreen() {
                       {Object.keys(data.grades[0].quality_parameters ?? {}).map((param) => (
                         <View key={param} style={styles.paramRow}>
                           <Text style={styles.paramName}>{param}</Text>
-                          <Text style={styles.paramValue}>Standard not published</Text>
+                          <Text style={styles.paramValue}>{p("Standard not published")}</Text>
                         </View>
                       ))}
                       <Text style={styles.note}>
@@ -308,9 +308,9 @@ export default function EncyclopediaScreen() {
 
               {section === "uses" ? (
                 <View testID="enc-section-uses" style={styles.card}>
-                  <Text style={styles.cardTitle}>Major Uses</Text>
+                  <Text style={styles.cardTitle}>{p("Major Uses")}</Text>
                   {(data.uses ?? []).length === 0 ? (
-                    <Text style={styles.note}>Use cases not published yet.</Text>
+                    <Text style={styles.note}>{p("Use cases not published yet.")}</Text>
                   ) : (
                     data.uses.map((u: any) => (
                       <View key={u.title} style={styles.useRow}>
@@ -324,11 +324,11 @@ export default function EncyclopediaScreen() {
 
               {section === "trade" ? (
                 <View testID="enc-section-trade" style={styles.card}>
-                  <Text style={styles.cardTitle}>Trade & Export</Text>
+                  <Text style={styles.cardTitle}>{p("Trade & Export")}</Text>
                   <View style={styles.factRow}>
                     <Feather name="hash" size={14} color={colors.brand} />
                     <View style={styles.factTexts}>
-                      <Text style={styles.factLabel}>HSN heading</Text>
+                      <Text style={styles.factLabel}>{p("HSN heading")}</Text>
                       <Text style={styles.factValue}>{data.trade_export.hsn_heading ?? "—"}</Text>
                     </View>
                   </View>
@@ -341,7 +341,7 @@ export default function EncyclopediaScreen() {
 
               {section === "nutrition" ? (
                 <View testID="enc-section-nutrition" style={styles.card}>
-                  <Text style={styles.cardTitle}>Nutritional Information</Text>
+                  <Text style={styles.cardTitle}>{p("Nutritional Information")}</Text>
                   <Text style={styles.note}>
                     {data.nutrition.reason}. A verified nutrition table is added rather than
                     approximate values, so this section stays empty until that source is in place.
@@ -355,7 +355,7 @@ export default function EncyclopediaScreen() {
             <Feather name="bar-chart-2" size={18} color={colors.brand} />
             <View style={styles.ctaTexts}>
               <Text style={styles.ctaTitle}>Live prices and arrivals for {data.name}</Text>
-              <Text style={styles.ctaSub}>Open the market page</Text>
+              <Text style={styles.ctaSub}>{p("Open the market page")}</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.brand} />
           </Pressable>

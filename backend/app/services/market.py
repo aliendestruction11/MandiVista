@@ -5,6 +5,9 @@ Everything here is DERIVED from stored observations — no value is ever invente
 guessing.
 """
 
+# Only reviewed data is trader-facing: pending admin review never reaches the app (PRD §65).
+PUBLISHED_STATUSES = ["auto_validated", "admin_approved"]
+
 from datetime import datetime, timezone
 from typing import Any
 
@@ -19,7 +22,7 @@ HISTORY_DAYS = 45
 async def _series(db: AsyncIOMotorDatabase, commodity_id: str) -> list[dict[str, Any]]:
     cursor = (
         db.market_observations.find(
-            {"commodity_id": commodity_id, "validation_status": {"$ne": "rejected"}},
+            {"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}},
             {"observed_on": 1, "modal_price": 1, "arrivals": 1, "market_name": 1, "state": 1},
         )
         .sort("observed_on", -1)

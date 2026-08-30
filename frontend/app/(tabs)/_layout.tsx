@@ -83,6 +83,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="commodity/[id]" options={{ href: null }} />
       <Tabs.Screen name="analysis/[id]" options={{ href: null }} />
       <Tabs.Screen name="encyclopedia/[id]" options={{ href: null }} />
+      <Tabs.Screen name="mandis/[id]" options={{ href: null }} />
       <Tabs.Screen name="news/index" options={{ href: null }} />
       <Tabs.Screen name="news/[id]" options={{ href: null }} />
       <Tabs.Screen name="watchlist" options={{ href: null }} />

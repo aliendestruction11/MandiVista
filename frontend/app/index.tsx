@@ -50,9 +50,11 @@ export default function SplashRoute() {
     setProgress(1);
     const target = !user
       ? "/login"
-      : !user.onboarding_completed
-        ? "/onboarding/profile"
-        : "/home";
+      : user.role !== "user"
+        ? "/admin"
+        : !user.onboarding_completed
+          ? "/onboarding/profile"
+          : "/home";
     const timer = setTimeout(() => router.replace(target), 240);
     return () => clearTimeout(timer);
   }, [bootstrapped, minElapsed, bootstrapError, user, router]);

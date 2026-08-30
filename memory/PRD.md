@@ -397,6 +397,64 @@ Tests: 130 passed, 1 skipped (`tests/test_batch5.py` adds 33).
 - Push delivery of alerts needs a build with notifications enabled.
 - Support WhatsApp number and email are not configured, so Help contact buttons show a note.
 
+
+## Batch 6 (part 1) — Admin Panel, Mutual Contacts correction, Hindi completion (DELIVERED)
+
+### Admin panel — responsive web dashboard at `/admin`
+- `app/api/admin.py`: `/admin/me`, `/admin/dashboard`, `/admin/ingestion/pending` (filters +
+  pagination), `/admin/ingestion/messages` (paste a mandi message), `/admin/ingestion/run`
+  (parse pipeline), `/admin/ingestion/review` (single + bulk approve/reject),
+  `/admin/verifications` + `POST /admin/verifications/{id}` (verify / reject / publish — verifying
+  requires a GSTIN), `/admin/subscriptions`, `/admin/logs`, `/admin/messages/recent`,
+  `/admin/market-prices`, `/admin/webhook/status`, `/admin/webhook/whatsapp` (503 until Meta
+  credentials exist).
+- Real shorthand parser: commodity aliases (dhaniya, jeera, saunf, sarson, kapas…), mandi names,
+  grade words, price bands, arrivals. Confidence = share of the four key fields actually read
+  (measured, never invented). Unparseable chatter is marked failed rather than guessed.
+- `app/seed_admin.py`: super admin `9999000001`, five WhatsApp group sources, 16 raw messages
+  (two deliberately unparseable). Everything stays in the pending queue until an admin approves,
+  so nothing sample-shaped can reach traders unreviewed.
+- Frontend: `app/admin/` (Dashboard, WhatsApp Ingestion & Review, Traders & Verification,
+  Subscriptions, Logs) on `src/components/AdminShell.tsx` — sidebar ≥900px, top nav on phones.
+  Admins land on `/admin` after OTP login (role-based routing in `app/index.tsx` and `app/otp.tsx`).
+
+### Mutual Contacts — corrected semantics
+- `app/services/mutual.py`: a mutual contact is any number present in BOTH users' permitted
+  phonebooks; MandiVista membership is irrelevant. Only SHA-256 hashes are compared, and the name
+  shown comes from the VIEWER's own phonebook, so nobody learns a new name.
+- `POST /api/contacts/sync` now accepts `contacts: [{mobile, name}]` (numbers-only payloads still
+  work) and stores them in `user_contacts` (unique per user+hash). Onboarding sends names.
+- Counts on business cards, business profile, `/api/profile` and onboarding all read from the
+  overlap. Free plan sees counts; Pro/Elite see names.
+
+### Hindi
+- `src/i18n/phrases.ts` + `p()` in the i18n context: phrase-level Hindi for Market, Commodities,
+  Commodity Market, AI Analysis, News, News Detail and Encyclopedia, falling back to English when
+  a phrase is missing. Combined with the Batch 5 keys, the whole UI now switches to Hindi.
+- Still English: backend-supplied CONTENT (news copy, encyclopedia prose, AI summaries, commodity
+  display names). That needs Hindi content, not UI strings.
+
+Tests: 130 passed, 1 skipped.
+
+
+### Batch 6 (part 1) additions
+- Trader-facing market data now only reads `auto_validated` or `admin_approved` observations —
+  pending review can no longer leak into the app (`PUBLISHED_STATUSES` in services/market.py).
+- Approving a record whose mandi name could not be read is blocked (422) so nothing publishes as
+  "Unknown".
+- `GET /api/commodities/{id}/mandis` + `app/(tabs)/mandis/[id].tsx` — Major Mandi Prices screen
+  (per-mandi price, band, arrivals, change, spread summary, sort by price/arrivals/name) with an
+  Export Snapshot tab that states the missing DGCI&S/TRADESTAT/APEDA feed instead of inventing
+  export figures. Linked from the commodity market page.
+- Tests: 172 passed (`tests/test_admin.py` adds 42; its fixture mints an admin token in-process so
+  the 8/hour OTP cap cannot block reruns).
+
+### Open questions for the user
+- Subscription reference shows ₹499 / ₹999 monthly and a 5-commodity watchlist cap; the locked PRD
+  says ₹299 / ₹699 and an unlimited watchlist. PRD values are still in force — needs a decision.
+- Export Data screens (Export Snapshot tabs, Major Market Prices) are not built yet; export volumes
+  need a TRADESTAT / DGCI&S or APEDA feed.
+
 ### P0 — blocked on user input
 1. Batch 2 review sign-off.
 2. UI reference images for Batch 3 (Market, Commodity Market Page, Commodity AI Analysis,

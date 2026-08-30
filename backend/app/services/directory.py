@@ -58,9 +58,10 @@ async def commodity_names(db: AsyncIOMotorDatabase, business_id: str) -> list[di
 
 
 async def mutual_count(db: AsyncIOMotorDatabase, user_id: str, business_id: str) -> int:
-    return await db.mutual_contact_matches.count_documents(
-        {"user_id": user_id, "matched_business_id": business_id, "status": "active"}
-    )
+    from app.services.mutual import mutual_for_business
+
+    overlap = await mutual_for_business(db, user_id, business_id)
+    return overlap["count"]
 
 
 async def card(

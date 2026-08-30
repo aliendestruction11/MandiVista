@@ -18,6 +18,7 @@ from app.services.directory import (
     mutual_count,
     relevance_score,
 )
+from app.services.mutual import mutual_names
 from app.services.entitlements import (
     FEATURES,
     effective_plan,
@@ -42,19 +43,7 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
     mutual_total = await mutual_count(db, user.id, business_id)
     mutual_items: list[dict[str, Any]] = []
     if identities_visible and mutual_total:
-        matches = await db.mutual_contact_matches.find(
-            {"user_id": user.id, "matched_business_id": business_id, "status": "active"}
-        ).to_list(50)
-        for match in matches:
-            contact = await db.business_contacts.find_one(
-                {"business_id": business_id, "contact_type": "primary"}
-            )
-            mutual_items.append(
-                {
-                    "name": contact.get("contact_name") if contact else None,
-                    "business_name": doc["business_name"],
-                }
-            )
+        mutual_items = await mutual_names(db, user.id, business_id)
 
     contacts = await db.business_contacts.find(
         {"business_id": business_id, "status": "active"}

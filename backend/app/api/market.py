@@ -9,7 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import User
-from app.services.market import commodity_snapshot, market_summary, snapshots_for, top_movers
+from app.services.market import (
+    PUBLISHED_STATUSES,
+    commodity_snapshot,
+    market_summary,
+    snapshots_for,
+    top_movers,
+)
 
 router = APIRouter(tags=["market"])
 
@@ -56,7 +62,7 @@ async def market_home(user: User = Depends(get_current_user)):
             else None
         )
         prev = await (
-            db.market_observations.find({"commodity_id": lead["id"]})
+            db.market_observations.find({"commodity_id": lead["id"], "validation_status": {"$in": PUBLISHED_STATUSES}})
             .sort("observed_on", -1)
             .to_list(2)
         )
@@ -105,7 +111,7 @@ async def commodity_market(
     days = PERIOD_DAYS.get(period.upper(), 30)
 
     docs = (
-        await db.market_observations.find({"commodity_id": commodity_id})
+        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
         .sort("observed_on", -1)
         .to_list(days)
     )
@@ -122,7 +128,7 @@ async def commodity_market(
     ]
 
     full = (
-        await db.market_observations.find({"commodity_id": commodity_id})
+        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
         .sort("observed_on", -1)
         .to_list(400)
     )
@@ -202,7 +208,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
 
     snapshot = await commodity_snapshot(db, commodity)
     full = (
-        await db.market_observations.find({"commodity_id": commodity_id})
+        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
         .sort("observed_on", -1)
         .to_list(400)
     )
@@ -313,4 +319,80 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
             "Analysis is generated from stored market observations and historical trends. "
             "For information only, not financial advice."
         ),
+    }
+
+
+@router.get("/commodities/{commodity_id}/mandis")
+async def commodity_mandis(
+    commodity_id: str,
+    sort: str = Query(default="price", pattern="^(price|name|arrivals)$"),
+    user: User = Depends(get_current_user),
+):
+    """Major Market Prices — every mandi reporting reviewed data for this commodity."""
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+
+    docs = (
+        await db.market_observations.find(
+            {"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}}
+        )
+        .sort("observed_on", -1)
+        .to_list(2000)
+    )
+
+    by_market: dict[str, list[dict]] = {}
+    for doc in docs:
+        by_market.setdefault(doc.get("market_name") or "Unknown", []).append(doc)
+
+    rows = []
+    for market, entries in by_market.items():
+        latest = entries[0]
+        previous = entries[1] if len(entries) > 1 else None
+        price = latest.get("modal_price")
+        prev_price = (previous or {}).get("modal_price")
+        change = round(price - prev_price, 2) if price and prev_price else None
+        rows.append(
+            {
+                "market_name": market,
+                "state": latest.get("state"),
+                "grade": latest.get("grade"),
+                "price": price,
+                "min_price": latest.get("min_price"),
+                "max_price": latest.get("max_price"),
+                "arrivals": latest.get("arrivals"),
+                "change": change,
+                "change_pct": round(change / prev_price * 100, 2) if change and prev_price else None,
+                "observed_on": latest.get("observed_on"),
+                "observations": len(entries),
+            }
+        )
+
+    if sort == "name":
+        rows.sort(key=lambda r: r["market_name"])
+    elif sort == "arrivals":
+        rows.sort(key=lambda r: -(r["arrivals"] or 0))
+    else:
+        rows.sort(key=lambda r: -(r["price"] or 0))
+
+    prices = [r["price"] for r in rows if r["price"]]
+    return {
+        "commodity": {"id": commodity_id, "name": commodity["name"], "slug": commodity["slug"],
+                      "name_hi": commodity.get("name_hi"), "category": commodity.get("category")},
+        "rows": rows,
+        "summary": {
+            "markets": len(rows),
+            "highest": max(prices) if prices else None,
+            "lowest": min(prices) if prices else None,
+            "average": round(sum(prices) / len(prices), 2) if prices else None,
+            "spread": round(max(prices) - min(prices), 2) if len(prices) > 1 else None,
+        },
+        "sort": sort,
+        # Export volumes need a licensed TRADESTAT / DGCI&S / APEDA feed (PRD §36, §43).
+        "export": {
+            "available": False,
+            "reason": "Export data source not connected",
+            "hsn_heading": (commodity.get("encyclopedia") or {}).get("quick_facts", {}).get("hsn_heading"),
+        },
     }
