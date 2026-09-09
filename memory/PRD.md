@@ -546,3 +546,74 @@ Tests: 130 passed, 1 skipped.
 - `app.json`: `NSPhotoLibraryUsageDescription`, `android.permission.READ_MEDIA_IMAGES`.
 
 Tests: 180 passed, 1 skipped.
+
+
+## Batch 6 (part 3) — Super Admin Integrations / API Settings (DELIVERED)
+
+User instruction: configure Razorpay, SMS/OTP, AI, WhatsApp/Meta, Market Data and Export Data
+credentials from the Super Admin panel, secrets server-side only, per-integration status,
+save/update and test-connection, nothing hardcoded. Chosen behaviour: **save → test → activate**
+(a credential is dormant until an admin explicitly activates it), both MSG91 and Twilio, all three
+AI providers, and Razorpay wired end to end for live subscription payments.
+
+### Secret handling
+- `app/services/crypto.py` — Fernet encryption with `APP_ENCRYPTION_KEY` from `backend/.env`
+  (never in the database, so a DB dump alone is useless). `mask()` returns `••••••` + last 4.
+- Secrets are encrypted before insert, decrypted only inside the calling process, and **never**
+  returned by any endpoint — `GET /admin/integrations` and `PUT` responses carry masked values
+  only. Audit rows record the action and provider, never the value.
+- Blank secret field on save = keep the stored secret; switching provider clears carried-over
+  secrets so a required-field check cannot be fooled.
+
+### Integration registry — `app/services/integrations.py`
+Six integrations, each with providers, typed fields (text / secret / choice) and where to obtain
+the credential:
+| key | providers | real connection test |
+|---|---|---|
+| `razorpay` | Razorpay (test/live mode) | `GET /v1/payments?count=1` (authenticated, charges nothing) |
+| `sms` | MSG91, Twilio | MSG91 balance API; Twilio `Accounts/{sid}.json` |
+| `ai` | OpenAI, Anthropic, Gemini | provider `GET /models` with the supplied key |
+| `whatsapp` | Meta | Graph API phone-number lookup, or verify-token-only acceptance |
+| `market_data` | AGMARKNET (data.gov.in), Custom API | live request for 1 record |
+| `export_data` | DGCI&S, APEDA, Custom API | live request against the configured test path |
+- `get_active_config(db, key)` is the ONLY way the backend reads a credential and returns None
+  until the integration is both tested and activated. Nothing falls back to a hardcoded value.
+- `set_active()` refuses to activate without `last_test_ok`, so a wrong key cannot break traders.
+
+### Runtime wiring (credentials actually do something)
+- `app/services/sms.py` — real `Msg91SmsProvider` / `TwilioSmsProvider`; when neither is active the
+  console provider keeps `dev_code` flowing for development. A live provider stops exposing the OTP.
+- `app/services/ai.py` — real `LlmAiProvider` for OpenAI / Anthropic / Gemini with a prompt that
+  forbids inventing prices; `/api/market/commodities/{id}/analysis` now carries `ai_commentary`,
+  `{available: false}` until a provider is live. Message parsing deliberately stays deterministic.
+- WhatsApp webhook verify + status now read the admin-supplied verify token (env vars remain a
+  fallback), so Meta's handshake starts working the moment the token is saved and activated.
+- `GET /api/health` reports what is actually live: `sms_provider`, `ai_provider`, `payments`.
+
+### Razorpay subscription payments — `app/api/payments.py`
+- `POST /api/payments/subscribe` → creates (and caches per mode) the Razorpay Plan, creates a
+  Subscription, returns the hosted `short_url`. Amounts are computed from `PLAN_PRICING` in paise.
+- Plans screen opens that URL (`WebBrowser` on native, new tab on web) and then polls
+  `GET /api/payments/status/{checkout_id}`; entitlement is never granted by the client.
+- `POST /api/payments/callback/{checkout_id}` verifies `payment_id|subscription_id` HMAC-SHA256
+  with the key secret; `POST /api/payments/webhook` verifies the **raw body** against the webhook
+  secret, de-duplicates on `x-razorpay-event-id`, and handles activated/charged/halted/cancelled.
+- Granting is idempotent: sets plan, cycle, expiry (31/366 days), consumes an active trial and
+  notifies the trader. Without keys the endpoint returns 503 with a plain-English message.
+
+### Frontend
+- `app/admin/integrations/index.tsx` — six cards with live status (Live / Tested / Test failed /
+  Saved / Not set up).
+- `app/admin/integrations/[key].tsx` — provider picker, per-field form (secret boxes show
+  `Saved (••••1234) — type to replace`), Test connection, Activate / Switch off, and the last test
+  message verbatim from the provider.
+- Sidebar/top nav gained "Integrations"; nested detail routes keep the parent highlighted.
+- `settings/plans.tsx` — real Razorpay checkout + polling; `payments_note` now depends on whether
+  Razorpay is live.
+
+Security posture: super-admin-only (`market_admin` / `verification_admin` are refused), 403 for
+traders, no secret in any response or log, activation gated on a passing test, unsigned or forged
+Razorpay webhooks rejected.
+
+Tests: 222 passed, 1 skipped (`tests/test_integrations.py` adds 22, including secret-leak and
+signature-forgery checks).

@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
@@ -44,12 +45,53 @@ export default function PlansScreen() {
     }
   };
 
-  const upgrade = async () => {
+  const upgrade = async (planKey: string) => {
+    setWorking(true);
     try {
-      await api("/plans/upgrade", { method: "POST", auth: true });
+      const order = await api<any>("/payments/subscribe", {
+        method: "POST",
+        auth: true,
+        body: { plan: planKey, cycle },
+      });
+      if (!order.checkout_url) throw new Error("Payment link unavailable");
+
+      // Razorpay's hosted page — works in Expo Go, a real build and the browser.
+      if (Platform.OS === "web") {
+        window.open(order.checkout_url, "_blank");
+      } else {
+        await WebBrowser.openBrowserAsync(order.checkout_url);
+      }
+      toast.show("Complete the payment, then return here", "info");
+      pollPayment(order.checkout_id);
     } catch (error: any) {
+      // No Razorpay keys yet -> the backend says so plainly instead of pretending.
       toast.show(error?.message ?? t("settings.paymentsOff"), "info");
+      setWorking(false);
     }
+  };
+
+  const pollPayment = (checkoutId: string) => {
+    let attempts = 0;
+    const tick = async () => {
+      attempts += 1;
+      try {
+        const status = await api<any>(`/payments/status/${checkoutId}`, { auth: true });
+        if (status.entitled) {
+          toast.show(`${status.plan.toUpperCase()} plan is now active`, "success");
+          setWorking(false);
+          load();
+          return;
+        }
+      } catch {
+        // keep waiting — the browser tab may still be open
+      }
+      if (attempts >= 20) {
+        setWorking(false);
+        return;
+      }
+      setTimeout(tick, 4000);
+    };
+    setTimeout(tick, 4000);
   };
 
   return (
@@ -130,7 +172,8 @@ export default function PlansScreen() {
                     testID={`plan-choose-${plan.key}`}
                     label={`Choose ${plan.name}`}
                     variant="outline"
-                    onPress={upgrade}
+                    loading={working}
+                    onPress={() => upgrade(plan.key)}
                   />
                 ) : null}
               </SettingsCard>

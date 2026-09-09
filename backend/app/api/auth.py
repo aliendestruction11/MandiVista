@@ -92,7 +92,7 @@ async def request_otp(payload: RequestOtpIn):
     )
     await db.otp_challenges.insert_one(challenge.to_mongo())
 
-    provider = get_sms_provider()
+    provider = await get_sms_provider()
     await provider.send_otp(mobile, code)
 
     existing = await db.users.find_one({"mobile": mobile})

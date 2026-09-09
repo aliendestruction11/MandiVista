@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import User
+from app.services.ai import get_ai_provider
 from app.services.market import (
     PUBLISHED_STATUSES,
     commodity_snapshot,
@@ -293,6 +294,21 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
     bear = len([f for f in scored if f["signal"] == "bearish"])
     direction = "bullish" if bull > bear else "bearish" if bear > bull else "neutral"
 
+    # Narrative commentary only when a super admin has activated an AI provider.
+    ai_commentary = await (await get_ai_provider()).analyse_commodity(
+        {
+            "commodity": commodity["name"],
+            "latest_price": snapshot.get("modal_price"),
+            "unit": snapshot.get("unit"),
+            "day_change_pct": snapshot.get("change_pct"),
+            "five_day_average": round(avg_recent, 2),
+            "twenty_day_average": round(avg_medium, 2),
+            "observed_low": hist_low,
+            "observed_high": hist_high,
+            "factors": [{"label": f["label"], "signal": f["signal"], "detail": f["detail"]} for f in factors],
+        }
+    )
+
     return {
         **snapshot,
         "in_watchlist": bool(
@@ -300,6 +316,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
         ),
         "available": True,
         "summary": market_summary([snapshot]),
+        "ai_commentary": ai_commentary,
         "factors": factors,
         "outlook": {
             "direction": direction,

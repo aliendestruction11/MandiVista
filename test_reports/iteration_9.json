@@ -1,0 +1,41 @@
+{
+  "summary": "Verified Super Admin Integrations/API settings end-to-end. All 22 existing tests in test_integrations.py pass. Added 13 new tests in test_integrations_extra.py covering: market_admin RBAC (200 on /admin/dashboard, 403 on ALL /admin/integrations* routes), LEAKCHECK probe (raw secret 'sk-LEAKCHECK-9999' absent from /admin/integrations, /admin/integrations/ai, /admin/logs, /admin/dashboard, /health), MongoDB integration_settings.secrets stored as ciphertext (not plaintext), export_data non-https base_url rejected via /test with human-readable 'Base URL must start with https://', AI-off /commodities/{id}/analysis returns ai_commentary.available=false with reason (no fabricated commentary), OTP dev_code still returned end-to-end while SMS is on console, unauth 401/403 on every integrations write. Frontend admin panel verified on desktop 1280x900 AND mobile 390x844: all 6 integrations render with 'Not set up' chips + 0 live / 6 pending counters, sidebar shows 9 items including Integrations, detail screen shows Status panel + Test connection + Activate + Provider chips (openai/anthropic/gemini, msg91/twilio, agmarknet/custom, dgcis/apeda/custom) + per-field credentials form. Save→Test with invalid OpenAI key shows red 'Openai rejected this API key.' pill; Activate returns 'Run a successful connection test before activating' error and does NOT go live. Saved secret shows 'Saved (••••••1111) — type to replace' placeholder; raw secret NOT in DOM. Plans backend still 299/2999 (pro) & 699/6999 (elite). All admin routes (/admin/dashboard, /admin/ingestion/pending, /admin/sources, /admin/reports/weekly, /admin/verifications, /admin/commodities, /admin/subscriptions, /admin/logs, /admin/integrations) return 200. Payments endpoints correctly return 503/400/404/422 without leaking any 500 traceback; forged webhook signature yields 400/503, never 200. WhatsApp verify-token flow save→test→activate→handshake('555')→wrong token→deactivate→503 works. Post-run cleanup: integration_settings collection wiped, market_admin test user demoted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/integrations mobile", "issues": ["Minor: on mobile 390x844, the horizontal top nav in AdminShell renders link chips whose testIDs collide with the card testIDs — Playwright reported 'locator resolved to 2 elements' for [data-testid=int-open-sms]. Not user-facing, but worth deduping the testIDs on the top-nav chips vs. the list rows so both are testable independently."]}
+    ],
+    "react_native_issues": [
+      {"component": "shadow* style props", "issue": "React Native web preview warns: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Non-blocking, but should be migrated as RN 0.76+ deprecation. Reference: appears once on every admin screen mount."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_integrations.py",
+    "/app/backend/tests/test_integrations_extra.py",
+    "/app/test_reports/pytest/integrations_results.xml",
+    "/app/test_reports/pytest/integrations_extra_results.xml"
+  ],
+  "action_items": [
+    "Optional: dedupe testIDs in AdminShell mobile top-nav — right now [data-testid=int-open-*] matches both the header quick-nav chip and the list row on the /admin/integrations screen, which makes automated mobile clicks ambiguous.",
+    "Optional cleanup: replace deprecated RN Web 'shadow*' style props with 'boxShadow' to silence the console deprecation warning.",
+    "No functional bugs found — feature is production-ready for the deliberate-failure paths that could be exercised (no real provider keys available)."
+  ],
+  "critical_code_review_comments": [
+    "Access control on integrations.require_super_admin is strict role=='super_admin' (not the wider ADMIN_ROLES set), which correctly blocks market_admin/verification_admin — verified.",
+    "save_integration correctly wipes previously stored secrets when switching provider (keep_secrets only kept when existing.get('provider') == provider).",
+    "get_active_config is the ONLY read path for credentials and returns None until is_active is true, so any endpoint that forgets the check will simply behave as unconfigured — nice fail-safe.",
+    "razorpay_webhook returns 503 while webhook_secret is missing and validates HMAC against the raw body before granting entitlements — no path grants a plan without a verified signature.",
+    "describe() masks only the last 4 characters and never returns saved_secrets ciphertext — leak-checked across 5 admin surfaces and confirmed absent."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_integrations_extra.py (new)"
+  ],
+  "success_rate": {"backend": "100% (35/35 across test_integrations.py + test_integrations_extra.py)", "frontend": "100% for the /admin/integrations flows exercised (list, detail, save, test, activate-blocked, mask persistence)"},
+  "seed_data_creation": "One test user promoted to role=market_admin in MongoDB for RBAC tests; demoted back to 'user' during cleanup. integration_settings collection fully wiped after all tests. No other seeded data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The Batch 6 part-3 Integrations feature is verified secret-safe, RBAC-safe, and honest-about-503 for payments. When adding real provider keys, extend test_integrations.py to exercise the success paths of each _run_test branch. The plans smoke test on the /settings/plans web route could not be exercised via Playwright this iteration because of a 30s OTP resend cooldown that both fresh logins triggered — the underlying /api/plans endpoint returns the correct 299/2999/699/6999 prices and was verified via test_plan_prices_are_the_locked_ones.",
+  "rca_of_issue": "N/A — no bugs found. All negative-path assertions from the review request are enforced server-side and reflected accurately in the admin UI."
+}

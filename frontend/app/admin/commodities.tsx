@@ -232,5 +232,5 @@ const styles = StyleSheet.create({
     borderColor: colors.divider,
   },
   editText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textSecondary },
-  error: { fontFamily: fonts.medium, fontSize: 11, color: colors.danger, marginTop: spacing.sm },
+  error: { fontFamily: fonts.medium, fontSize: 11, color: colors.error, marginTop: spacing.sm },
 });

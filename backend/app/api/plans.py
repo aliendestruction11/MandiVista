@@ -17,6 +17,7 @@ from app.services.entitlements import (
     get_or_create_subscription,
     start_pro_trial,
 )
+from app.services.integrations import get_active_config
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -74,6 +75,7 @@ async def list_plans(user: User = Depends(get_current_user)):
     db = get_db()
     sub = await get_or_create_subscription(db, user.id)
     ent = entitlements(sub)
+    payments_enabled = bool(await get_active_config(db, "razorpay"))
     return {
         "current_plan": effective_plan(sub),
         "declared_plan": sub.plan,
@@ -85,8 +87,12 @@ async def list_plans(user: User = Depends(get_current_user)):
         "auto_renew": sub.auto_renew,
         "plans": PLAN_CATALOGUE,
         "trial_available": sub.trial_status == "eligible",
-        "payments_enabled": False,
-        "payments_note": "Payment gateway is not connected yet, so plans cannot be purchased in-app.",
+        "payments_enabled": payments_enabled,
+        "payments_note": (
+            "Pay securely through Razorpay. Your plan starts the moment Razorpay confirms the payment."
+            if payments_enabled
+            else "Online payment is not switched on yet, so plans cannot be purchased in-app."
+        ),
     }
 
 

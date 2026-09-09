@@ -35,7 +35,7 @@ export default function AdminReports() {
     if (value === null || value === undefined) return null;
     const up = value >= 0;
     return (
-      <Text style={[styles.delta, { color: up ? colors.success : colors.danger }]}>
+      <Text style={[styles.delta, { color: up ? colors.success : colors.error }]}>
         {up ? "▲" : "▼"} {Math.abs(value)}% vs last week
       </Text>
     );

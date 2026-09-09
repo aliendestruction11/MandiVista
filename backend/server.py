@@ -27,11 +27,13 @@ from app.api import (  # noqa: E402
     connect,
     contacts,
     home,
+    integrations,
     market,
     media,
     news,
     notifications,
     onboarding,
+    payments,
     plans,
     profile,
     reference,
@@ -66,6 +68,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="MandiVista API", version="1.0.0", lifespan=lifespan)
 
+from app.core.db import get_db  # noqa: E402
+from app.services.ai import get_ai_provider  # noqa: E402
+from app.services.integrations import get_active_config  # noqa: E402
+from app.services.sms import get_sms_provider  # noqa: E402
+
 api_router = APIRouter(prefix="/api")
 
 
@@ -76,10 +83,14 @@ async def root():
 
 @api_router.get("/health")
 async def health():
+    """Which integrations are actually live, read from the admin settings."""
+    sms = await get_sms_provider()
+    ai = await get_ai_provider()
     return {
         "status": "ok",
-        "sms_provider": settings.SMS_PROVIDER,
-        "ai_provider": settings.AI_PROVIDER,
+        "sms_provider": sms.name,
+        "ai_provider": ai.name,
+        "payments": "razorpay" if await get_active_config(get_db(), "razorpay") else "not_connected",
     }
 
 
@@ -100,6 +111,8 @@ api_router.include_router(notifications.router)
 api_router.include_router(plans.router)
 api_router.include_router(admin.router)
 api_router.include_router(media.router)
+api_router.include_router(integrations.router)
+api_router.include_router(payments.router)
 
 app.include_router(api_router)
 

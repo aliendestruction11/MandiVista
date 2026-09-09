@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.text,
   },
-  error: { fontFamily: fonts.medium, fontSize: 11, color: colors.danger, marginTop: spacing.sm },
+  error: { fontFamily: fonts.medium, fontSize: 11, color: colors.error, marginTop: spacing.sm },
   row: {
     flexDirection: "row",
     alignItems: "center",

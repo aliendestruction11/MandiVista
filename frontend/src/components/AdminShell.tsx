@@ -16,6 +16,7 @@ const NAV = [
   { key: "verifications", label: "Traders & Verification", icon: "shield", href: "/admin/verifications" },
   { key: "commodities", label: "Commodity Photos", icon: "image", href: "/admin/commodities" },
   { key: "subscriptions", label: "Subscriptions", icon: "credit-card", href: "/admin/subscriptions" },
+  { key: "integrations", label: "Integrations", icon: "sliders", href: "/admin/integrations" },
   { key: "logs", label: "Logs & Activity", icon: "list", href: "/admin/logs" },
 ] as const;
 
@@ -53,7 +54,9 @@ export function AdminShell({
     })();
   }, []);
 
-  const active = segments[segments.length - 1] === "admin" ? "index" : segments[segments.length - 1];
+  const last = segments[segments.length - 1];
+  // Nested routes (integrations/[key]) should keep their parent highlighted.
+  const active = last === "admin" ? "index" : segments.includes("integrations") ? "integrations" : last;
 
   if (state === "loading") {
     return (

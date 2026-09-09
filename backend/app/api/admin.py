@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
+from app.services.integrations import get_active_config
 from app.services.storage import StorageError, commodity_photo_path, put_object
 from app.models.entities import (
     AdminAuditLog,
@@ -590,20 +591,32 @@ async def logs(limit: int = Query(default=50, le=200), admin: User = Depends(req
     return {"items": items}
 
 
-@router.get("/webhook/status")
-async def webhook_status(admin: User = Depends(require_admin)):
+async def _whatsapp_config() -> dict:
+    """Credentials come from Admin → Integrations; env vars remain a fallback."""
     from app.core.config import settings
 
+    config = await get_active_config(get_db(), "whatsapp") or {}
+    return {
+        "verify_token": config.get("verify_token") or settings.WHATSAPP_VERIFY_TOKEN,
+        "app_secret": config.get("app_secret") or settings.WHATSAPP_APP_SECRET,
+        "source": "admin panel" if config.get("verify_token") else "environment",
+    }
+
+
+@router.get("/webhook/status")
+async def webhook_status(admin: User = Depends(require_admin)):
     db = get_db()
+    config = await _whatsapp_config()
     received = await db.raw_market_inputs.count_documents({"via_webhook": True})
     return {
-        "configured": bool(settings.WHATSAPP_VERIFY_TOKEN),
+        "configured": bool(config["verify_token"]),
+        "credentials_from": config["source"] if config["verify_token"] else None,
         "verify_endpoint": "/api/admin/webhook/whatsapp",
         "receive_endpoint": "/api/admin/webhook/whatsapp",
         "webhook_messages_received": received,
-        "note": "The webhook is live. Point your Meta WhatsApp Business app at the endpoint and set "
-        "WHATSAPP_VERIFY_TOKEN; until then paste messages in from the ingestion screen.",
-        "env_keys": ["WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"],
+        "note": "The webhook is live. Add your verify token in Admin → Integrations → WhatsApp / Meta, "
+        "point your Meta app at the endpoint, and messages start arriving. Until then, paste "
+        "messages in from the ingestion screen — same parser, same review queue.",
     }
 
 
@@ -616,11 +629,13 @@ async def verify_webhook(
     """Meta's subscription handshake. Works as soon as WHATSAPP_VERIFY_TOKEN is set."""
     from fastapi.responses import PlainTextResponse
 
-    from app.core.config import settings
-
-    if not settings.WHATSAPP_VERIFY_TOKEN:
-        raise HTTPException(status_code=503, detail="WHATSAPP_VERIFY_TOKEN is not set yet")
-    if hub_mode != "subscribe" or hub_verify_token != settings.WHATSAPP_VERIFY_TOKEN:
+    config = await _whatsapp_config()
+    if not config["verify_token"]:
+        raise HTTPException(
+            status_code=503,
+            detail="No WhatsApp verify token yet — add one in Admin → Integrations",
+        )
+    if hub_mode != "subscribe" or hub_verify_token != config["verify_token"]:
         raise HTTPException(status_code=403, detail="Verification failed")
     return PlainTextResponse(hub_challenge)
 

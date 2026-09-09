@@ -1,14 +1,20 @@
 """Pluggable SMS delivery.
 
 MandiVista never talks to a provider directly — every caller goes through
-`get_sms_provider()`. Swapping MSG91/Twilio in later is a config change plus one
-class, with zero changes to the auth routes.
+`get_sms_provider()`. The provider is whatever a super admin has tested and
+activated in Admin → Integrations; until then the console provider keeps the OTP
+flow testable in development.
 """
 
 import logging
 from abc import ABC, abstractmethod
+from typing import Any, Optional
+
+import httpx
 
 from app.core.config import settings
+from app.core.db import get_db
+from app.services.integrations import get_active_config
 
 logger = logging.getLogger(__name__)
 
@@ -42,25 +48,72 @@ class ConsoleSmsProvider(SmsProvider):
 
 
 class Msg91SmsProvider(SmsProvider):
-    """Placeholder for the Indian provider. Activated by setting SMS_PROVIDER=msg91
-    and supplying MSG91_AUTH_KEY / MSG91_TEMPLATE_ID."""
-
     name = "msg91"
 
+    def __init__(self, config: dict[str, Any]):
+        self._config = config
+
     async def send_otp(self, mobile: str, code: str) -> bool:
-        raise NotImplementedError(
-            "MSG91 credentials not configured yet. Set SMS_PROVIDER=console for development."
-        )
+        payload: dict[str, Any] = {
+            "template_id": self._config["template_id"],
+            "mobile": f"91{mobile}",
+            "otp": code,
+        }
+        if self._config.get("sender_id"):
+            payload["sender"] = self._config["sender_id"]
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(
+                "https://control.msg91.com/api/v5/otp",
+                json=payload,
+                headers={"authkey": self._config["auth_key"], "Content-Type": "application/json"},
+            )
+        if response.status_code == 200 and "error" not in response.text.lower():
+            return True
+        logger.error("[SMS:msg91] send failed: %s %s", response.status_code, response.text[:200])
+        return False
 
 
-_PROVIDERS: dict[str, type[SmsProvider]] = {
-    "console": ConsoleSmsProvider,
-    "msg91": Msg91SmsProvider,
-}
+class TwilioSmsProvider(SmsProvider):
+    name = "twilio"
+
+    def __init__(self, config: dict[str, Any]):
+        self._config = config
+
+    async def send_otp(self, mobile: str, code: str) -> bool:
+        sid = self._config["account_sid"]
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
+                data={
+                    "To": f"+91{mobile}",
+                    "From": self._config["from_number"],
+                    "Body": f"{code} is your MandiVista verification code. It expires in 5 minutes.",
+                },
+                auth=(sid, self._config["auth_token"]),
+            )
+        if response.status_code in (200, 201):
+            return True
+        logger.error("[SMS:twilio] send failed: %s %s", response.status_code, response.text[:200])
+        return False
 
 
-def get_sms_provider() -> SmsProvider:
-    provider_cls = _PROVIDERS.get(settings.SMS_PROVIDER)
-    if provider_cls is None:
-        raise RuntimeError(f"Unknown SMS_PROVIDER '{settings.SMS_PROVIDER}'")
-    return provider_cls()
+_LIVE_PROVIDERS = {"msg91": Msg91SmsProvider, "twilio": TwilioSmsProvider}
+
+
+async def get_sms_provider() -> SmsProvider:
+    """Activated admin credentials win; otherwise fall back to the env setting."""
+    config: Optional[dict[str, Any]] = None
+    try:
+        config = await get_active_config(get_db(), "sms")
+    except Exception as error:  # never block a login on a settings lookup
+        logger.warning("could not read SMS integration: %s", error)
+
+    if config:
+        provider_cls = _LIVE_PROVIDERS.get(config["provider"])
+        if provider_cls:
+            return provider_cls(config)
+        logger.error("unknown active SMS provider '%s'", config["provider"])
+
+    if settings.SMS_PROVIDER != "console":
+        logger.warning("SMS_PROVIDER=%s has no credentials; using console", settings.SMS_PROVIDER)
+    return ConsoleSmsProvider()
