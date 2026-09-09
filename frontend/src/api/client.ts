@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import { storage } from "@/src/utils/storage";
 
 const BASE_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -33,6 +35,43 @@ type Options = {
   auth?: boolean;
   retryOn401?: boolean;
 };
+
+/** Photos are stored as backend-relative paths so the host can change safely. */
+export function mediaUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  if (path.startsWith("http")) return path;
+  return `${BASE_URL}${path}`;
+}
+
+/** Multipart upload. The runtime sets the boundary, so we must not send Content-Type. */
+export async function uploadFile<T>(
+  path: string,
+  file: { uri: string; name: string; type: string },
+): Promise<T> {
+  const form = new FormData();
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(file.uri)).blob();
+    form.append("file", blob, file.name);
+  } else {
+    form.append("file", { uri: file.uri, name: file.name, type: file.type } as any);
+  }
+
+  const token = await readToken();
+  const response = await fetch(`${BASE_URL}/api${path}`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const text = await response.text();
+  const payload = text ? safeParse(text) : null;
+  if (!response.ok) {
+    throw new ApiError(
+      (payload && typeof payload.detail === "string" && payload.detail) || "Upload failed",
+      response.status,
+    );
+  }
+  return payload as T;
+}
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const { method = "GET", body, auth = false, retryOn401 = true } = options;

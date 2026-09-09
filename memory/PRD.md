@@ -406,8 +406,7 @@ Tests: 130 passed, 1 skipped (`tests/test_batch5.py` adds 33).
   (parse pipeline), `/admin/ingestion/review` (single + bulk approve/reject),
   `/admin/verifications` + `POST /admin/verifications/{id}` (verify / reject / publish — verifying
   requires a GSTIN), `/admin/subscriptions`, `/admin/logs`, `/admin/messages/recent`,
-  `/admin/market-prices`, `/admin/webhook/status`, `/admin/webhook/whatsapp` (503 until Meta
-  credentials exist).
+  `/admin/market-prices`.
 - Real shorthand parser: commodity aliases (dhaniya, jeera, saunf, sarson, kapas…), mandi names,
   grade words, price bands, arrivals. Confidence = share of the four key fields actually read
   (measured, never invented). Unparseable chatter is marked failed rather than guessed.
@@ -484,9 +483,8 @@ Tests: 130 passed, 1 skipped.
 - Payment gateway credentials (Razorpay or RevenueCat).
 - WhatsApp Business API (Meta) approval + credentials.
 - Market data source API keys (AGMARKNET, UPAg, TRADESTAT, weather).
-- Licensed authentic commodity photography (PRD §57) — `commodities.photo_url` stays null and a
-  commodity tile renders instead. Wikimedia/Wikipedia sourcing returned botanical illustrations,
-  which §57 explicitly bans, so nothing was substituted.
+- Licensed authentic commodity photography (PRD §57) — temporary Wikimedia photographs are in
+  place (see Batch 6 part 2). Admin can replace any of them; illustrations were rejected manually.
 - Google Maps key if the Business Location map is wanted in-app.
 
 ### P2
@@ -495,3 +493,56 @@ Tests: 130 passed, 1 skipped.
 - Forecast accuracy tracking (internal only until enough observations).
 - Backup/export tooling for authorized admins (§76).
 - Duplicate business detection surface (§67) — schema ready, admin UI is Batch 6.
+
+
+## Batch 6 (part 2) — Pricing locked, WhatsApp infrastructure, Weekly Reports, Commodity Photos (DELIVERED)
+
+### Pricing (locked by user, June 2026)
+- Pro ₹299/month, ₹2,999/year. Elite ₹699/month, ₹6,999/year — `PLAN_PRICING` in
+  `app/services/entitlements.py` is the single source; `/api/plans` serves it and
+  `settings/plans.tsx` renders whatever the API returns (no prices in the frontend).
+- The subscription visual reference showed ₹499/₹999 and a 5-commodity watchlist cap; the user
+  confirmed the PRD numbers and an unlimited watchlist win.
+
+### WhatsApp ingestion infrastructure (built without Meta credentials)
+- `GET /api/admin/webhook/whatsapp` — Meta's `hub.mode/hub.verify_token/hub.challenge` handshake.
+  Returns 503 only while `WHATSAPP_VERIFY_TOKEN` is unset; nothing else has to change later.
+- `POST /api/admin/webhook/whatsapp` — accepts Meta's real payload shape
+  (`entry[].changes[].value.messages[]`), stores each message as a `raw_market_input`
+  (`via_webhook: true`), maps the sender to a `market_source` by `external_id`, skips empty
+  bodies and audit-logs the batch. Webhook messages land in the SAME pending queue as pasted
+  ones, so the review → approve → publish path is already proven.
+- Group management: `GET/POST /api/admin/sources`, `PATCH /api/admin/sources/{id}?active=`
+  (add, pause, resume; duplicate names rejected).
+- Frontend `app/admin/sources.tsx` — "WhatsApp Connection": webhook state, messages received via
+  webhook, the endpoint to paste into Meta, add/pause groups.
+- Env keys (placeholders until the account is connected): `WHATSAPP_VERIFY_TOKEN`,
+  `WHATSAPP_APP_SECRET`.
+
+### Weekly admin report
+- `GET /api/admin/reports/weekly?weeks_back=0..12` — messages received, prices parsed, approved,
+  rejected, traders verified, new sign-ups, alerts created, each with a week-on-week % change,
+  plus per-group usable-message share and plan mix. Every number is counted from recorded
+  activity; revenue is explicitly withheld until a payment gateway exists.
+- Frontend `app/admin/reports.tsx` with This week / Last week / 2–3 weeks ago.
+
+### Commodity photo system (data-driven, admin-replaceable)
+- `app/services/storage.py` — Emergent Managed Object Storage (init → `X-Storage-Key` → objects),
+  key stays in `backend/.env`.
+- `POST /api/admin/commodities/{id}/photo/upload` — multipart upload (JPEG/PNG/WebP, ≤5 MB),
+  stored at `mandivista/commodities/{id}/{uuid}.{ext}`, writes `photo_url = /api/media/...`.
+- `PATCH /api/admin/commodities/{id}/photo` — set/clear a hosted https URL instead.
+- `app/api/media.py` — public read route, restricted to the `mandivista/commodities/` prefix and
+  cached for a day. Commodity photos are public by design; nothing private is served here.
+- `app/seed_commodity_photos.py` — TEMPORARY photographs for all 18 commodities, pulled from
+  Wikimedia and copied into our own storage (no hotlinking). Every image was reviewed by eye:
+  botanical illustrations (Köhler plates for coriander, cumin, maize, tur, peanut, mustard) were
+  rejected and replaced with real photographs of the traded good via `COMMONS_FILES`.
+- No screen contains an image: `CommodityThumb` resolves `photo_url` through `mediaUrl()` and
+  falls back to the grain tile, so one admin change updates Home, Market, Commodities, Watchlist,
+  Alerts, News, Encyclopedia and Business profiles at once.
+- `frontend/app/admin/commodities.tsx` — "Commodity Photos": per-commodity upload (photo-library
+  permission handled with pre-explanation, `canAskAgain` and an Open Settings fallback) or URL.
+- `app.json`: `NSPhotoLibraryUsageDescription`, `android.permission.READ_MEDIA_IMAGES`.
+
+Tests: 180 passed, 1 skipped.

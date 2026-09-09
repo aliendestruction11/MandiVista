@@ -11,7 +11,10 @@ import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 const NAV = [
   { key: "index", label: "Dashboard", icon: "grid", href: "/admin" },
   { key: "ingestion", label: "WhatsApp Ingestion", icon: "message-circle", href: "/admin/ingestion" },
+  { key: "sources", label: "WhatsApp Connection", icon: "link", href: "/admin/sources" },
+  { key: "reports", label: "Weekly Report", icon: "bar-chart-2", href: "/admin/reports" },
   { key: "verifications", label: "Traders & Verification", icon: "shield", href: "/admin/verifications" },
+  { key: "commodities", label: "Commodity Photos", icon: "image", href: "/admin/commodities" },
   { key: "subscriptions", label: "Subscriptions", icon: "credit-card", href: "/admin/subscriptions" },
   { key: "logs", label: "Logs & Activity", icon: "list", href: "/admin/logs" },
 ] as const;
@@ -149,6 +152,7 @@ export function StatCard({
   label,
   value,
   hint,
+  footer,
   icon,
   tone = "brand",
   testID,
@@ -156,6 +160,7 @@ export function StatCard({
   label: string;
   value: string | number;
   hint?: string;
+  footer?: React.ReactNode;
   icon: keyof typeof Feather.glyphMap;
   tone?: "brand" | "gold" | "error";
   testID?: string;
@@ -172,6 +177,7 @@ export function StatCard({
       </View>
       <Text style={styles.statValue}>{value}</Text>
       {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
+      {footer}
     </View>
   );
 }
@@ -245,7 +251,7 @@ const styles = StyleSheet.create({
   headerTexts: { flex: 1 },
   title: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
-  topNav: { backgroundColor: "#0F172A", flexGrow: 0 },
+  topNav: { backgroundColor: "#0F172A", flexGrow: 0, flexShrink: 0, height: 54 },
   topNavRow: { flexDirection: "row", gap: spacing.sm, padding: spacing.sm },
   navChip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 38, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: "#1E293B" },
   navChipActive: { backgroundColor: colors.brand },

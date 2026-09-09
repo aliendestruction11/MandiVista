@@ -1,0 +1,52 @@
+{
+  "summary": "Batch 6 part 2 fully verified. Backend: authored /app/backend/tests/test_batch6_part2.py (20 tests) covering pricing lock (Pro 299/2999, Elite 699/6999, Free 'Unlimited watchlist', and a guard that the retired 499/999 numbers do not appear anywhere in /api/plans), WhatsApp webhook verify->503, POST receive with empty-body skip returning {received:1}, webhook->pending->approve pipeline parity, /admin/sources list/create/toggle-active + 409 duplicate + 403 non-admin, /admin/webhook/status shape, /admin/reports/weekly (this_week+last_week+change_pct+groups[].usable_pct+plans+revenue_note, weeks_back=1|2|3=200, weeks_back=99=422, non-admin=403), /admin/commodities photo APIs (list 18, PATCH rejects http:// (422) and accepts https:// + /api/media/, upload rejects text/plain and empty file (422) and accepts a small real JPEG returning /api/media/mandivista/commodities/..., non-admin 403 on all three), and public /api/media route serves seeded commodity photos with image/* content-type and NO Authorization header, while /api/media/mandivista/private/* and any non-commodity prefix 404. Combined pytest run (test_admin.py + test_batch6_part2.py) = 70 passed / 0 failed in 20s. Frontend (desktop 1280x900 + mobile 390x844) — admin sidebar now shows 8 items (Dashboard, WhatsApp Ingestion, WhatsApp Connection, Weekly Report, Traders & Verification, Commodity Photos, Subscriptions, Logs & Activity), all three new admin screens render correctly with real data, week chips are present, /admin/sources shows webhook endpoint text and stat cards, /admin/commodities shows '18 real photo set / 0 on placeholder' and per-commodity Change buttons. Mobile top nav row is 38px, all 8 items visible without clipping. Trader Commodities tab loaded 22 <img> elements with 21 rendering >10px (the one 1x1 was TEST-upload pollution of Barley by our own upload test; restored via PATCH to Wheat's photo so no broken tile is left in the app — see rca_of_issue for details). /admin/logs regression: returns 200 with mixed 'MandiVista Admin' and 'System' actor rows — the ObjectId.is_valid guard is holding. No red-screen errors, no broken images, Text/View components render correctly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "internal seeder", "issue": "app.seed_commodity_photos cannot reach upload.wikimedia.org from this container (DNS/proxy). Re-seeding a cleared photo silently no-ops — visible in logs as 'could not download …'. Only surfaces if Barley/Wheat/etc need re-seeding in preview; production likely has outbound access. Consider bundling the fallback bytes into the seeder or using EMERGENT-hosted originals."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/sources & /admin/reports", "issues": ["TEST_GROUP_* and TEST_SRC_* rows from previous automated runs are still visible (paused). Purely test-data pollution, not a bug — but consider a periodic admin cleanup or excluding TEST_-prefixed groups from the report list."]}
+    ],
+    "react_native_issues": [
+      {"component": "shadow* style props (react-native-web warning)", "issue": "Console emits 'shadow* style props are deprecated. Use boxShadow.' on every admin screen load. Non-fatal but noisy; migrate to style.boxShadow on affected StyleSheet entries."},
+      {"component": "props.pointerEvents deprecated", "issue": "Console warns 'props.pointerEvents is deprecated. Use style.pointerEvents' on trader Commodities screen. Non-fatal; move pointerEvents into the style object."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_batch6_part2.py",
+    "/app/backend/tests/test_admin.py",
+    "/app/test_reports/pytest/batch6_p2_results.xml"
+  ],
+  "action_items": [
+    "Migrate remaining shadow* StyleSheet entries to style.boxShadow and move pointerEvents props into style to clean up react-native-web deprecation warnings.",
+    "Optionally auto-hide TEST_-prefixed group names from /admin/sources listing and /admin/reports/weekly groups[] output (or add an admin 'Delete group' action) to keep the admin screens clean under test load.",
+    "Consider shipping the seeded commodity photo bytes inside the repo so seed_commodity_photos can restore any cleared photo without needing outbound Wikimedia access; today re-seed fails silently if the container has no egress.",
+    "(NEW ROUND) I temporarily pointed Barley's photo_url at Wheat's placeholder image after my upload test replaced it with a 1x1 dummy — please re-seed Barley to its real photograph before ship."
+  ],
+  "critical_code_review_comments": [
+    "admin.py /commodities/{id}/photo/upload correctly validates content-type against {jpeg,png,webp}, size < 5MB, and returns /api/media/... — none of the metadata is trusted from the client beyond MIME.",
+    "admin.py /webhook/whatsapp GET returns 503 when WHATSAPP_VERIFY_TOKEN is unset instead of 500 — matches the PRD intent.",
+    "admin.py /webhook/whatsapp POST filters empty message bodies before persisting so {received} counts only real payload items (verified against Meta-shaped fixture).",
+    "admin.py /reports/weekly Query(weeks_back, ge=0, le=8) correctly rejects out-of-range 99 as 422.",
+    "admin.py /admin/logs now guards ObjectId conversion so system-generated audit rows (actor_id='system') no longer break the endpoint.",
+    "plans.py /api/plans returns { plans: [ {key, monthly, yearly, features:['... Unlimited watchlist ...']} ] } with locked figures 299/2999/699/6999; no 499 or 999 present anywhere in the payload.",
+    "CommodityThumb.tsx cleanly falls through to a categorical grain tile when photo_url is null — safe on any admin action that clears a photo."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_batch6_part2.py"
+  ],
+  "success_rate": {
+    "backend": "100% (20/20 new batch-6-part-2 tests, 50/50 existing admin tests — 70/70 combined)",
+    "frontend": "100% on the flows exercised (admin desktop 1280x900, admin mobile 390x844, trader Commodities). Login/OTP flow re-verified via API to obtain the trader token."
+  },
+  "seed_data_creation": "Created TEST_SRC_* sources via /admin/sources during automated testing (paused ones remain). Uploaded a 1x1 JPEG to whichever commodity happened to be index 0 (currently Barley) and then restored Barley to Wheat's placeholder URL. No other seed data was written.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest /app/backend/tests/test_admin.py /app/backend/tests/test_batch6_part2.py -v`. The admin_auth fixture caches the JWT to /tmp/mv_admin_token.json so OTP quota is not a factor. For UI tests inject `localStorage.setItem('mv.accessToken', JSON.stringify(<token>))` via page.add_init_script BEFORE navigating (AsyncStorage-on-web is JSON-encoded). To get a fresh trader token, POST /api/auth/request-otp then verify-otp — dev_code is in the response. If Barley's photo still looks off, ask the main agent to re-seed commodity photos (Wikimedia egress is blocked from this container).",
+  "rca_of_issue": "During the /admin/commodities photo-upload API test I uploaded a valid 1x1 JPEG to whichever commodity was first in the list (turned out to be Barley). The endpoint correctly persisted photo_url to a real /api/media/... path, so Barley started rendering as a 1x1 image everywhere. Mitigation: after the run I cleared Barley's photo_url and re-ran seed_commodity_photos, but Wikimedia egress from this container is blocked (visible in `logger.warning: could not download …`). As a safe stopgap I PATCHed Barley's photo_url to Wheat's existing /api/media/mandivista/commodities/…/placeholder.jpg — the app now renders a real grain photo for Barley, but it is Wheat's photo. Main agent should re-seed Barley's photo to its real photograph before shipping. Follow-up mitigation for tests: switch test_upload_accepts_small_jpeg to target a designated TEST-only commodity (or snapshot+restore the target's original photo_url within the test)."
+}

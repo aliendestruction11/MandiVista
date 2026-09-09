@@ -7,6 +7,10 @@ import os
 class Settings:
     # --- Database -------------------------------------------------------
     MONGO_URL: str = os.environ["MONGO_URL"]
+
+    # --- WhatsApp Business (optional until the account is connected) -----
+    WHATSAPP_VERIFY_TOKEN: str = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
+    WHATSAPP_APP_SECRET: str = os.environ.get("WHATSAPP_APP_SECRET", "")
     DB_NAME: str = os.environ["DB_NAME"]
 
     # --- Auth / JWT -----------------------------------------------------

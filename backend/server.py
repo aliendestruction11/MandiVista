@@ -28,6 +28,7 @@ from app.api import (  # noqa: E402
     contacts,
     home,
     market,
+    media,
     news,
     notifications,
     onboarding,
@@ -98,6 +99,7 @@ api_router.include_router(alerts.router)
 api_router.include_router(notifications.router)
 api_router.include_router(plans.router)
 api_router.include_router(admin.router)
+api_router.include_router(media.router)
 
 app.include_router(api_router)
 

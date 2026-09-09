@@ -3,12 +3,14 @@ import React from "react";
 import { StyleSheet, Text, View, ViewStyle } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { mediaUrl } from "@/src/api/client";
 import { colors, fonts, radius } from "@/src/theme/tokens";
 
 /**
- * Commodity imagery. PRD §57 requires authentic commodity photographs, so when
- * `photoUrl` is present it is rendered as-is. Until the licensed photo library is
- * supplied we render a commodity-specific grain tile — deliberately NOT an
+ * Commodity imagery. PRD §57 requires authentic commodity photographs. The photo
+ * comes from the commodity record (`photo_url`), never from anything bundled in a
+ * screen, so an admin replacing a photo updates the whole app at once. Without a
+ * photo we fall back to a commodity-specific grain tile — deliberately NOT an
  * AI-generated or cartoon illustration.
  */
 
@@ -51,11 +53,13 @@ export function CommodityThumb({
   const borderRadius = rounded === "circle" ? size / 2 : radius.sm;
   const [base, light] = PALETTE[category ?? "grains"] ?? PALETTE.grains;
 
-  if (photoUrl) {
+  const uri = mediaUrl(photoUrl);
+
+  if (uri) {
     return (
       <Image
         testID={testID}
-        source={{ uri: photoUrl }}
+        source={{ uri }}
         style={[{ width: size, height: size, borderRadius }, style]}
         contentFit="cover"
         transition={180}

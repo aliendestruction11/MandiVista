@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.marketdata.gciw32",
       "infoPlist": {
-        "NSContactsUsageDescription": "Match contacts to find mutual business connections"
+        "NSContactsUsageDescription": "Match contacts to find mutual business connections",
+        "NSPhotoLibraryUsageDescription": "Upload commodity photographs for the app"
       }
     },
     "android": {
@@ -22,7 +23,10 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.emergent.marketdata.gciw32",
-      "permissions": ["android.permission.READ_CONTACTS"]
+      "permissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "bundler": "metro",

@@ -109,8 +109,9 @@ export default function AdminIngestion() {
         <>
           <Panel testID="ingestion-add-panel" title="Add a message">
             <Text style={adminStyles.note}>
-              The Meta WhatsApp Business webhook is not connected yet, so paste mandi messages here.
-              They are parsed with the same pipeline the webhook will use.
+              The webhook is live and will start receiving messages the moment the WhatsApp Business
+              account is connected. Until then, paste mandi messages here — they run through exactly the
+              same parser and review queue the webhook uses.
             </Text>
             <View style={styles.sourceRow}>
               {data.filters.sources.map((source: any) => (

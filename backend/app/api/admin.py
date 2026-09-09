@@ -7,13 +7,23 @@ Nothing reaches the trader-facing market until an admin approves it (PRD §63-§
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from bson import ObjectId
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
-from app.models.entities import AdminAuditLog, MarketObservation, RawMarketInput, User
+from app.services.storage import StorageError, commodity_photo_path, put_object
+from app.models.entities import (
+    AdminAuditLog,
+    MarketObservation,
+    MarketSource,
+    RawMarketInput,
+    User,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -562,7 +572,10 @@ async def logs(limit: int = Query(default=50, le=200), admin: User = Depends(req
     docs = await db.admin_audit_logs.find({}).sort("created_at", -1).to_list(limit)
     items = []
     for log in docs:
-        actor = await db.users.find_one({"_id": to_object_id(log["admin_user_id"])})
+        actor_id = log.get("admin_user_id")
+        actor = None
+        if ObjectId.is_valid(actor_id or ""):
+            actor = await db.users.find_one({"_id": ObjectId(actor_id)})
         items.append(
             {
                 "id": str(log["_id"]),
@@ -581,21 +594,284 @@ async def logs(limit: int = Query(default=50, le=200), admin: User = Depends(req
 async def webhook_status(admin: User = Depends(require_admin)):
     from app.core.config import settings
 
-    configured = bool(getattr(settings, "whatsapp_verify_token", None))
+    db = get_db()
+    received = await db.raw_market_inputs.count_documents({"via_webhook": True})
     return {
-        "configured": configured,
-        "endpoint": "/api/admin/webhook/whatsapp",
-        "note": "Add Meta WhatsApp Business credentials to receive group messages automatically. "
-        "Until then, paste messages in from the ingestion screen.",
+        "configured": bool(settings.WHATSAPP_VERIFY_TOKEN),
+        "verify_endpoint": "/api/admin/webhook/whatsapp",
+        "receive_endpoint": "/api/admin/webhook/whatsapp",
+        "webhook_messages_received": received,
+        "note": "The webhook is live. Point your Meta WhatsApp Business app at the endpoint and set "
+        "WHATSAPP_VERIFY_TOKEN; until then paste messages in from the ingestion screen.",
+        "env_keys": ["WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"],
     }
 
 
+@router.get("/webhook/whatsapp")
+async def verify_webhook(
+    hub_mode: str = Query(default="", alias="hub.mode"),
+    hub_challenge: str = Query(default="", alias="hub.challenge"),
+    hub_verify_token: str = Query(default="", alias="hub.verify_token"),
+):
+    """Meta's subscription handshake. Works as soon as WHATSAPP_VERIFY_TOKEN is set."""
+    from fastapi.responses import PlainTextResponse
+
+    from app.core.config import settings
+
+    if not settings.WHATSAPP_VERIFY_TOKEN:
+        raise HTTPException(status_code=503, detail="WHATSAPP_VERIFY_TOKEN is not set yet")
+    if hub_mode != "subscribe" or hub_verify_token != settings.WHATSAPP_VERIFY_TOKEN:
+        raise HTTPException(status_code=403, detail="Verification failed")
+    return PlainTextResponse(hub_challenge)
+
+
 @router.post("/webhook/whatsapp")
-async def whatsapp_webhook():
-    raise HTTPException(
-        status_code=503,
-        detail="WhatsApp Business webhook is not configured. Meta credentials and approval are required.",
+async def receive_webhook(payload: dict):
+    """Store inbound WhatsApp messages, then parse them through the same pipeline."""
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    stored = 0
+
+    for entry in payload.get("entry", []) or []:
+        for change in entry.get("changes", []) or []:
+            value = change.get("value", {}) or {}
+            group_name = (value.get("metadata") or {}).get("display_phone_number")
+            source = await db.market_sources.find_one({"external_id": group_name}) if group_name else None
+            for message in value.get("messages", []) or []:
+                text = ((message.get("text") or {}).get("body") or "").strip()
+                if not text:
+                    continue
+                doc = RawMarketInput(
+                    source_id=str(source["_id"]) if source else None,
+                    channel="whatsapp",
+                    content_type="text",
+                    raw_text=text,
+                    received_at=now,
+                ).to_mongo()
+                doc["external_message_id"] = message.get("id")
+                doc["via_webhook"] = True
+                await db.raw_market_inputs.insert_one(doc)
+                stored += 1
+
+    if stored:
+        await db.admin_audit_logs.insert_one(
+            AdminAuditLog(
+                admin_user_id="system",
+                action="webhook_messages_received",
+                record_type="raw_market_input",
+                new_value={"count": stored},
+            ).to_mongo()
+        )
+    return {"received": stored}
+
+
+class SourceIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    external_id: Optional[str] = Field(default=None, max_length=80)
+    commodity_coverage: list[str] = Field(default_factory=list)
+    market_coverage: list[str] = Field(default_factory=list)
+
+
+@router.get("/sources")
+async def list_sources(admin: User = Depends(require_admin)):
+    db = get_db()
+    items = []
+    async for source in db.market_sources.find({}).sort("name", 1):
+        source_id = str(source["_id"])
+        items.append(
+            {
+                "id": source_id,
+                "name": source["name"],
+                "external_id": source.get("external_id"),
+                "source_type": source.get("source_type"),
+                "is_active": source.get("is_active", True),
+                "commodity_coverage": source.get("commodity_coverage", []),
+                "market_coverage": source.get("market_coverage", []),
+                "messages": await db.raw_market_inputs.count_documents({"source_id": source_id}),
+            }
+        )
+    return {"items": items}
+
+
+@router.post("/sources")
+async def create_source(payload: SourceIn, admin: User = Depends(require_admin)):
+    db = get_db()
+    if await db.market_sources.find_one({"name": payload.name}):
+        raise HTTPException(status_code=409, detail="A source with that name already exists")
+    doc = MarketSource(
+        name=payload.name,
+        source_type="whatsapp_report",
+        external_id=payload.external_id,
+        commodity_coverage=payload.commodity_coverage,
+        market_coverage=payload.market_coverage,
+        is_active=True,
+    ).to_mongo()
+    result = await db.market_sources.insert_one(doc)
+    await _audit(db, admin.id, "source_added", "market_source", str(result.inserted_id), {"name": payload.name})
+    return {"success": True, "id": str(result.inserted_id)}
+
+
+@router.patch("/sources/{source_id}")
+async def toggle_source(source_id: str, active: bool, admin: User = Depends(require_admin)):
+    db = get_db()
+    result = await db.market_sources.update_one(
+        {"_id": to_object_id(source_id)},
+        {"$set": {"is_active": active, "updated_at": datetime.now(timezone.utc)}},
     )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Source not found")
+    await _audit(db, admin.id, "source_paused" if not active else "source_resumed", "market_source", source_id)
+    return {"success": True, "is_active": active}
+
+
+@router.get("/reports/weekly")
+async def weekly_report(weeks_back: int = Query(default=0, ge=0, le=12), admin: User = Depends(require_admin)):
+    """Week-on-week admin report built only from recorded activity."""
+    db = get_db()
+    end = datetime.now(timezone.utc) - timedelta(days=7 * weeks_back)
+    start = end - timedelta(days=7)
+    prev_start = start - timedelta(days=7)
+
+    async def counts(frm: datetime, to: datetime) -> dict:
+        window = {"$gte": frm, "$lt": to}
+        approved = await db.market_observations.count_documents(
+            {"validation_status": "admin_approved", "reviewed_at": window}
+        )
+        rejected = await db.market_observations.count_documents(
+            {"validation_status": "rejected", "reviewed_at": window}
+        )
+        return {
+            "messages": await db.raw_market_inputs.count_documents({"received_at": window}),
+            "parsed": await db.market_observations.count_documents({"created_at": window}),
+            "approved": approved,
+            "rejected": rejected,
+            "verified_businesses": await db.verification_records.count_documents(
+                {"status": "verified", "reviewed_at": window}
+            ),
+            "new_users": await db.users.count_documents({"created_at": window}),
+            "new_alerts": await db.price_alerts.count_documents({"created_at": window}),
+        }
+
+    this_week = await counts(start, end)
+    last_week = await counts(prev_start, start)
+
+    groups = []
+    async for source in db.market_sources.find({"source_type": "whatsapp_report"}):
+        source_id = str(source["_id"])
+        received = await db.raw_market_inputs.count_documents(
+            {"source_id": source_id, "received_at": {"$gte": start, "$lt": end}}
+        )
+        usable = await db.raw_market_inputs.count_documents(
+            {"source_id": source_id, "received_at": {"$gte": start, "$lt": end}, "extraction_status": "extracted"}
+        )
+        groups.append(
+            {
+                "name": source["name"],
+                "messages": received,
+                "usable": usable,
+                "usable_pct": round(usable / received * 100) if received else None,
+                "is_active": source.get("is_active", True),
+            }
+        )
+    groups.sort(key=lambda g: -g["messages"])
+
+    plans = {plan: await db.subscriptions.count_documents({"plan": plan}) for plan in ("free", "pro", "elite")}
+    plans["trials"] = await db.subscriptions.count_documents({"trial_status": "active"})
+
+    def delta(key: str) -> Optional[float]:
+        before = last_week[key]
+        return None if not before else round((this_week[key] - before) / before * 100, 1)
+
+    return {
+        "period": {"from": start.date().isoformat(), "to": end.date().isoformat()},
+        "this_week": this_week,
+        "last_week": last_week,
+        "change_pct": {key: delta(key) for key in this_week},
+        "groups": groups,
+        "plans": plans,
+        "revenue_note": "Revenue reporting starts once a payment gateway is connected.",
+    }
+
+
+class CommodityPhotoIn(BaseModel):
+    photo_url: Optional[str] = Field(default=None, max_length=500)
+
+
+@router.get("/commodities")
+async def admin_commodities(admin: User = Depends(require_admin)):
+    db = get_db()
+    items = []
+    async for commodity in db.commodities.find({}).sort("name", 1):
+        items.append(
+            {
+                "id": str(commodity["_id"]),
+                "name": commodity["name"],
+                "slug": commodity["slug"],
+                "category": commodity.get("category"),
+                "photo_url": commodity.get("photo_url"),
+                "has_photo": bool(commodity.get("photo_url")),
+            }
+        )
+    return {
+        "items": items,
+        "note": "Screens read photo_url from this record — no image is hardcoded in the app, so "
+        "replacing a photo here updates the whole app. Upload a photograph, or point at a hosted image.",
+    }
+
+
+@router.post("/commodities/{commodity_id}/photo/upload")
+async def upload_commodity_photo(
+    commodity_id: str,
+    file: UploadFile = File(...),
+    admin: User = Depends(require_admin),
+):
+    """Upload a real commodity photograph. Stored in object storage, served via /api/media."""
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+
+    content_type = (file.content_type or "").lower()
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=422, detail="Upload a JPEG, PNG or WebP photograph")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="The file was empty")
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Photographs must be under 5 MB")
+
+    extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[content_type]
+    path = commodity_photo_path(commodity_id, f"{uuid4().hex}.{extension}")
+    try:
+        await run_in_threadpool(put_object, path, data, content_type)
+    except StorageError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+    photo_url = f"/api/media/{path}"
+    await db.commodities.update_one(
+        {"_id": to_object_id(commodity_id)},
+        {"$set": {"photo_url": photo_url, "updated_at": datetime.now(timezone.utc)}},
+    )
+    await _audit(db, admin.id, "commodity_photo_uploaded", "commodity", commodity_id, {"photo_url": photo_url})
+    return {"success": True, "photo_url": photo_url}
+
+
+@router.patch("/commodities/{commodity_id}/photo")
+async def set_commodity_photo(
+    commodity_id: str, payload: CommodityPhotoIn, admin: User = Depends(require_admin)
+):
+    db = get_db()
+    url = (payload.photo_url or "").strip() or None
+    if url and not (url.startswith("https://") or url.startswith("/api/media/")):
+        raise HTTPException(status_code=422, detail="Photo URL must start with https://")
+    result = await db.commodities.update_one(
+        {"_id": to_object_id(commodity_id)},
+        {"$set": {"photo_url": url, "updated_at": datetime.now(timezone.utc)}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+    await _audit(db, admin.id, "commodity_photo_set", "commodity", commodity_id, {"photo_url": url})
+    return {"success": True, "photo_url": url}
 
 
 @router.get("/messages/recent")

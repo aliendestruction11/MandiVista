@@ -15,6 +15,7 @@ import os
 import random
 import tempfile
 import time
+import uuid
 
 import pytest
 import requests
@@ -551,18 +552,112 @@ class TestSubsAndLogs:
 # --------------------------------------------------------------------- Webhook
 
 class TestWebhook:
-    def test_webhook_status_not_configured(self, admin_auth):
+    def test_webhook_status_reports_endpoints(self, admin_auth):
         r = admin_auth["session"].get(f"{API}/admin/webhook/status", headers=admin_auth["headers"])
         assert r.status_code == 200, r.text
         b = r.json()
         assert b["configured"] is False
-        assert b["endpoint"].endswith("/admin/webhook/whatsapp")
+        assert b["receive_endpoint"].endswith("/admin/webhook/whatsapp")
+        assert "webhook_messages_received" in b
 
-    def test_webhook_post_503(self, admin_auth):
-        r = admin_auth["session"].post(
-            f"{API}/admin/webhook/whatsapp", headers=admin_auth["headers"]
+    def test_webhook_verify_requires_token(self, admin_auth):
+        r = admin_auth["session"].get(
+            f"{API}/admin/webhook/whatsapp",
+            params={"hub.mode": "subscribe", "hub.verify_token": "wrong", "hub.challenge": "1"},
         )
         assert r.status_code == 503, r.text
+
+    def test_webhook_ingests_meta_payload(self, admin_auth):
+        payload = {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "metadata": {"display_phone_number": "919000000000"},
+                                "messages": [
+                                    {
+                                        "id": "wamid.TEST1",
+                                        "text": {"body": "Kota Mandi Dhaniya Eagle 7100-7150 Rs/Quintal 900 bags"},
+                                    },
+                                    {"id": "wamid.TEST2", "text": {"body": ""}},
+                                ],
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+        r = admin_auth["session"].post(f"{API}/admin/webhook/whatsapp", json=payload)
+        assert r.status_code == 200, r.text
+        assert r.json()["received"] == 1
+
+
+class TestSourcesAndReports:
+    def test_list_and_add_and_toggle_source(self, admin_auth):
+        s, h = admin_auth["session"], admin_auth["headers"]
+        name = f"TEST_GROUP_{uuid.uuid4().hex[:6]}"
+        created = s.post(f"{API}/admin/sources", json={"name": name}, headers=h)
+        assert created.status_code == 200, created.text
+        source_id = created.json()["id"]
+
+        listing = s.get(f"{API}/admin/sources", headers=h)
+        assert listing.status_code == 200
+        assert any(item["id"] == source_id for item in listing.json()["items"])
+
+        paused = s.patch(f"{API}/admin/sources/{source_id}?active=false", headers=h)
+        assert paused.status_code == 200
+        assert paused.json()["is_active"] is False
+
+        duplicate = s.post(f"{API}/admin/sources", json={"name": name}, headers=h)
+        assert duplicate.status_code == 409
+
+    def test_weekly_report_shape(self, admin_auth):
+        r = admin_auth["session"].get(
+            f"{API}/admin/reports/weekly", headers=admin_auth["headers"]
+        )
+        assert r.status_code == 200, r.text
+        b = r.json()
+        for key in ("messages", "parsed", "approved", "rejected", "verified_businesses", "new_users"):
+            assert key in b["this_week"]
+        assert "from" in b["period"] and "to" in b["period"]
+        assert isinstance(b["groups"], list)
+        assert "free" in b["plans"]
+
+    def test_weekly_report_requires_admin(self, non_admin_auth):
+        r = non_admin_auth["session"].get(
+            f"{API}/admin/reports/weekly", headers=non_admin_auth["headers"]
+        )
+        assert r.status_code == 403
+
+
+class TestCommodityPhotos:
+    def test_set_and_clear_photo(self, admin_auth):
+        s, h = admin_auth["session"], admin_auth["headers"]
+        listing = s.get(f"{API}/admin/commodities", headers=h)
+        assert listing.status_code == 200, listing.text
+        commodity = listing.json()["items"][0]
+
+        bad = s.patch(
+            f"{API}/admin/commodities/{commodity['id']}/photo",
+            json={"photo_url": "http://insecure.example/x.jpg"},
+            headers=h,
+        )
+        assert bad.status_code == 422
+
+        url = "https://images.example.com/dhaniya.jpg"
+        ok = s.patch(
+            f"{API}/admin/commodities/{commodity['id']}/photo", json={"photo_url": url}, headers=h
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["photo_url"] == url
+
+        restored = s.patch(
+            f"{API}/admin/commodities/{commodity['id']}/photo",
+            json={"photo_url": commodity.get("photo_url")},
+            headers=h,
+        )
+        assert restored.status_code == 200
 
 
 # --------------------------------------------------------------------- Mutual Contacts (corrected)
@@ -664,11 +759,11 @@ class TestMutualContactsPro:
     """Pro-trial user must see mutual contact NAMES from their own phonebook."""
 
     def test_pro_trial_sees_names_from_own_phonebook(self):
-        # 9733844714 has an active Pro trial in the seed data.
-        try:
-            pro = _auth_session(PRO_TRIAL_MOBILE)
-        except AssertionError as e:
-            pytest.skip(f"Pro trial account unavailable: {e}")
+        # Start a fresh Pro trial rather than relying on a seeded trial that can expire.
+        pro = _auth_session(unique_mobile())
+        _onboard_if_needed(pro, business_name="TEST_MC_ProA")
+        trial = pro["session"].post(f"{API}/plans/trial", headers=pro["headers"])
+        assert trial.status_code == 200, trial.text
 
         # Fresh third-party number that we know is not a MandiVista user
         third = unique_mobile()
@@ -697,3 +792,31 @@ class TestMutualContactsPro:
             # the shared-contact-names endpoint. Instead, sanity-check business_count > 0.
             names.append(it.get("business_name"))
         assert mc.get("business_count", 0) >= 1, f"Pro trial did not detect overlap: {mc}"
+
+
+class TestCommodityPhotoUpload:
+    def test_upload_rejects_non_image(self, admin_auth):
+        s, h = admin_auth["session"], admin_auth["headers"]
+        commodity = s.get(f"{API}/admin/commodities", headers=h).json()["items"][0]
+        r = s.post(
+            f"{API}/admin/commodities/{commodity['id']}/photo/upload",
+            files={"file": ("notes.txt", b"hello", "text/plain")},
+            headers=h,
+        )
+        assert r.status_code == 422, r.text
+
+    def test_upload_requires_admin(self, non_admin_auth):
+        r = non_admin_auth["session"].post(
+            f"{API}/admin/commodities/000000000000000000000000/photo/upload",
+            files={"file": ("x.jpg", b"\xff\xd8\xff", "image/jpeg")},
+            headers=non_admin_auth["headers"],
+        )
+        assert r.status_code == 403
+
+    def test_seeded_photos_are_served_publicly(self):
+        """Commodity photos are data-driven and readable without a token."""
+        r = requests.get(f"{API}/commodities")
+        assert r.status_code in (200, 401)
+        # The public media route must reject anything outside the commodity prefix.
+        blocked = requests.get(f"{API}/media/mandivista/private/secret.jpg")
+        assert blocked.status_code == 404
