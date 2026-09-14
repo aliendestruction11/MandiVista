@@ -87,7 +87,7 @@ export default function OnboardingCommodities() {
   return (
     <OnboardingStep
       testID="onboarding-commodities"
-      step={4}
+      step={3}
       totalSteps={ONBOARDING_STEPS}
       title={t("onb.commodities.title")}
       subtitle={t("onb.commodities.subtitle")}

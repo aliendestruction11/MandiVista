@@ -20,7 +20,9 @@ def _card(doc: dict, bookmarked: set[str]) -> dict:
     return {
         "id": str(doc["_id"]),
         "headline": doc["headline"],
+        "headline_hi": doc.get("headline_hi"),
         "summary": doc.get("summary"),
+        "summary_hi": doc.get("summary_hi"),
         "category": doc.get("category"),
         "is_top": bool(doc.get("is_top")),
         "is_sample": bool(doc.get("is_sample")),
@@ -117,10 +119,13 @@ async def news_detail(news_id: str, user: User = Depends(get_current_user)):
     related_docs = await db.market_news.find(related_query).sort("published_at", -1).to_list(4)
 
     body = doc.get("body") or ""
+    body_hi = doc.get("body_hi") or ""
     return {
         **_card(doc, bookmarked),
         "paragraphs": [p for p in body.split("\n\n") if p.strip()],
+        "paragraphs_hi": [p for p in body_hi.split("\n\n") if p.strip()],
         "takeaways": doc.get("takeaways", []),
+        "takeaways_hi": doc.get("takeaways_hi", []),
         "related_commodities": related_commodities,
         "related_news": [_card(d, bookmarked) for d in related_docs],
     }

@@ -14,6 +14,7 @@ const NAV = [
   { key: "sources", label: "WhatsApp Connection", icon: "link", href: "/admin/sources" },
   { key: "reports", label: "Weekly Report", icon: "bar-chart-2", href: "/admin/reports" },
   { key: "verifications", label: "Traders & Verification", icon: "shield", href: "/admin/verifications" },
+  { key: "businesses", label: "Businesses / Traders", icon: "briefcase", href: "/admin/businesses" },
   { key: "commodities", label: "Commodity Photos", icon: "image", href: "/admin/commodities" },
   { key: "subscriptions", label: "Subscriptions", icon: "credit-card", href: "/admin/subscriptions" },
   { key: "integrations", label: "Integrations", icon: "sliders", href: "/admin/integrations" },
@@ -56,7 +57,14 @@ export function AdminShell({
 
   const last = segments[segments.length - 1];
   // Nested routes (integrations/[key]) should keep their parent highlighted.
-  const active = last === "admin" ? "index" : segments.includes("integrations") ? "integrations" : last;
+  const active =
+    last === "admin"
+      ? "index"
+      : segments.includes("integrations")
+        ? "integrations"
+        : segments.includes("businesses")
+          ? "businesses"
+          : last;
 
   if (state === "loading") {
     return (
@@ -244,6 +252,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: spacing.md,
     backgroundColor: colors.surfaceCard,
     borderBottomWidth: 1,
@@ -251,7 +260,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
-  headerTexts: { flex: 1 },
+  headerTexts: { flex: 1, minWidth: 150 },
   title: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
   topNav: { backgroundColor: "#0F172A", flexGrow: 0, flexShrink: 0, height: 54 },

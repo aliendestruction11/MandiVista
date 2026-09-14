@@ -934,3 +934,417 @@ async def market_prices(
             }
         )
     return {"items": items, "since": (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()}
+
+
+
+# ------------------------------------------------------ businesses / traders (PRD §17-§21)
+# Super-admin directory management: add a business by hand or bulk-import a spreadsheet.
+# Admin-created records are Pending/Unclaimed and only reach Connect via the existing
+# verification/publish queue. A real owner can later claim the record by onboarding with
+# the same mobile number.
+import csv as _csv
+import io as _io
+
+from fastapi import Response
+
+from app.api.reference import BUSINESS_TYPES as _REF_TYPES, STATES as _REF_STATES
+from app.models.entities import (
+    AdminBusinessIn,
+    BulkImportCommitIn,
+    BusinessContact,
+    BusinessProfile,
+    VerificationRecord,
+)
+
+_TYPE_KEYS = {t["key"] for t in _REF_TYPES}
+_TYPE_LABEL_TO_KEY = {t["label"].lower(): t["key"] for t in _REF_TYPES}
+_STATE_LOOKUP = {s.lower(): s for s in _REF_STATES}
+
+_IMPORT_COLUMNS = [
+    ("business_name", "Business Name", True),
+    ("contact_name", "Contact/Owner Name", False),
+    ("mobile", "Mobile", False),
+    ("state", "State", True),
+    ("city", "City", True),
+    ("business_types", "Business Type(s)", True),
+    ("commodities", "Commodities Dealt", False),
+    ("gst_number", "GSTIN", False),
+    ("source_reference", "Source/Reference", False),
+    ("status", "Status", False),
+]
+
+
+async def require_super_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin access required")
+    return user
+
+
+def _biz_initials(name: str) -> str:
+    parts = [p for p in (name or "").strip().split() if p]
+    if not parts:
+        return "MV"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[1][0]).upper()
+
+
+def _norm_mobile(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    digits = "".join(ch for ch in str(raw) if ch.isdigit())
+    if digits.startswith("91") and len(digits) == 12:
+        digits = digits[2:]
+    if len(digits) > 10:
+        digits = digits[-10:]
+    return digits or None
+
+
+def _split_multi(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    parts = re.split(r"[,|;/]+", str(raw))
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _clean_row(raw: dict) -> dict:
+    """Map an arbitrary header row to our canonical keys, trimming values."""
+    lowered = { (k or "").strip().lower(): ("" if v is None else str(v).strip()) for k, v in raw.items() }
+    out: dict = {}
+    for key, label, _req in _IMPORT_COLUMNS:
+        out[key] = lowered.get(key) or lowered.get(label.lower()) or ""
+    return out
+
+
+def _validate_row(clean: dict) -> tuple[dict, list[str]]:
+    errors: list[str] = []
+
+    business_name = clean.get("business_name", "").strip()
+    if not business_name:
+        errors.append("Business Name is required")
+
+    state_raw = clean.get("state", "").strip()
+    state = _STATE_LOOKUP.get(state_raw.lower())
+    if not state_raw:
+        errors.append("State is required")
+    elif not state:
+        errors.append(f"Unknown state '{state_raw}'")
+
+    city = clean.get("city", "").strip()
+    if not city:
+        errors.append("City is required")
+
+    type_tokens = _split_multi(clean.get("business_types"))
+    type_keys: list[str] = []
+    for tok in type_tokens:
+        key = tok.lower()
+        if key in _TYPE_KEYS:
+            type_keys.append(key)
+        elif key in _TYPE_LABEL_TO_KEY:
+            type_keys.append(_TYPE_LABEL_TO_KEY[key])
+        else:
+            errors.append(f"Unknown business type '{tok}'")
+    if not type_keys and not any("business type" in e.lower() for e in errors):
+        errors.append("At least one valid Business Type is required")
+
+    mobile = _norm_mobile(clean.get("mobile"))
+    if clean.get("mobile", "").strip() and not mobile:
+        errors.append("Mobile is not a valid number")
+
+    parsed = {
+        "business_name": business_name,
+        "contact_name": clean.get("contact_name", "").strip() or None,
+        "mobile": mobile,
+        "state": state or state_raw,
+        "city": city,
+        "business_types": list(dict.fromkeys(type_keys)),
+        "commodities": clean.get("commodities", "").strip() or None,
+        "gst_number": (clean.get("gst_number", "").strip() or None),
+        "source_reference": clean.get("source_reference", "").strip() or None,
+    }
+    return parsed, errors
+
+
+async def _duplicate_reason(db, parsed: dict) -> str | None:
+    if parsed.get("mobile"):
+        if await db.business_profiles.find_one({"primary_contact_mobile": parsed["mobile"]}):
+            return "A business with this mobile already exists"
+    existing = await db.business_profiles.find_one(
+        {
+            "business_name": {"$regex": f"^{re.escape(parsed['business_name'])}$", "$options": "i"},
+            "city": {"$regex": f"^{re.escape(parsed['city'])}$", "$options": "i"},
+        }
+    )
+    if existing:
+        return "A business with the same name and city already exists"
+    return None
+
+
+async def _resolve_commodities(db, commodities_raw: str | None) -> tuple[list[str], list[str]]:
+    """Return (matched_commodity_ids, unmatched_names)."""
+    tokens = _split_multi(commodities_raw)
+    if not tokens:
+        return [], []
+    matched: list[str] = []
+    unmatched: list[str] = []
+    for tok in tokens:
+        doc = await db.commodities.find_one(
+            {
+                "$or": [
+                    {"name": {"$regex": f"^{re.escape(tok)}$", "$options": "i"}},
+                    {"slug": tok.lower().replace(" ", "-")},
+                    {"name_hi": tok},
+                ]
+            }
+        )
+        if doc:
+            matched.append(str(doc["_id"]))
+        else:
+            unmatched.append(tok)
+    return matched, unmatched
+
+
+async def _insert_business(db, admin_id: str, parsed: dict) -> str:
+    now = datetime.now(timezone.utc)
+    profile = BusinessProfile(
+        owner_user_id=None,
+        source_reference=parsed.get("source_reference"),
+        business_name=parsed["business_name"],
+        business_types=parsed.get("business_types", []),
+        city=parsed["city"],
+        state=parsed["state"],
+        primary_contact_name=parsed.get("contact_name"),
+        primary_contact_mobile=parsed.get("mobile") or "",
+        gst_number=parsed.get("gst_number"),
+        verification_status="pending",
+        is_published=False,
+        initials=_biz_initials(parsed["business_name"]),
+    )
+    result = await db.business_profiles.insert_one(profile.to_mongo())
+    business_id = str(result.inserted_id)
+
+    if parsed.get("mobile"):
+        await db.business_contacts.insert_one(
+            BusinessContact(
+                business_id=business_id,
+                contact_name=parsed.get("contact_name"),
+                contact_type="primary",
+                mobile=parsed["mobile"],
+            ).to_mongo()
+        )
+    await db.verification_records.insert_one(
+        VerificationRecord(business_id=business_id, status="pending").to_mongo()
+    )
+
+    matched, _ = await _resolve_commodities(db, parsed.get("commodities"))
+    for cid in matched:
+        await db.business_commodities.insert_one(
+            {"business_id": business_id, "commodity_id": cid, "created_at": now, "updated_at": now}
+        )
+    return business_id
+
+
+@router.get("/businesses")
+async def list_businesses(
+    status: str = Query(default="all"),
+    q: str | None = Query(default=None),
+    limit: int = Query(default=100, le=300),
+    admin: User = Depends(require_super_admin),
+):
+    db = get_db()
+    query: dict = {}
+    if status == "unclaimed":
+        query["owner_user_id"] = None
+    elif status == "claimed":
+        query["owner_user_id"] = {"$ne": None}
+    elif status in {"pending", "verified", "rejected"}:
+        query["verification_status"] = status
+    if q and q.strip():
+        query["$or"] = [
+            {"business_name": {"$regex": q.strip(), "$options": "i"}},
+            {"city": {"$regex": q.strip(), "$options": "i"}},
+            {"state": {"$regex": q.strip(), "$options": "i"}},
+        ]
+    docs = await db.business_profiles.find(query).sort("created_at", -1).to_list(limit)
+    items = []
+    for doc in docs:
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "business_name": doc.get("business_name"),
+                "contact_name": doc.get("primary_contact_name"),
+                "city": doc.get("city"),
+                "state": doc.get("state"),
+                "business_types": doc.get("business_types", []),
+                "verification_status": doc.get("verification_status"),
+                "is_published": doc.get("is_published", False),
+                "claimed": doc.get("owner_user_id") is not None,
+                "source_reference": doc.get("source_reference"),
+                "created_at": doc.get("created_at"),
+            }
+        )
+    return {
+        "items": items,
+        "counts": {
+            "total": await db.business_profiles.count_documents({}),
+            "unclaimed": await db.business_profiles.count_documents({"owner_user_id": None}),
+            "pending": await db.business_profiles.count_documents({"verification_status": "pending"}),
+            "published": await db.business_profiles.count_documents({"is_published": True}),
+        },
+    }
+
+
+@router.post("/businesses")
+async def create_business(payload: AdminBusinessIn, admin: User = Depends(require_super_admin)):
+    db = get_db()
+    clean = {
+        "business_name": payload.business_name or "",
+        "contact_name": payload.contact_name or "",
+        "mobile": payload.mobile or "",
+        "state": payload.state or "",
+        "city": payload.city or "",
+        "business_types": ", ".join(payload.business_types or []),
+        "commodities": payload.commodities or "",
+        "gst_number": payload.gst_number or "",
+        "source_reference": payload.source_reference or "",
+    }
+    parsed, errors = _validate_row(clean)
+    if errors:
+        raise HTTPException(status_code=422, detail="; ".join(errors))
+    dup = await _duplicate_reason(db, parsed)
+    if dup:
+        raise HTTPException(status_code=409, detail=dup)
+    business_id = await _insert_business(db, admin.id, parsed)
+    await _audit(db, admin.id, "business_created", "business_profile", business_id, {"source": "manual"})
+    return {"success": True, "id": business_id}
+
+
+@router.get("/businesses/template")
+async def import_template(admin: User = Depends(require_super_admin)):
+    buffer = _io.StringIO()
+    writer = _csv.writer(buffer)
+    writer.writerow([label for _key, label, _req in _IMPORT_COLUMNS])
+    writer.writerow([
+        "Laxmi Traders", "Rakesh Sharma", "9876543210", "Rajasthan", "Kota",
+        "Trader | Exporter", "Coriander, Jeera", "08ABCDE1234F1Z5", "Trade fair 2026", "Pending",
+    ])
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=mandivista_business_import_template.csv"},
+    )
+
+
+def _rows_from_upload(filename: str, content: bytes) -> list[dict]:
+    name = (filename or "").lower()
+    if name.endswith((".xlsx", ".xls")):
+        import openpyxl
+
+        wb = openpyxl.load_workbook(_io.BytesIO(content), read_only=True, data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        if not rows:
+            return []
+        headers = [str(h).strip() if h is not None else "" for h in rows[0]]
+        out = []
+        for r in rows[1:]:
+            if r is None or all(c is None or str(c).strip() == "" for c in r):
+                continue
+            out.append({headers[i]: (r[i] if i < len(r) else "") for i in range(len(headers))})
+        return out
+    # default: CSV
+    text = content.decode("utf-8-sig", errors="replace")
+    reader = _csv.DictReader(_io.StringIO(text))
+    return [dict(row) for row in reader]
+
+
+@router.post("/businesses/import/preview")
+async def import_preview(
+    file: UploadFile = File(...), admin: User = Depends(require_super_admin)
+):
+    db = get_db()
+    content = await file.read()
+    try:
+        raw_rows = await run_in_threadpool(_rows_from_upload, file.filename or "", content)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Could not read the file. Upload a valid CSV or Excel export.")
+
+    if not raw_rows:
+        raise HTTPException(status_code=400, detail="The file has no data rows.")
+
+    results = []
+    seen_in_file: set[str] = set()
+    ok = dupes = invalid = 0
+    for index, raw in enumerate(raw_rows):
+        clean = _clean_row(raw)
+        parsed, errors = _validate_row(clean)
+        status = "ok"
+        if errors:
+            status = "error"
+            invalid += 1
+        else:
+            key = f"{parsed['business_name'].lower()}|{parsed['city'].lower()}"
+            if key in seen_in_file:
+                status = "duplicate"
+                errors = ["Duplicate row within this file"]
+                dupes += 1
+            else:
+                seen_in_file.add(key)
+                dup = await _duplicate_reason(db, parsed)
+                if dup:
+                    status = "duplicate"
+                    errors = [dup]
+                    dupes += 1
+                else:
+                    ok += 1
+        _matched, unmatched = ([], [])
+        if status == "ok":
+            _matched, unmatched = await _resolve_commodities(db, parsed.get("commodities"))
+        results.append(
+            {
+                "row": index + 2,  # +2: 1-based + header row
+                "status": status,
+                "errors": errors,
+                "data": parsed,
+                "unmatched_commodities": unmatched,
+            }
+        )
+    return {
+        "summary": {"total": len(raw_rows), "ok": ok, "duplicates": dupes, "invalid": invalid},
+        "rows": results,
+    }
+
+
+@router.post("/businesses/import/commit")
+async def import_commit(payload: BulkImportCommitIn, admin: User = Depends(require_super_admin)):
+    db = get_db()
+    created = 0
+    skipped = 0
+    errors: list[dict] = []
+    for index, row in enumerate(payload.rows):
+        clean = {
+            "business_name": row.business_name or "",
+            "contact_name": row.contact_name or "",
+            "mobile": row.mobile or "",
+            "state": row.state or "",
+            "city": row.city or "",
+            "business_types": ", ".join(row.business_types or []),
+            "commodities": row.commodities or "",
+            "gst_number": row.gst_number or "",
+            "source_reference": row.source_reference or "",
+        }
+        parsed, row_errors = _validate_row(clean)
+        if row_errors:
+            skipped += 1
+            errors.append({"index": index, "errors": row_errors})
+            continue
+        if await _duplicate_reason(db, parsed):
+            skipped += 1
+            continue
+        await _insert_business(db, admin.id, parsed)
+        created += 1
+    await _audit(
+        db, admin.id, "business_bulk_import", "business_profile", None,
+        {"created": created, "skipped": skipped},
+    )
+    return {"success": True, "created": created, "skipped": skipped, "errors": errors}

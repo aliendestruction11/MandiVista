@@ -18,7 +18,6 @@ TYPE_LABELS = {
     "broker": "Broker",
     "processor": "Processor",
     "warehouse": "Warehouse",
-    "manufacturer": "Manufacturer",
 }
 
 

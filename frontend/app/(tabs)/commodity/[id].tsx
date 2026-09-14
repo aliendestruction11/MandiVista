@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
-import { Sparkline } from "@/src/components/Sparkline";
+import { PriceChart } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
@@ -21,7 +21,7 @@ export default function CommodityMarketScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t, p } = useI18n();
+  const { t, p, lang } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [period, setPeriod] = useState("1M");
@@ -55,9 +55,7 @@ export default function CommodityMarketScreen() {
   };
 
   const up = (data?.change_pct ?? 0) >= 0;
-  const series = showArrivals
-    ? (data?.arrivals_chart ?? []).map((p: any) => p.arrivals)
-    : (data?.chart ?? []).map((p: any) => p.price);
+  const chartPoints = showArrivals ? (data?.arrivals_chart ?? []) : (data?.chart ?? []);
 
   return (
     <View style={styles.root}>
@@ -85,8 +83,8 @@ export default function CommodityMarketScreen() {
             <View style={styles.identity}>
               <CommodityThumb photoUrl={data.photo_url} category={data.category} name={data.name} size={92} rounded="card" />
               <View style={styles.identityMeta}>
-                <Text testID="cm-name" style={styles.name}>{data.name}</Text>
-                <Text style={styles.sub}>{data.name_hi ? `${data.name_hi} · ` : ""}{data.category}</Text>
+                <Text testID="cm-name" style={styles.name}>{lang === "hi" && data.name_hi ? data.name_hi : data.name}</Text>
+                <Text style={styles.sub}>{lang === "hi" ? data.category : (data.name_hi ? `${data.name_hi} · ${data.category}` : data.category)}</Text>
                 <View style={styles.actionRow}>
                   <Pressable testID="cm-watchlist-toggle" onPress={toggleWatch} style={[styles.chipButton, data.in_watchlist && styles.chipButtonActive]}>
                     <Feather name="star" size={13} color={data.in_watchlist ? colors.onBrand : colors.brand} />
@@ -115,7 +113,14 @@ export default function CommodityMarketScreen() {
               ))}
             </View>
 
-            <Sparkline values={series} width={318} height={150} positive={showArrivals ? true : up} testID="cm-chart" />
+            <PriceChart
+              points={chartPoints}
+              valueKey={showArrivals ? "arrivals" : "price"}
+              width={318}
+              height={170}
+              positive={showArrivals ? true : up}
+              testID="cm-chart"
+            />
             <Pressable testID="cm-arrivals-toggle" onPress={() => setShowArrivals(!showArrivals)} hitSlop={8}>
               <Text style={styles.link}>{showArrivals ? "Show price chart" : p("Show arrivals chart")} →</Text>
             </Pressable>

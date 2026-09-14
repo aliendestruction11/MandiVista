@@ -24,7 +24,7 @@ export default function MarketNewsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t, p } = useI18n();
+  const { t, p, lang } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [query, setQuery] = useState("");
@@ -208,8 +208,14 @@ export default function MarketNewsScreen() {
                     />
                   </Pressable>
                 </View>
-                <Text style={styles.headline}>{item.headline}</Text>
-                {item.summary ? <Text style={styles.summary}>{item.summary}</Text> : null}
+                <Text style={styles.headline}>
+                  {lang === "hi" && item.headline_hi ? item.headline_hi : item.headline}
+                </Text>
+                {item.summary || item.summary_hi ? (
+                  <Text style={styles.summary}>
+                    {lang === "hi" && item.summary_hi ? item.summary_hi : item.summary}
+                  </Text>
+                ) : null}
                 <View style={styles.metaRow}>
                   <Feather name="clock" size={11} color={colors.textMuted} />
                   <Text style={styles.metaText}>{timeAgo(item.published_at)}</Text>

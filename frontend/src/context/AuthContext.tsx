@@ -7,7 +7,8 @@ import React, {
   useState,
 } from "react";
 
-import { api, clearTokens, saveTokens } from "@/src/api/client";
+import { api, clearTokens, saveTokens, REFRESH_TOKEN_KEY } from "@/src/api/client";
+import { storage } from "@/src/utils/storage";
 
 export type MvUser = {
   id: string;
@@ -140,6 +141,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyMe]);
 
   const signOut = useCallback(async () => {
+    // Invalidate the session server-side (revoke the refresh token) before clearing
+    // local tokens, so a stolen refresh token cannot be reused after logout.
+    try {
+      const refreshToken = await storage.secureGet(REFRESH_TOKEN_KEY, "");
+      if (refreshToken) {
+        await api("/auth/logout", {
+          method: "POST",
+          auth: true,
+          body: { refresh_token: refreshToken },
+          retryOn401: false,
+        });
+      }
+    } catch {
+      // Network/expired token — local clear below still signs the user out.
+    }
     await clearTokens();
     setUser(null);
     setBusiness(null);

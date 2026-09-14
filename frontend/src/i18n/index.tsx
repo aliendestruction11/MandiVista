@@ -256,6 +256,9 @@ const dictionary = {
     "profile.signOut": "Sign out",
     "profile.save": "Save changes",
     "profile.saved": "Saved",
+    "profile.adminTitle": "Administration",
+    "profile.adminPanel": "Admin Panel",
+    "profile.adminPanelSub": "Open the MandiVista control panel",
 
     "notif.title": "Notifications",
     "notif.subtitle": "Stay updated with what matters to your business",
@@ -594,6 +597,9 @@ const dictionary = {
     "profile.signOut": "साइन आउट",
     "profile.save": "बदलाव सहेजें",
     "profile.saved": "सहेजा गया",
+    "profile.adminTitle": "प्रशासन",
+    "profile.adminPanel": "एडमिन पैनल",
+    "profile.adminPanelSub": "MandiVista कंट्रोल पैनल खोलें",
 
     "notif.title": "सूचनाएँ",
     "notif.subtitle": "अपने व्यापार से जुड़ी ख़बरें",

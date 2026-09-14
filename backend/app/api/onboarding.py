@@ -45,6 +45,13 @@ async def complete_onboarding(payload: OnboardingIn, user: User = Depends(get_cu
         raise HTTPException(status_code=400, detail="Select at least one business type")
 
     existing = await db.business_profiles.find_one({"owner_user_id": user.id})
+    if not existing:
+        # Claim flow: a real owner takes over an admin-created directory record that
+        # was added with their mobile number (PRD §17). Their onboarding input becomes
+        # authoritative and the record re-enters the pending verification queue.
+        existing = await db.business_profiles.find_one(
+            {"owner_user_id": None, "primary_contact_mobile": user.mobile}
+        )
 
     profile = BusinessProfile(
         owner_user_id=user.id,

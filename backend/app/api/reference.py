@@ -13,7 +13,6 @@ BUSINESS_TYPES = [
     {"key": "broker", "label": "Broker", "label_hi": "दलाल", "icon": "users"},
     {"key": "processor", "label": "Processor", "label_hi": "प्रोसेसर", "icon": "settings"},
     {"key": "warehouse", "label": "Warehouse", "label_hi": "गोदाम", "icon": "home"},
-    {"key": "manufacturer", "label": "Manufacturer", "label_hi": "निर्माता", "icon": "tool"},
 ]
 
 STATES = [

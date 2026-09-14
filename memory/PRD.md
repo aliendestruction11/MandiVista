@@ -617,3 +617,35 @@ Razorpay webhooks rejected.
 
 Tests: 222 passed, 1 skipped (`tests/test_integrations.py` adds 22, including secret-leak and
 signature-forgery checks).
+
+## Batch 7 — Seven targeted fixes (June 2026)
+
+1. Onboarding condensed to 4 steps: step 1 (`/onboarding/profile`) now collects Name +
+   Business Name + State + City; step 2 Business Type; then Commodities, Contacts.
+   `/onboarding/location.tsx` deleted. `ONBOARDING_STEPS = 4`.
+2. "Manufacturer" business type removed everywhere (reference API, BusinessType Literal,
+   directory labels, seed_directory). Existing DB docs migrated (manufacturer pulled).
+3. Hindi localization for News + Commodity content. `MarketNews` gained
+   `headline_hi/summary_hi/body_hi/takeaways_hi`; 12 sample news translated (`NEWS_HI` in
+   seed_encyclopedia). News list/detail + commodity title/name now render *_hi when lang=hi.
+4. Interactive historical chart: new `src/components/PriceChart.tsx` (SVG + touch layer)
+   replaces the static Sparkline on commodity detail. Tooltip shows date, price, min–max
+   range and reporting market/state. Backend `chart`/`arrivals_chart` points enriched with
+   min_price/max_price/market_name/state.
+5. Connect tab: fixed top header height reduced (subtitle removed, smaller title/paddings,
+   44px search/filter) so more business rows are visible. Card/filter/ranking logic unchanged.
+6. Admin session: Exit leaves /admin without logout; Profile now has an "Admin Panel" row
+   (`row-admin-panel`) for admin roles to re-enter /admin without a new OTP; `signOut()` now
+   calls `POST /api/auth/logout` to revoke the refresh token server-side.
+7. Super Admin → Businesses/Traders (`/admin/businesses`, super_admin only): Add Business
+   form + Bulk Import (`/admin/businesses/import`) with CSV/Excel upload, downloadable
+   template, preview (summary + per-row ok/duplicate/error + duplicate detection), and commit.
+   Admin-created records are Pending + Unclaimed (owner_user_id null, is_published false) and
+   only go public via the existing verify/publish queue. Onboarding claim flow: a user whose
+   mobile matches an unclaimed record claims/updates it instead of creating a duplicate.
+   Backend: `AdminBusinessIn`/`BulkImportCommitIn`; `owner_user_id` + `source_reference`
+   added to BusinessProfile. Requires `openpyxl`.
+
+Tests: backend pytest green (batch7 suite 19/19; full suite passes sequentially — the
+test_integrations_extra failures seen under xdist are parallel-runner flakiness).
+Testing agent verified all 7 items; fixed AdminShell narrow-header title collapse.

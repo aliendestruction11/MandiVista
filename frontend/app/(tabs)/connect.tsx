@@ -162,7 +162,6 @@ export default function ConnectScreen() {
         <Text testID="connect-title" style={styles.title}>
           {t("connect.title")}
         </Text>
-        <Text style={styles.subtitle}>{t("connect.subtitle")}</Text>
 
         <View style={styles.searchRowWrap}>
           <View style={styles.searchRow}>
@@ -515,21 +514,21 @@ const styles = StyleSheet.create({
   stickyBlock: {
     backgroundColor: colors.surfaceCard,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
     gap: spacing.xs,
   },
-  title: { fontFamily: fonts.extrabold, fontSize: 27, color: colors.text },
+  title: { fontFamily: fonts.extrabold, fontSize: 21, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
-  searchRowWrap: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  searchRowWrap: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs },
   searchRow: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    height: 50,
+    height: 44,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -541,7 +540,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 50,
+    height: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -554,7 +553,7 @@ const styles = StyleSheet.create({
 
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary, textAlign: "center" },
-  content: { paddingTop: spacing.lg, gap: spacing.xl },
+  content: { paddingTop: spacing.md, gap: spacing.lg },
   section: { gap: spacing.md },
   pressed: { opacity: 0.88 },
 

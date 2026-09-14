@@ -193,9 +193,9 @@ class TestReference:
         r = client.get(f"{API}/reference/business-types")
         assert r.status_code == 200
         types = r.json()["business_types"]
-        assert len(types) == 7
+        assert len(types) == 6
         keys = {t["key"] for t in types}
-        assert keys == {"trader", "exporter", "importer", "broker", "processor", "warehouse", "manufacturer"}
+        assert keys == {"trader", "exporter", "importer", "broker", "processor", "warehouse"}
         for t in types:
             for k in ("label", "label_hi", "icon", "count"):
                 assert k in t

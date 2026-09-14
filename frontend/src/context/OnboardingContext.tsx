@@ -28,7 +28,7 @@ type Ctx = {
 
 const OnboardingContext = createContext<Ctx | undefined>(undefined);
 
-export const ONBOARDING_STEPS = 5;
+export const ONBOARDING_STEPS = 4;
 
 export function OnboardingProvider({ children }: { children: React.ReactNode }) {
   const [draft, setDraft] = useState<OnboardingDraft>(EMPTY);

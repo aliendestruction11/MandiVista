@@ -59,7 +59,7 @@ export default function OnboardingBusinessType() {
       title={t("onb.type.title")}
       subtitle={t("onb.type.subtitle")}
       ctaDisabled={draft.businessTypes.length === 0}
-      onContinue={() => router.push("/onboarding/location")}
+      onContinue={() => router.push("/onboarding/commodities")}
     >
       {loading ? (
         <View testID="business-type-loading" style={styles.stateBlock}>

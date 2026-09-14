@@ -18,7 +18,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useI18n();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -247,6 +247,19 @@ export default function ProfileScreen() {
           <Row testID="row-help" icon="help-circle" title={t("profile.help")} sub={t("profile.helpSub")} onPress={() => router.push("/settings/help")} />
           <Row testID="row-privacy" icon="shield" title={t("profile.privacy")} sub={t("profile.privacySub")} onPress={() => router.push("/settings/privacy")} last />
         </Section>
+
+        {user && user.role !== "user" ? (
+          <Section title={t("profile.adminTitle")}>
+            <Row
+              testID="row-admin-panel"
+              icon="grid"
+              title={t("profile.adminPanel")}
+              sub={t("profile.adminPanelSub")}
+              onPress={() => router.replace("/admin")}
+              last
+            />
+          </Section>
+        ) : null}
 
         <AppButton testID="profile-sign-out" label={t("profile.signOut")} variant="outline" onPress={signOut} />
         <Text style={styles.version}>MandiVista · preview build</Text>

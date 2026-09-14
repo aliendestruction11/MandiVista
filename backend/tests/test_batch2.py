@@ -177,7 +177,7 @@ class TestConnectHome:
         assert r.status_code == 200, r.text
         j = r.json()
         assert_no_oid_leaks(j)
-        assert "business_types" in j and len(j["business_types"]) == 7
+        assert "business_types" in j and len(j["business_types"]) == 6
         for bt in j["business_types"]:
             assert "count" in bt and "count_label" in bt
         assert isinstance(j.get("recommended"), list)

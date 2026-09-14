@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from app.models.base import BaseDocument, PyObjectId, utcnow
 
 BusinessType = Literal[
-    "trader", "exporter", "importer", "broker", "processor", "warehouse", "manufacturer"
+    "trader", "exporter", "importer", "broker", "processor", "warehouse"
 ]
 VerificationStatus = Literal["pending", "verified", "rejected", "changes_requested"]
 AccountStatus = Literal["active", "deactivated", "blocked"]
@@ -61,7 +61,10 @@ class RefreshToken(BaseDocument):
 
 # ---------------------------------------------------------------- business
 class BusinessProfile(BaseDocument):
-    owner_user_id: PyObjectId
+    # Admin-created directory records are unclaimed (owner_user_id is None) until a
+    # real owner logs in with the matching mobile and claims the listing.
+    owner_user_id: Optional[PyObjectId] = None
+    source_reference: Optional[str] = None
     business_name: str
     business_types: list[BusinessType] = Field(default_factory=list)
     city: str
@@ -208,8 +211,12 @@ class MarketReport(BaseDocument):
 
 class MarketNews(BaseDocument):
     headline: str
+    headline_hi: Optional[str] = None
     summary: Optional[str] = None
+    summary_hi: Optional[str] = None
     body: Optional[str] = None
+    body_hi: Optional[str] = None
+    takeaways_hi: list[str] = Field(default_factory=list)
     category: Optional[str] = None
     commodity_ids: list[PyObjectId] = Field(default_factory=list)
     source_name: Optional[str] = None
@@ -340,3 +347,19 @@ class ContactsSyncIn(BaseModel):
 
 class LanguageIn(BaseModel):
     language: Language
+
+
+class AdminBusinessIn(BaseModel):
+    business_name: str
+    contact_name: Optional[str] = None
+    mobile: Optional[str] = None
+    state: str
+    city: str
+    business_types: list[BusinessType] = Field(default_factory=list)
+    commodities: Optional[str] = None  # comma / pipe separated names or slugs
+    gst_number: Optional[str] = None
+    source_reference: Optional[str] = None
+
+
+class BulkImportCommitIn(BaseModel):
+    rows: list[AdminBusinessIn] = Field(default_factory=list)

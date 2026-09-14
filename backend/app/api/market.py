@@ -118,12 +118,24 @@ async def commodity_market(
     )
     docs = list(reversed(docs))
     chart = [
-        {"date": d["observed_on"], "price": d.get("modal_price")}
+        {
+            "date": d["observed_on"],
+            "price": d.get("modal_price"),
+            "min_price": d.get("min_price"),
+            "max_price": d.get("max_price"),
+            "market_name": d.get("market_name"),
+            "state": d.get("state"),
+        }
         for d in docs
         if d.get("modal_price") is not None
     ]
     arrivals_chart = [
-        {"date": d["observed_on"], "arrivals": d.get("arrivals")}
+        {
+            "date": d["observed_on"],
+            "arrivals": d.get("arrivals"),
+            "market_name": d.get("market_name"),
+            "state": d.get("state"),
+        }
         for d in docs
         if d.get("arrivals") is not None
     ]

@@ -137,7 +137,7 @@ export default function OnboardingContacts() {
   return (
     <OnboardingStep
       testID="onboarding-contacts"
-      step={5}
+      step={4}
       totalSteps={ONBOARDING_STEPS}
       title={t("onb.contacts.title")}
       subtitle={t("onb.contacts.body")}

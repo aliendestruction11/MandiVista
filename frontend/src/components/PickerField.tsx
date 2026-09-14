@@ -22,6 +22,7 @@ export function PickerField({
   onSelect,
   searchPlaceholder,
   testID,
+  errorText,
 }: {
   label: string;
   placeholder: string;
@@ -30,6 +31,7 @@ export function PickerField({
   onSelect: (option: string) => void;
   searchPlaceholder: string;
   testID: string;
+  errorText?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -48,13 +50,14 @@ export function PickerField({
         testID={testID}
         accessibilityRole="button"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.field, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.field, errorText ? styles.fieldError : null, pressed && styles.pressed]}
       >
         <Text style={[styles.value, !value && styles.placeholder]} numberOfLines={1}>
           {value || placeholder}
         </Text>
         <Feather name="chevron-down" size={20} color={colors.textSecondary} />
       </Pressable>
+      {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
       <Modal
         visible={open}
@@ -126,6 +129,14 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   pressed: { opacity: 0.85 },
+  fieldError: { borderColor: colors.error },
+  errorText: {
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    color: colors.error,
+    marginTop: spacing.sm,
+    marginLeft: spacing.xs,
+  },
   value: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.text },
   placeholder: { color: colors.textMuted, fontFamily: fonts.regular },
   backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },

@@ -20,7 +20,7 @@ export default function NewsDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t, p } = useI18n();
+  const { t, p, lang } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -109,7 +109,9 @@ export default function NewsDetailScreen() {
             ) : null}
           </View>
 
-          <Text testID="nd-headline" style={styles.headline}>{data.headline}</Text>
+          <Text testID="nd-headline" style={styles.headline}>
+            {lang === "hi" && data.headline_hi ? data.headline_hi : data.headline}
+          </Text>
           <View style={styles.metaRow}>
             <Text style={styles.metaText}>{longDate(data.published_at)}</Text>
             <View style={styles.rowGap}>
@@ -118,19 +120,23 @@ export default function NewsDetailScreen() {
             </View>
           </View>
 
-          {data.paragraphs.map((p: string, index: number) => (
-            <Text key={index} style={styles.body}>{p}</Text>
-          ))}
+          {(lang === "hi" && data.paragraphs_hi?.length ? data.paragraphs_hi : data.paragraphs).map(
+            (p: string, index: number) => (
+              <Text key={index} style={styles.body}>{p}</Text>
+            ),
+          )}
 
-          {data.takeaways.length ? (
+          {(lang === "hi" && data.takeaways_hi?.length ? data.takeaways_hi : data.takeaways).length ? (
             <View testID="nd-takeaways" style={styles.takeawayCard}>
               <Text style={styles.takeawayTitle}>{p("Key Takeaways")}</Text>
-              {data.takeaways.map((takeaway: string) => (
-                <View key={takeaway} style={styles.takeawayRow}>
-                  <Feather name="check-circle" size={14} color={colors.brand} />
-                  <Text style={styles.takeawayText}>{takeaway}</Text>
-                </View>
-              ))}
+              {(lang === "hi" && data.takeaways_hi?.length ? data.takeaways_hi : data.takeaways).map(
+                (takeaway: string) => (
+                  <View key={takeaway} style={styles.takeawayRow}>
+                    <Feather name="check-circle" size={14} color={colors.brand} />
+                    <Text style={styles.takeawayText}>{takeaway}</Text>
+                  </View>
+                ),
+              )}
             </View>
           ) : null}
 
@@ -161,7 +167,7 @@ export default function NewsDetailScreen() {
                     >
                       <CommodityThumb photoUrl={c.photo_url} category={c.category} name={c.name} size={38} />
                       <View style={styles.commodityMeta}>
-                        <Text style={styles.commodityName} numberOfLines={1}>{c.name}</Text>
+                        <Text style={styles.commodityName} numberOfLines={1}>{lang === "hi" && c.name_hi ? c.name_hi : c.name}</Text>
                         <Text style={styles.commodityPrice}>{money(c.price)} <Text style={styles.unit}>/qtl</Text></Text>
                         <Text style={[styles.commodityChange, { color: up ? colors.priceUp : colors.priceDown }]}>
                           {up ? "+" : ""}{c.change_pct}%
@@ -194,7 +200,9 @@ export default function NewsDetailScreen() {
                       {n.category ? (
                         <View style={styles.tag}><Text style={styles.tagText}>{n.category}</Text></View>
                       ) : null}
-                      <Text style={styles.relatedHeadline}>{n.headline}</Text>
+                      <Text style={styles.relatedHeadline}>
+                        {lang === "hi" && n.headline_hi ? n.headline_hi : n.headline}
+                      </Text>
                       <Text style={styles.metaText}>{timeAgo(n.published_at)}</Text>
                     </View>
                     <Feather name="chevron-right" size={18} color={colors.textMuted} />
@@ -213,7 +221,7 @@ export default function NewsDetailScreen() {
               <Feather name="zap" size={18} color={colors.brand} />
               <View style={styles.ctaTexts}>
                 <Text style={styles.ctaTitle}>
-                  Want deeper insight on {data.related_commodities[0].name}?
+                  Want deeper insight on {lang === "hi" && data.related_commodities[0].name_hi ? data.related_commodities[0].name_hi : data.related_commodities[0].name}?
                 </Text>
                 <Text style={styles.ctaSub}>{p("Open the factor-by-factor market analysis")}</Text>
               </View>
