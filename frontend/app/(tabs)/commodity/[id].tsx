@@ -63,7 +63,7 @@ export default function CommodityMarketScreen() {
         <Pressable testID="cm-back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/market"))} hitSlop={10} style={styles.iconButton}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{data?.name ?? t("nav.market")}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{(lang === "hi" && data?.name_hi ? data.name_hi : data?.name) ?? t("nav.market")}</Text>
       </View>
 
       {loading ? (
@@ -194,7 +194,7 @@ export default function CommodityMarketScreen() {
             <View testID="cm-news-card" style={styles.card}>
               <Text style={styles.cardTitle}>{p("Market News")}</Text>
               {data.news.map((n: any) => (
-                <Text key={n.id} style={styles.newsHeadline}>• {n.headline}</Text>
+                <Text key={n.id} style={styles.newsHeadline}>• {lang === "hi" && n.headline_hi ? n.headline_hi : n.headline}</Text>
               ))}
             </View>
           ) : null}

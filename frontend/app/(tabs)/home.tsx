@@ -46,7 +46,7 @@ type HomePayload = {
     watchlist_down: number;
     updates_count: number;
     market_positive_pct: number;
-    outlook: { id: string; name: string; trend: string; slug: string }[];
+    outlook: { id: string; name: string; name_hi?: string | null; trend: string; slug: string }[];
   };
   snapshot: Snapshot[];
   summary: { available: boolean; headline: string; body: string };
@@ -195,7 +195,7 @@ export default function HomeScreen() {
                     <Feather name="feather" size={15} color={colors.brand} />
                     <View style={styles.outlookMeta}>
                       <Text style={styles.outlookName} numberOfLines={1}>
-                        {item.name}
+                        {label(item)}
                       </Text>
                       <Text style={[styles.outlookTrend, { color: trendColor(item.trend) }]}>
                         {t(trendKey(item.trend))}
@@ -489,6 +489,7 @@ function MoversCard({
   onPress: () => void;
   testID: string;
 }) {
+  const { lang } = useI18n();
   return (
     <Pressable
       testID={testID}
@@ -505,7 +506,7 @@ function MoversCard({
         items.map((item) => (
           <View key={item.id} style={styles.moverRow}>
             <Text style={styles.moverName} numberOfLines={1}>
-              {item.name}
+              {lang === "hi" && item.name_hi ? item.name_hi : item.name}
             </Text>
             <Text style={[styles.moverPct, { color: tone }]}>
               {(item.change_pct ?? 0) > 0 ? "+" : ""}

@@ -23,7 +23,9 @@ const trendColor = (x: string) =>
 export default function MarketScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { t, p } = useI18n();
+  const { t, p, lang } = useI18n();
+  const hn = (name: string, name_hi?: string | null) =>
+    lang === "hi" && name_hi ? name_hi : name;
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -112,7 +114,7 @@ export default function MarketScreen() {
                   style={({ pressed }) => [styles.pulseCard, pressed && styles.pressed]}
                 >
                   <CommodityThumb photoUrl={item.photo_url} category={item.category} name={item.name} size={148} rounded="card" style={styles.pulseImage} />
-                  <Text style={styles.pulseName} numberOfLines={1}>{item.name}</Text>
+                  <Text style={styles.pulseName} numberOfLines={1}>{hn(item.name, item.name_hi)}</Text>
                   <Text style={styles.pulsePrice}>{money(item.price)} <Text style={styles.unit}>/qtl</Text></Text>
                   <Text style={[styles.pulseChange, { color: up ? colors.priceUp : colors.priceDown }]}>
                     {up ? "+" : ""}{item.change} ({item.change_pct}%)
@@ -132,7 +134,7 @@ export default function MarketScreen() {
             </View>
             <View style={styles.moverTexts}>
               <Text style={styles.moverKicker}>{t("home.topGainers")}</Text>
-              <Text style={styles.moverName} numberOfLines={1}>{gainer?.name ?? "—"}</Text>
+              <Text style={styles.moverName} numberOfLines={1}>{gainer ? hn(gainer.name, gainer.name_hi) : "—"}</Text>
             </View>
             <Text style={[styles.moverPct, { color: colors.priceUp }]}>{gainer ? `+${gainer.change_pct}%` : "—"}</Text>
           </View>
@@ -143,7 +145,7 @@ export default function MarketScreen() {
             </View>
             <View style={styles.moverTexts}>
               <Text style={styles.moverKicker}>{t("home.topLosers")}</Text>
-              <Text style={styles.moverName} numberOfLines={1}>{loser?.name ?? "—"}</Text>
+              <Text style={styles.moverName} numberOfLines={1}>{loser ? hn(loser.name, loser.name_hi) : "—"}</Text>
             </View>
             <Text style={[styles.moverPct, { color: colors.priceDown }]}>{loser ? `${loser.change_pct}%` : "—"}</Text>
           </View>
@@ -177,7 +179,7 @@ export default function MarketScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll} testID="insights-row">
               <View style={[styles.insightCard, { backgroundColor: colors.brandTint }]}>
                 <Text style={styles.insightKicker}>{p("Price Trend (7 days)")}</Text>
-                <Text style={styles.insightSub}>{data.insights.commodity.name}</Text>
+                <Text style={styles.insightSub}>{hn(data.insights.commodity.name, data.insights.commodity.name_hi)}</Text>
                 <Sparkline values={data.insights.price_trend_series} width={132} height={40} positive={(data.insights.price_trend_pct ?? 0) >= 0} />
                 <Text style={[styles.insightValue, { color: (data.insights.price_trend_pct ?? 0) >= 0 ? colors.priceUp : colors.priceDown }]}>
                   {data.insights.price_trend_pct > 0 ? "+" : ""}{data.insights.price_trend_pct}%
@@ -194,7 +196,7 @@ export default function MarketScreen() {
               </View>
               <View style={[styles.insightCard, { backgroundColor: colors.surfaceMuted }]}>
                 <Text style={styles.insightKicker}>{p("Trend Signal")}</Text>
-                <Text style={styles.insightSub}>{data.insights.commodity.name}</Text>
+                <Text style={styles.insightSub}>{hn(data.insights.commodity.name, data.insights.commodity.name_hi)}</Text>
                 <Text style={[styles.insightBig, { color: trendColor(data.insights.outlook) }]}>
                   {p(TREND_LABEL[data.insights.outlook] ?? "No signal")}
                 </Text>
@@ -220,7 +222,7 @@ export default function MarketScreen() {
               style={[styles.newsRow, index < data.news.length - 1 && styles.newsBorder]}
             >
               <View style={styles.newsMeta}>
-                <Text style={styles.newsHeadline}>{item.headline}</Text>
+                <Text style={styles.newsHeadline}>{lang === "hi" && item.headline_hi ? item.headline_hi : item.headline}</Text>
                 <View style={styles.rowGap}>
                   {item.category ? (
                     <View style={styles.newsTag}><Text style={styles.newsTagText}>{item.category}</Text></View>

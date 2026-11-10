@@ -30,7 +30,9 @@ async def _news(db, commodity_id: str | None = None, limit: int = 8):
         {
             "id": str(d["_id"]),
             "headline": d["headline"],
+            "headline_hi": d.get("headline_hi"),
             "summary": d.get("summary"),
+            "summary_hi": d.get("summary_hi"),
             "category": d.get("category"),
             "source_name": d.get("source_name"),
             "published_at": d.get("published_at"),
@@ -74,7 +76,7 @@ async def market_home(user: User = Depends(get_current_user)):
             else None
         )
         insights = {
-            "commodity": {"id": lead["id"], "name": lead["name"], "slug": lead["slug"]},
+            "commodity": {"id": lead["id"], "name": lead["name"], "name_hi": lead.get("name_hi"), "slug": lead["slug"]},
             "price_trend_pct": pct,
             "price_trend_series": window,
             "arrivals_today": lead["arrivals"],

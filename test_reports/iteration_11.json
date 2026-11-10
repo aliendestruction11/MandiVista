@@ -1,0 +1,46 @@
+{
+  "summary": "Hindi localization testing. Backend APIs all return Hindi fields (name_hi, headline_hi, summary_hi, body_hi, takeaways_hi). Most frontend screens correctly show Hindi after switching. Two bugs remain in commodity/[id].tsx: header title and news card don't use Hindi.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "CommodityMarketScreen header",
+        "issue": "Header title shows 'Coriander Seed' (English) even in Hindi mode. Code at line 66: `{data?.name ?? t('nav.market')}` - does not check lang/name_hi",
+        "testID": "cm-back (headerTitle has no testID)",
+        "priority": "MEDIUM",
+        "fix": "Change to: `{lang === 'hi' && data?.name_hi ? data?.name_hi : data?.name ?? t('nav.market')}`"
+      },
+      {
+        "component": "CommodityMarketScreen news section",
+        "issue": "News headlines in cm-news-card show English always. Code at line 197: `{n.headline}` - does not use n.headline_hi",
+        "testID": "cm-news-card",
+        "priority": "MEDIUM",
+        "fix": "Change to: `{lang === 'hi' && n.headline_hi ? n.headline_hi : n.headline}`"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix commodity/[id].tsx line 66: header title should use name_hi when lang === 'hi'",
+    "Fix commodity/[id].tsx line 197: cm-news-card newsHeadline should use n.headline_hi when lang === 'hi'"
+  ],
+  "critical_code_review_comments": [
+    "frontend/app/(tabs)/commodity/[id].tsx: Two Hindi localization gaps - header title and news section don't use Hindi variants"
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100%",
+    "frontend": "80% (7/9 features working)"
+  },
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Hindi localization is working on all screens EXCEPT commodity/[id].tsx which has 2 bugs: (1) header title always shows English name, (2) cm-news-card always shows English headlines. Both are simple 1-line fixes in that file.",
+  "rca_of_issue": "In frontend/app/(tabs)/commodity/[id].tsx: (1) Line 66 uses `data?.name` without checking `lang` - fix: `lang === 'hi' && data?.name_hi ? data?.name_hi : data?.name`. (2) Line 197 uses `{n.headline}` unconditionally - fix: `{lang === 'hi' && n.headline_hi ? n.headline_hi : n.headline}`"
+}

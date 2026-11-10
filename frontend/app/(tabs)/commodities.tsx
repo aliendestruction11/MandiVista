@@ -28,7 +28,7 @@ export default function CommoditiesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { t, p } = useI18n();
+  const { t, p, lang } = useI18n();
 
   const [data, setData] = useState<any>(null);
   const [category, setCategory] = useState("all");
@@ -195,7 +195,7 @@ export default function CommoditiesScreen() {
                           <Feather name="star" size={16} color={colors.brand} />
                         </Pressable>
                       </View>
-                      <Text style={styles.watchName} numberOfLines={1}>{item.name}</Text>
+                      <Text style={styles.watchName} numberOfLines={1}>{lang === "hi" && item.name_hi ? item.name_hi : item.name}</Text>
                       <Text style={styles.watchPrice}>{money(item.price)} <Text style={styles.unit}>/qtl</Text></Text>
                       <Text style={[styles.watchChange, { color: up ? colors.priceUp : colors.priceDown }]}>
                         {up ? "+" : ""}{item.change_pct}%
@@ -253,9 +253,11 @@ export default function CommoditiesScreen() {
                         size={34}
                       />
                       <View style={styles.rowNameTexts}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{item.name}</Text>
-                        {item.name_hi ? (
+                        <Text style={styles.rowTitle} numberOfLines={1}>{lang === "hi" && item.name_hi ? item.name_hi : item.name}</Text>
+                        {item.name_hi && lang !== "hi" ? (
                           <Text style={styles.rowSub} numberOfLines={1}>{item.name_hi}</Text>
+                        ) : item.name_hi && lang === "hi" ? (
+                          <Text style={styles.rowSub} numberOfLines={1}>{item.name}</Text>
                         ) : null}
                       </View>
                     </View>

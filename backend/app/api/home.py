@@ -56,7 +56,7 @@ async def home(user: User = Depends(get_current_user)):
             "updates_count": updates_count,
             "market_positive_pct": market_positive,
             "outlook": [
-                {"id": s["id"], "name": s["name"], "trend": s["trend"], "slug": s["slug"]}
+                {"id": s["id"], "name": s["name"], "name_hi": s.get("name_hi"), "trend": s["trend"], "slug": s["slug"]}
                 for s in watchlist[:3]
             ],
         },
