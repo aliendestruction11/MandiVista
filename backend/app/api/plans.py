@@ -24,45 +24,33 @@ router = APIRouter(prefix="/plans", tags=["plans"])
 PLAN_CATALOGUE = [
     {
         "key": "free",
-        "name": "Free",
+        "name": "Free Forever",
         "tagline": "Start discovering the market",
         "monthly": 0,
         "yearly": 0,
         "features": [
-            "Market prices for every commodity",
-            "Unlimited watchlist",
-            "3 business contacts a day",
-            "3 active price alerts",
-            "Mutual contact counts",
+            "Create business profile",
+            "Basic business directory",
+            "Basic commodity prices",
+            "Limited business discovery",
+            "Limited market information",
         ],
-        "limits": ["No full AI analysis", "No mutual contact identities"],
+        "limits": ["Masked premium information"],
     },
     {
         "key": "pro",
-        "name": "Pro",
-        "tagline": "For traders who act on the market daily",
+        "name": "MandiVista Pro",
+        "tagline": "Everything available here",
         "monthly": PLAN_PRICING["pro"]["monthly"],
         "yearly": PLAN_PRICING["pro"]["yearly"],
         "features": [
+            "Full contact details for every business",
             "Unlimited business contacts",
-            "See mutual contact identities",
-            "Full AI market analysis",
+            "See who your mutual contacts are",
+            "Full AI market analysis and price outlook",
             "Unlimited price alerts",
-            "Full market reports",
-        ],
-        "limits": [],
-    },
-    {
-        "key": "elite",
-        "name": "Elite",
-        "tagline": "For businesses that want to be found",
-        "monthly": PLAN_PRICING["elite"]["monthly"],
-        "yearly": PLAN_PRICING["elite"]["yearly"],
-        "features": [
-            "Everything in Pro",
             "Enhanced profile visibility",
             "Eligible for Trusted by MandiVista review",
-            "Priority support",
         ],
         # Search relevance is never for sale (PRD §26).
         "limits": ["Visibility never overrides search relevance"],
@@ -112,7 +100,7 @@ async def upgrade(user: User = Depends(get_current_user)):
     raise HTTPException(
         status_code=503,
         detail=(
-            "Payments are not connected yet. Share your Razorpay or Stripe keys and Pro and Elite "
+            "Payments are not connected yet. Share your Razorpay keys and Pro "
             "can be purchased in-app."
         ),
     )

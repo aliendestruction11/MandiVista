@@ -7,7 +7,7 @@ Privacy rules kept intact:
 - Only SHA-256 hashes of numbers are compared; raw numbers are never stored for matching.
 - The name shown is the name from MY OWN phonebook, so a viewer never learns a name they did
   not already have.
-- Free plan sees the count; Pro/Elite see the names (server-enforced).
+- Free plan sees the count; Pro sees the names (server-enforced).
 """
 
 from motor.motor_asyncio import AsyncIOMotorDatabase

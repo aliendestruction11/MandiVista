@@ -557,7 +557,7 @@ async def subscriptions(admin: User = Depends(require_admin)):
             }
         )
     counts: dict[str, int] = {}
-    for plan in ("free", "pro", "elite"):
+    for plan in ("free", "pro"):
         counts[plan] = await db.subscriptions.count_documents({"plan": plan})
     counts["trials"] = await db.subscriptions.count_documents({"trial_status": "active"})
     return {
@@ -790,7 +790,7 @@ async def weekly_report(weeks_back: int = Query(default=0, ge=0, le=12), admin: 
         )
     groups.sort(key=lambda g: -g["messages"])
 
-    plans = {plan: await db.subscriptions.count_documents({"plan": plan}) for plan in ("free", "pro", "elite")}
+    plans = {plan: await db.subscriptions.count_documents({"plan": plan}) for plan in ("free", "pro")}
     plans["trials"] = await db.subscriptions.count_documents({"trial_status": "active"})
 
     def delta(key: str) -> Optional[float]:

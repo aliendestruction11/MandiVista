@@ -190,7 +190,7 @@ export default function PlansScreen() {
           ) : null}
 
           <SettingsNote testID="plans-payments-note" text={data.payments_note} />
-          <SettingsNote text="Elite improves how often your profile is seen. It never moves you up search results — relevance is not for sale." />
+          <SettingsNote text="Pro improves how often your profile is seen. It never moves you up search results — relevance is not for sale." />
         </>
       ) : null}
     </SettingsShell>

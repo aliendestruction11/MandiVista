@@ -36,7 +36,7 @@ def _field(name: str, label: str, *, secret: bool = False, required: bool = True
 INTEGRATIONS: dict[str, dict[str, Any]] = {
     "razorpay": {
         "label": "Razorpay — Payments",
-        "purpose": "Collect Pro and Elite subscription payments.",
+        "purpose": "Collect Pro subscription payments.",
         "where": "Razorpay Dashboard → Account & Settings → API Keys. The webhook secret is under Webhooks.",
         "providers": {
             "razorpay": {

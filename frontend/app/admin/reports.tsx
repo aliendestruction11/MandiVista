@@ -107,7 +107,7 @@ export default function AdminReports() {
 
           <Panel testID="reports-plans" title="Plan mix">
             <View style={styles.planRow}>
-              {["free", "pro", "elite", "trials"].map((plan) => (
+              {["free", "pro", "trials"].map((plan) => (
                 <View key={plan} style={styles.planCell}>
                   <Text style={styles.planValue}>{data.plans[plan] ?? 0}</Text>
                   <Text style={adminStyles.mutedText}>{plan === "trials" ? "on trial" : plan}</Text>

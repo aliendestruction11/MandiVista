@@ -23,7 +23,6 @@ export default function AdminSubscriptions() {
           <View style={adminStyles.grid}>
             <StatCard testID="sub-free" label="Free" value={data.counts.free ?? 0} icon="user" />
             <StatCard testID="sub-pro" label="Pro" value={data.counts.pro ?? 0} icon="award" />
-            <StatCard testID="sub-elite" label="Elite" value={data.counts.elite ?? 0} icon="star" tone="gold" />
             <StatCard testID="sub-trials" label="Active trials" value={data.counts.trials ?? 0} icon="clock" tone="gold" />
           </View>
 

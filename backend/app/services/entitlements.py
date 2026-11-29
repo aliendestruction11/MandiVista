@@ -13,8 +13,7 @@ from app.core.config import settings
 from app.models.entities import Subscription
 
 PLAN_PRICING = {
-    "pro": {"monthly": 299, "yearly": 2999},
-    "elite": {"monthly": 699, "yearly": 6999},
+    "pro": {"monthly": 59, "yearly": 599},
 }
 
 FEATURES = {
@@ -27,16 +26,8 @@ FEATURES = {
         "enhanced_visibility": False,
         "trusted_eligible": False,
     },
+    # Pro is the single paid tier: it carries everything Elite used to.
     "pro": {
-        "daily_business_contacts": None,
-        "mutual_contact_identities": True,
-        "full_market_ai": True,
-        "price_forecast": True,
-        "full_market_reports": True,
-        "enhanced_visibility": False,
-        "trusted_eligible": False,
-    },
-    "elite": {
         "daily_business_contacts": None,
         "mutual_contact_identities": True,
         "full_market_ai": True,
@@ -46,6 +37,17 @@ FEATURES = {
         "trusted_eligible": True,
     },
 }
+
+#: Plans that no longer exist, mapped onto the tier that replaced them. Keeps any
+#: document written before the Elite tier was dropped readable instead of crashing.
+LEGACY_PLANS = {"elite": "pro"}
+
+
+def normalise_plan(plan: str | None) -> str:
+    """Resolve a stored plan name onto a tier that still exists."""
+    value = plan or "free"
+    value = LEGACY_PLANS.get(value, value)
+    return value if value in FEATURES else "free"
 
 
 def _now() -> datetime:
@@ -75,13 +77,13 @@ def effective_plan(sub: Subscription) -> str:
     trial_expiry = _aware(sub.trial_expiry)
     if sub.trial_status == "active" and trial_expiry and trial_expiry > now:
         return "pro"
-    if sub.plan in ("pro", "elite"):
+    if normalise_plan(sub.plan) == "pro":
         expiry = _aware(sub.expiry_date)
         grace = _aware(sub.grace_until)
         if expiry and expiry > now:
-            return sub.plan
+            return normalise_plan(sub.plan)
         if grace and grace > now:
-            return sub.plan
+            return normalise_plan(sub.plan)
         return "free"
     return "free"
 
@@ -104,7 +106,7 @@ def entitlements(sub: Subscription) -> dict[str, Any]:
 
 
 async def start_pro_trial(db: AsyncIOMotorDatabase, sub: Subscription) -> tuple[bool, str]:
-    """One 7-day Pro trial per account. Elite never gets a trial (PRD §72)."""
+    """One 7-day Pro trial per account (PRD §72)."""
     if sub.trial_status != "eligible":
         return False, "Trial already used for this account"
     now = _now()

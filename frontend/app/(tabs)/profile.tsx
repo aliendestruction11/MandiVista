@@ -11,7 +11,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
-const PLAN_LABEL: Record<string, string> = { free: "profile.planFree", pro: "profile.planPro", elite: "profile.planElite" };
+const PLAN_LABEL: Record<string, string> = { free: "profile.planFree", pro: "profile.planPro" };
 
 export default function ProfileScreen() {
   const router = useRouter();

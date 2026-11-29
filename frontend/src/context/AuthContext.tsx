@@ -35,7 +35,7 @@ export type MvBusiness = {
 };
 
 export type Entitlements = {
-  plan: "free" | "pro" | "elite";
+  plan: "free" | "pro";
   trial_status: string;
   trial_days_left: number | null;
   features: Record<string, unknown>;

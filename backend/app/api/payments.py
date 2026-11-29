@@ -34,8 +34,6 @@ RAZORPAY_API = "https://api.razorpay.com/v1"
 AMOUNTS = {
     ("pro", "monthly"): PLAN_PRICING["pro"]["monthly"] * 100,
     ("pro", "yearly"): PLAN_PRICING["pro"]["yearly"] * 100,
-    ("elite", "monthly"): PLAN_PRICING["elite"]["monthly"] * 100,
-    ("elite", "yearly"): PLAN_PRICING["elite"]["yearly"] * 100,
 }
 CYCLE_DAYS = {"monthly": 31, "yearly": 366}
 
@@ -65,11 +63,12 @@ async def razorpay_request(method: str, path: str, config: dict[str, Any], **kwa
 async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str) -> str:
     """Razorpay plans are created once per mode and reused."""
     mode = config.get("mode", "test")
-    existing = await db.razorpay_plans.find_one({"mode": mode, "plan": plan, "cycle": cycle})
-    if existing:
-        return existing["razorpay_plan_id"]
-
     amount = AMOUNTS[(plan, cycle)]
+    existing = await db.razorpay_plans.find_one({"mode": mode, "plan": plan, "cycle": cycle})
+    # Only reuse a cached plan that still carries the current price: when pricing
+    # changes, a stale row would keep charging the old amount.
+    if existing and existing.get("amount") == amount:
+        return existing["razorpay_plan_id"]
     created = await razorpay_request(
         "POST",
         "/plans",
@@ -94,7 +93,7 @@ async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str) -> str:
 
 
 class SubscribeIn(BaseModel):
-    plan: Literal["pro", "elite"]
+    plan: Literal["pro"]
     cycle: Literal["monthly", "yearly"]
 
 

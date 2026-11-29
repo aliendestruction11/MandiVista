@@ -59,7 +59,7 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
         }
     )
 
-    # Related businesses: relevance-driven, may include Elite visibility but never irrelevant.
+    # Related businesses: relevance-driven, may include promoted visibility but never irrelevant.
     own_commodity_ids = {
         link["commodity_id"]
         for link in await db.business_commodities.find({"business_id": business_id}).to_list(50)

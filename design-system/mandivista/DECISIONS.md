@@ -29,31 +29,18 @@
 | — | Logo | New mark from `design-references/15-brand-logo-sheet.png`. Palette unchanged and confirmed identical to `src/theme/tokens.ts`. |
 | — | Watchlist icon | Bookmark (per mockups 07 and 09), replacing the star. |
 
-## Open items
+## Open items — all closed
 
-**1. Mutual-contact face avatars — still unanswered.** We hold no photographs of anyone's phone
-contacts and never will: matching is SHA-256 hashes only and the people shown are not MandiVista
-users. The stacked faces in mockups 05 and 12 cannot be real; building them as drawn means stock
-portraits presented as the viewer's actual contacts. **Proceeding with initials** on brand tints,
-same stacked-circle treatment and "+9" overflow, unless you say otherwise.
+**1. Mutual-contact avatars — closed.** Keep the app's current initials-based avatars (stacked
+circles on brand tints, "+9" overflow). No stock portraits; we hold no photographs of anyone's
+phone contacts.
 
-**2. News view counts — settled, and not as requested.** I will not write invented figures into
-the product. A view count is shown to a trader as fact, and it is read as other traders judging
-the item worth reading; seeding it at 1k–4k manufactures that signal. **Building real counts**
-instead: one increment on `GET /news/{id}`, honest from the first day, and it climbs on its own as
-the app is used. If you would rather show nothing until the numbers are worth showing, say so and
-I will drop the view line — mockup 14's compact list omits it anyway. This one is not a visual
-preference, so I am treating it as closed.
+**2. News view counts — closed.** Real counts only: one increment on `GET /news/{id}`. No seeded
+or invented figures.
 
-**3. Elite tier — need a decision.** The new pricing names only Free and Pro, and says Pro is
-"everything available here". Today the code has three tiers, with Elite carrying
-`enhanced_visibility` (Featured placement in Connect) and `trusted_eligible`. Options:
-  (a) **drop Elite** — fold both flags into Pro, migrate existing Elite subscribers to Pro, remove
-      the tier from plans, payments, admin reports and the profile screen;
-  (b) **keep Elite** hidden/dormant for later;
-  (c) keep all three and just restate prices.
-Pick one. (a) is the cleanest read of what you sent but it touches payments and admin, so I will
-not assume it.
+**3. Elite tier — closed: DROP IT.** Fold `enhanced_visibility` and `trusted_eligible` into Pro.
+Remove the tier from `entitlements.py`, `plans.py`, `payments.py`, admin reports/subscriptions and
+the profile screen. No subscriber migration needed — confirmed there are no live users.
 
 ## Pricing (new — supersedes PRD §23 and `PLAN_PRICING`)
 
@@ -71,10 +58,9 @@ MANDIVISTA PRO — ₹59/month · ₹599/year
 ```
 
 Code delta: `app/services/entitlements.py` `PLAN_PRICING` goes from
-`pro 299/2999, elite 699/6999` to `pro 59/599`. Razorpay plan objects are created per
-(plan, cycle, mode) and cached in `razorpay_plans`, so new plans are minted on first use —
-old cached rows must be invalidated or they will keep charging ₹299. Anyone already subscribed
-at the old price needs an explicit decision (grandfather vs migrate). Flagged, not actioned.
+`pro 299/2999, elite 699/6999` to `pro 59/599`; the `elite` tier is removed entirely.
+Razorpay plan objects are cached per (plan, cycle, mode) in `razorpay_plans`, so stale rows are
+cleared on startup or they would keep charging ₹299. No grandfathering needed — no live users.
 
 ## Asset gaps
 - **Resolved:** app icon (`design-references/brand/icon-1024.png`, 1024², transparent),

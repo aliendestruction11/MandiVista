@@ -12,7 +12,7 @@ Admin, WhatsApp ingestion) plug in without a schema migration.
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.base import BaseDocument, PyObjectId, utcnow
 
@@ -22,7 +22,7 @@ BusinessType = Literal[
 VerificationStatus = Literal["pending", "verified", "rejected", "changes_requested"]
 AccountStatus = Literal["active", "deactivated", "blocked"]
 UserRole = Literal["user", "market_admin", "verification_admin", "super_admin"]
-Plan = Literal["free", "pro", "elite"]
+Plan = Literal["free", "pro"]
 TrialStatus = Literal["eligible", "active", "used", "expired", "not_eligible"]
 CommodityCategory = Literal["grains", "spices", "pulses", "oilseeds", "cotton"]
 ForecastDirection = Literal["bullish", "neutral", "bearish", "unavailable"]
@@ -272,6 +272,13 @@ class Notification(BaseDocument):
 class Subscription(BaseDocument):
     user_id: PyObjectId
     plan: Plan = "free"
+
+    @field_validator("plan", mode="before")
+    @classmethod
+    def _resolve_retired_plan(cls, value: Any) -> Any:
+        """Documents written before the Elite tier was dropped must stay readable."""
+        return {"elite": "pro"}.get(value, value)
+
     billing_cycle: Optional[Literal["monthly", "yearly"]] = None
     start_date: Optional[datetime] = None
     expiry_date: Optional[datetime] = None
