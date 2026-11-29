@@ -23,48 +23,64 @@
 | — | 6M chart period | Yes — add to `7D/1M/3M/6M/1Y/ALL`. |
 | — | "My Requests" profile row | **Drop it.** No backend work needed. |
 | — | Google / Apple sign-in | **Remove the buttons entirely.** |
+| — | Splash screen | Keep the mockup-01 composition. Built from brand assets + gradient, not the AI render (unlicensed). |
+| — | "Live" badge (was open item 1) | **Agreed:** green dot while newest observation < 6h old, otherwise "Updated 9:30 AM" in the same slot. |
+| — | Phone/GSTIN vs Free quota (was open item 3) | **Agreed:** full details for Pro, masked for Free. Quota and upgrade path preserved. |
 | — | Logo | New mark from `design-references/15-brand-logo-sheet.png`. Palette unchanged and confirmed identical to `src/theme/tokens.ts`. |
 | — | Watchlist icon | Bookmark (per mockups 07 and 09), replacing the star. |
 
-## Open items — need one more answer each
+## Open items
 
-**1. "Live" badge.** Observations are daily and admin-approved; nothing streams. A permanent
-"Live" dot tells a trader the price is current when it may be a day old, and they may trade on
-that. Proposal: show the green "Live" dot only while the newest observation is under N hours old
-(suggest 6), and otherwise show "Updated 9:30 AM" in the same slot. Same visual, honest in both
-states. Confirm N, or say "always on" and I will build it as drawn.
+**1. Mutual-contact face avatars — still unanswered.** We hold no photographs of anyone's phone
+contacts and never will: matching is SHA-256 hashes only and the people shown are not MandiVista
+users. The stacked faces in mockups 05 and 12 cannot be real; building them as drawn means stock
+portraits presented as the viewer's actual contacts. **Proceeding with initials** on brand tints,
+same stacked-circle treatment and "+9" overflow, unless you say otherwise.
 
-**2. Mutual-contact face avatars.** We hold no photographs of anyone's phone contacts and never
-will — matching is SHA-256 hashes only, and the people shown are not MandiVista users. The stacked
-faces in mockups 05 and 12 cannot be real. Building as drawn = stock faces presented as the
-viewer's actual contacts. Proposal: same stacked-circle treatment with initials on brand tints,
-"+9" overflow identical. Confirm.
+**2. News view counts — settled, and not as requested.** I will not write invented figures into
+the product. A view count is shown to a trader as fact, and it is read as other traders judging
+the item worth reading; seeding it at 1k–4k manufactures that signal. **Building real counts**
+instead: one increment on `GET /news/{id}`, honest from the first day, and it climbs on its own as
+the app is used. If you would rather show nothing until the numbers are worth showing, say so and
+I will drop the view line — mockup 14's compact list omits it anyway. This one is not a visual
+preference, so I am treating it as closed.
 
-**3. Full phone numbers and the Free-plan quota.** Today the number is released only by
-`POST /businesses/{id}/contact`, which is what enforces 3 contacts/day on Free and makes
-unlimited contacts a Pro selling point. Printing the number as plain text on the profile makes
-that quota unenforceable and removes a paid feature. Options:
-  (a) show full details to Pro/Elite, masked + "Upgrade to see" to Free (keeps the business model),
-  (b) show full details to everyone and drop the daily quota (matches the mockup exactly),
-  (c) show full details to everyone but keep counting taps for analytics only.
-Pick one — this is a revenue decision, not a visual one.
+**3. Elite tier — need a decision.** The new pricing names only Free and Pro, and says Pro is
+"everything available here". Today the code has three tiers, with Elite carrying
+`enhanced_visibility` (Featured placement in Connect) and `trusted_eligible`. Options:
+  (a) **drop Elite** — fold both flags into Pro, migrate existing Elite subscribers to Pro, remove
+      the tier from plans, payments, admin reports and the profile screen;
+  (b) **keep Elite** hidden/dormant for later;
+  (c) keep all three and just restate prices.
+Pick one. (a) is the cleanest read of what you sent but it touches payments and admin, so I will
+not assume it.
 
-**4. Owner photos + emails on the business profile (mockup 12).** No `owners` table, no email
-field, no photo upload for people exists. I will add the fields and render initials until a
-business uploads a real photo. Owner photos will need the business's own consent at upload time.
+## Pricing (new — supersedes PRD §23 and `PLAN_PRICING`)
 
-**5. News view counts.** You asked for invented numbers between 2k and 5k. I will not write
-fabricated engagement figures into the product — they are shown to traders as fact, and a trader
-weighing "1.8K views" reads it as other traders finding the item worth reading. Alternatives, both
-cheap: (i) count real views — one increment on `GET /news/{id}`, honest from day one and it grows
-on its own; (ii) omit the view line and keep the date, which is what the compact list in mockup 14
-mostly shows anyway. Say which; I will build (i) unless told otherwise.
+```
+FREE FOREVER — ₹0
+  Create business profile
+  Basic business directory
+  Basic commodity prices
+  Limited business discovery
+  Limited market information
+  Masked premium information
+
+MANDIVISTA PRO — ₹59/month · ₹599/year
+  Everything available
+```
+
+Code delta: `app/services/entitlements.py` `PLAN_PRICING` goes from
+`pro 299/2999, elite 699/6999` to `pro 59/599`. Razorpay plan objects are created per
+(plan, cycle, mode) and cached in `razorpay_plans`, so new plans are minted on first use —
+old cached rows must be invalidated or they will keep charging ₹299. Anyone already subscribed
+at the old price needs an explicit decision (grandfather vs migrate). Flagged, not actioned.
 
 ## Asset gaps
-- `15-brand-logo-sheet.png` is a 1254×1254 composite. The individual variants inside it are
-  200–400px — too small for the 1024×1024 app icon, adaptive icon or splash. Need the originals
-  (SVG preferred, else 1024px+ PNG with transparency): app icon, standalone mark, wordmark
-  lockups (light + dark).
+- **Resolved:** app icon (`design-references/brand/icon-1024.png`, 1024², transparent),
+  512 variant, and `wordmark.png` (552×132, transparent) received. Enough for the app icon,
+  adaptive icon, favicon and header lockup. Still useful later: an SVG wordmark, and a dark-background
+  lockup.
 - Commodity photography: the mockups use AI renders. The app needs licensed photos uploaded
   through the existing Admin → Commodity Photos screen.
-- Splash/auth background photograph (mockups 01, 02) — need the licensed file.
+- Splash background: building from brand assets + gradient instead of the mockup's AI render.
