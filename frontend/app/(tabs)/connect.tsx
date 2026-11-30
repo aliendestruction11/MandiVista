@@ -3,717 +3,400 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
-import {
-  BusinessAvatar,
-  CommodityTag,
-  VerifiedTick,
-} from "@/src/components/BusinessBits";
-import { PickerField } from "@/src/components/PickerField";
-import { SelectChip } from "@/src/components/SelectChip";
-import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { BusinessCard, type Business, type BusinessCommodity } from "@/src/ui/BusinessCard";
 
-export type BusinessCard = {
-  id: string;
-  business_name: string;
-  business_types: string[];
-  business_type_labels: string[];
-  city: string;
-  state: string;
-  initials: string | null;
-  is_verified: boolean;
-  trusted_by_mandivista: boolean;
-  featured: boolean;
-  commodities: { id: string; name: string; slug: string }[];
-  mutual_contacts: number;
+type BusinessType = { key: string; label: string; label_hi: string; count: number };
+
+type Payload = {
+  business_types: BusinessType[];
+  recommended: Business[];
+  featured: Business[];
 };
 
-type ConnectHome = {
-  business_types: { key: string; label: string; label_hi: string; icon: any; count_label: string }[];
-  recommended: BusinessCard[];
-  featured: BusinessCard[];
-};
+const compact = (value: number) =>
+  value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}K` : String(value);
 
 export default function ConnectScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const toast = useToast();
   const { t, lang } = useI18n();
 
-  const [home, setHome] = useState<ConnectHome | null>(null);
+  const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-
+  const [refreshing, setRefreshing] = useState(false);
+  const [typeKey, setTypeKey] = useState("all");
+  const [commoditySlug, setCommoditySlug] = useState("all");
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<BusinessCard[] | null>(null);
-  const [searching, setSearching] = useState(false);
 
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [states, setStates] = useState<string[]>([]);
-  const [filterState, setFilterState] = useState("");
-  const [filterType, setFilterType] = useState("");
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [requestText, setRequestText] = useState("");
-  const [sending, setSending] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setFailed(false);
     try {
-      setHome(await api<ConnectHome>("/connect/home", { auth: true }));
+      setData(await api<Payload>("/connect/home", { auth: true }));
     } catch {
       setFailed(true);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     load();
-    api<{ states: string[] }>("/reference/states")
-      .then((d) => setStates(d.states))
-      .catch(() => setStates([]));
   }, [load]);
 
-  const activeFilters = Boolean(filterState || filterType || verifiedOnly);
+  const typeChips = useMemo(() => {
+    const types = data?.business_types ?? [];
+    const total = types.reduce((sum, entry) => sum + entry.count, 0);
+    return [{ key: "all", label: t("connect.allTypes"), label_hi: "सभी", count: total }, ...types];
+  }, [data, t]);
 
-  const runSearch = useCallback(
-    async (term: string, state: string, type: string, verified: boolean) => {
-      if (!term.trim() && !state && !type && !verified) {
-        setResults(null);
-        return;
+  /** Commodity chips are built from whatever the listed businesses actually deal in. */
+  const commodityChips = useMemo(() => {
+    const seen = new Map<string, BusinessCommodity>();
+    [...(data?.recommended ?? []), ...(data?.featured ?? [])].forEach((business) =>
+      business.commodities.forEach((commodity) => {
+        if (!seen.has(commodity.slug)) seen.set(commodity.slug, commodity);
+      }),
+    );
+    return [...seen.values()].slice(0, 8);
+  }, [data]);
+
+  const matches = useCallback(
+    (business: Business) => {
+      if (typeKey !== "all") {
+        const labels = business.business_type_labels.map((entry) => entry.toLowerCase());
+        const wanted = (data?.business_types ?? []).find((entry) => entry.key === typeKey);
+        if (wanted && !labels.includes(wanted.label.toLowerCase())) return false;
       }
-      setSearching(true);
-      try {
-        const params = new URLSearchParams({ q: term.trim() });
-        if (state) params.append("state", state);
-        if (type) params.append("business_type", type);
-        if (verified) params.append("verified_only", "true");
-        const data = await api<{ count: number; results: BusinessCard[] }>(
-          `/connect/search?${params.toString()}`,
-          { auth: true },
-        );
-        setResults(data.results);
-      } catch {
-        setResults([]);
-      } finally {
-        setSearching(false);
+      if (commoditySlug !== "all") {
+        if (!business.commodities.some((commodity) => commodity.slug === commoditySlug)) return false;
       }
+      const term = query.trim().toLowerCase();
+      if (!term) return true;
+      return (
+        business.business_name.toLowerCase().includes(term) ||
+        (business.city ?? "").toLowerCase().includes(term) ||
+        (business.state ?? "").toLowerCase().includes(term) ||
+        business.commodities.some((commodity) => commodity.name.toLowerCase().includes(term))
+      );
     },
-    [],
+    [typeKey, commoditySlug, query, data],
   );
 
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      runSearch(query, filterState, filterType, verifiedOnly);
-    }, 320);
-    return () => clearTimeout(handle);
-  }, [query, filterState, filterType, verifiedOnly, runSearch]);
+  const recommended = (data?.recommended ?? []).filter(matches);
+  const featured = (data?.featured ?? []).filter(matches);
 
-  const typeOptions = useMemo(
-    () => (home?.business_types ?? []).map((bt) => ({ key: bt.key, label: bt.label, label_hi: bt.label_hi })),
-    [home],
-  );
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="connect-loading" style={styles.center}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
+      </View>
+    );
+  }
 
-  const sendRequest = async () => {
-    setSending(true);
-    try {
-      const res = await api<{ success: boolean; detail?: string }>("/help-requests", {
-        method: "POST",
-        auth: true,
-        body: { text: requestText },
-      });
-      if (res.success) {
-        setRequestOpen(false);
-        setRequestText("");
-        toast.show(t("connect.requestSent"), "success");
-      } else {
-        toast.show(res.detail ?? t("common.error"), "error");
-      }
-    } catch (e: any) {
-      toast.show(e?.message ?? t("common.error"), "error");
-    } finally {
-      setSending(false);
-    }
-  };
+  if (failed || !data) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="connect-error" style={styles.center}>
+          <Feather name="wifi-off" size={24} color={colors.error} />
+          <Text style={styles.muted}>{t("common.error")}</Text>
+          <AppButton testID="connect-retry" label={t("common.retry")} onPress={() => load()} />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
       <AppHeader />
-
-      <View style={styles.stickyBlock}>
-        <Text testID="connect-title" style={styles.title}>
-          {t("connect.title")}
-        </Text>
-
-        <View style={styles.searchRowWrap}>
-          <View style={styles.searchRow}>
-            <Feather name="search" size={18} color={colors.textMuted} />
+      <ScrollView
+        testID="connect-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.brand} />
+        }
+      >
+        <View style={styles.searchRow}>
+          <View style={styles.search}>
+            <Feather name="search" size={20} color={colors.textMuted} />
             <TextInput
               testID="connect-search-input"
               value={query}
               onChangeText={setQuery}
-              placeholder={t("connect.searchPh")}
+              placeholder={t("connect.searchPlaceholder")}
               placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
+              returnKeyType="search"
             />
-            {query ? (
-              <Pressable testID="connect-search-clear" onPress={() => setQuery("")} hitSlop={8}>
-                <Feather name="x" size={16} color={colors.textSecondary} />
-              </Pressable>
-            ) : null}
           </View>
           <Pressable
-            testID="connect-filters-button"
-            onPress={() => setFiltersOpen(true)}
-            style={[styles.filterButton, activeFilters && styles.filterButtonActive]}
+            testID="connect-filters"
+            accessibilityRole="button"
+            onPress={() => router.push("/connect/filters" as any)}
+            style={styles.filterButton}
           >
-            <Feather name="sliders" size={16} color={activeFilters ? colors.onBrand : colors.brand} />
-            <Text style={[styles.filterLabel, activeFilters && styles.filterLabelActive]}>
-              {t("connect.filters")}
-            </Text>
+            <Feather name="sliders" size={18} color={colors.brand} />
+            <Text style={styles.filterText}>{t("connect.filters")}</Text>
           </Pressable>
         </View>
-      </View>
 
-      {loading ? (
-        <View testID="connect-loading" style={styles.center}>
-          <ActivityIndicator color={colors.brand} />
-          <Text style={styles.muted}>{t("common.loading")}</Text>
+        <ChipRow
+          testID="connect-type-row"
+          icon="users"
+          items={typeChips.map((entry) => ({
+            key: entry.key,
+            label: lang === "hi" && entry.label_hi ? entry.label_hi : entry.label,
+            meta: compact(entry.count),
+          }))}
+          active={typeKey}
+          onSelect={setTypeKey}
+        />
+
+        {commodityChips.length > 0 ? (
+          <ChipRow
+            testID="connect-commodity-row"
+            icon="feather"
+            items={[
+              { key: "all", label: t("connect.allTypes") },
+              ...commodityChips.map((commodity) => ({
+                key: commodity.slug,
+                label: lang === "hi" && commodity.name_hi ? commodity.name_hi : commodity.name,
+              })),
+            ]}
+            active={commoditySlug}
+            onSelect={setCommoditySlug}
+          />
+        ) : null}
+
+        <View style={styles.listHead}>
+          <Text style={styles.listTitle}>{t("connect.businessesForYou")}</Text>
+          <Text style={styles.listCount}>
+            {recommended.length + featured.length} {t("connect.businessCount")}
+          </Text>
         </View>
-      ) : failed || !home ? (
-        <View testID="connect-error" style={styles.center}>
-          <Feather name="wifi-off" size={22} color={colors.error} />
-          <Text style={styles.muted}>{t("common.error")}</Text>
-          <AppButton testID="connect-retry" label={t("common.retry")} onPress={load} />
-        </View>
-      ) : (
-        <ScrollView
-          testID="connect-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {results !== null ? (
-            <View style={styles.section}>
-              <Text testID="connect-results-count" style={styles.resultsCount}>
-                {searching ? t("common.loading") : `${results.length} ${t("connect.results")}`}
-              </Text>
-              {results.length === 0 && !searching ? (
-                <View testID="connect-no-results" style={styles.emptyCard}>
-                  <Feather name="search" size={20} color={colors.textMuted} />
-                  <Text style={styles.emptyTitle}>{t("connect.noResults")}</Text>
-                </View>
-              ) : (
-                <View style={styles.listCard}>
-                  {results.map((item, index) => (
-                    <BusinessRow
-                      key={item.id}
-                      business={item}
-                      isLast={index === results.length - 1}
-                      onPress={() => router.push(`/business/${item.id}`)}
-                      t={t}
-                    />
-                  ))}
-                </View>
-              )}
-            </View>
-          ) : (
-            <>
-              <View style={styles.section}>
-                <RowHeader
-                  title={t("connect.findByType")}
-                  actionLabel={t("home.viewAll")}
-                  onAction={() => setFiltersOpen(true)}
-                  testID="connect-types-header"
-                />
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.hScroll}
-                  testID="business-type-row"
-                >
-                  {home.business_types.map((bt) => (
-                    <Pressable
-                      key={bt.key}
-                      testID={`connect-type-${bt.key}`}
-                      onPress={() => {
-                        setFilterType(bt.key);
-                      }}
-                      style={({ pressed }) => [styles.typeCard, pressed && styles.pressed]}
-                    >
-                      <Feather name={bt.icon} size={22} color={colors.brand} />
-                      <Text style={styles.typeName} numberOfLines={1}>
-                        {lang === "hi" ? bt.label_hi : bt.label}
-                      </Text>
-                      <Text style={styles.typeCount}>{bt.count_label}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
 
-              <View style={styles.section}>
-                <RowHeader title={t("connect.recommended")} testID="connect-recommended-header" />
-                <View style={styles.listCard}>
-                  {home.recommended.map((item, index) => (
-                    <BusinessRow
-                      key={item.id}
-                      business={item}
-                      isLast={index === home.recommended.length - 1}
-                      onPress={() => router.push(`/business/${item.id}`)}
-                      t={t}
-                    />
-                  ))}
-                </View>
-              </View>
-
-              {home.featured.length ? (
-                <View style={styles.section}>
-                  <RowHeader title={t("connect.featured")} testID="connect-featured-header" />
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.hScroll}
-                    testID="connect-featured-row"
-                  >
-                    {home.featured.map((item) => (
-                      <Pressable
-                        key={item.id}
-                        testID={`featured-${item.id}`}
-                        onPress={() => router.push(`/business/${item.id}`)}
-                        style={({ pressed }) => [styles.featuredCard, pressed && styles.pressed]}
-                      >
-                        <View style={styles.featuredTop}>
-                          <BusinessAvatar initials={item.initials} size={44} />
-                          <View style={styles.featuredBadge}>
-                            <Text style={styles.featuredBadgeText}>
-                              {t("connect.featuredBadge")}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.nameRow}>
-                          <Text style={styles.featuredName} numberOfLines={1}>
-                            {item.business_name}
-                          </Text>
-                          {item.is_verified ? <VerifiedTick size={12} /> : null}
-                        </View>
-                        <Text style={styles.featuredMeta} numberOfLines={1}>
-                          {item.business_type_labels[0]} • {item.city}
-                        </Text>
-                        <View style={styles.tagRow}>
-                          {item.commodities.slice(0, 2).map((c) => (
-                            <CommodityTag key={c.id} label={c.name} />
-                          ))}
-                        </View>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              ) : null}
-
-              <Pressable
-                testID="connect-cant-find-card"
-                onPress={() => setRequestOpen(true)}
-                style={({ pressed }) => [styles.cantFindCard, pressed && styles.pressed]}
-              >
-                <View style={styles.cantFindIcon}>
-                  <Feather name="search" size={20} color={colors.brand} />
-                </View>
-                <View style={styles.cantFindTexts}>
-                  <Text style={styles.cantFindTitle}>{t("connect.cantFindTitle")}</Text>
-                  <Text style={styles.cantFindBody}>{t("connect.cantFindBody")}</Text>
-                </View>
-                <View style={styles.findForMeButton}>
-                  <Text style={styles.findForMeText}>{t("connect.findForMe")}</Text>
-                </View>
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
-      )}
-
-      {/* Filters sheet */}
-      <Modal visible={filtersOpen} transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setFiltersOpen(false)} />
-        <View testID="connect-filters-sheet" style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{t("connect.filters")}</Text>
-          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
-            <PickerField
-              testID="filter-state-picker"
-              label={t("connect.filterLocation")}
-              placeholder={t("connect.anyState")}
-              searchPlaceholder={t("onb.location.search")}
-              value={filterState}
-              options={states}
-              onSelect={setFilterState}
-            />
-            <Text style={styles.filterSectionLabel}>{t("connect.filterType")}</Text>
-            {typeOptions.map((option) => (
-              <SelectChip
-                key={option.key}
-                testID={`filter-type-${option.key}`}
-                label={lang === "hi" ? option.label_hi : option.label}
-                selected={filterType === option.key}
-                onPress={() => setFilterType(filterType === option.key ? "" : option.key)}
+        {recommended.length === 0 && featured.length === 0 ? (
+          <View testID="connect-empty" style={[styles.card, styles.empty]}>
+            <Feather name="search" size={24} color={colors.inkFaint} />
+            <Text style={styles.emptyBody}>{t("connect.noResults")}</Text>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {recommended.map((business) => (
+              <BusinessCard
+                key={business.id}
+                business={business}
+                onPress={() => router.push(`/business/${business.id}`)}
+                mutualLabel={t("connect.mutualConnections")}
               />
             ))}
-            <SelectChip
-              testID="filter-verified-only"
-              label={t("connect.verifiedOnly")}
-              icon="shield"
-              selected={verifiedOnly}
-              onPress={() => setVerifiedOnly(!verifiedOnly)}
-            />
-          </ScrollView>
-          <View style={styles.sheetActions}>
-            <AppButton
-              testID="filter-clear"
-              label={t("connect.clear")}
-              variant="outline"
-              onPress={() => {
-                setFilterState("");
-                setFilterType("");
-                setVerifiedOnly(false);
-              }}
-              style={styles.sheetButton}
-            />
-            <AppButton
-              testID="filter-apply"
-              label={t("connect.apply")}
-              onPress={() => setFiltersOpen(false)}
-              style={styles.sheetButton}
-            />
           </View>
-        </View>
-      </Modal>
+        )}
 
-      {/* Private request sheet (PRD §20) */}
-      <Modal visible={requestOpen} transparent animationType="slide" onRequestClose={() => setRequestOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setRequestOpen(false)} />
-        <KeyboardAwareScrollView
-          style={styles.requestWrap}
-          contentContainerStyle={styles.requestInner}
-          bottomOffset={spacing.xl}
-        >
-          <View testID="connect-request-sheet" style={[styles.sheetStatic, { paddingBottom: insets.bottom + spacing.lg }]}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>{t("connect.cantFindTitle")}</Text>
-            <Text style={styles.sheetBody}>{t("connect.cantFindBody")}</Text>
-            <TextInput
-              testID="connect-request-input"
-              value={requestText}
-              onChangeText={setRequestText}
-              placeholder={t("connect.requestPh")}
-              placeholderTextColor={colors.textMuted}
-              multiline
-              style={styles.requestInput}
-            />
-            <AppButton
-              testID="connect-request-send"
-              label={t("connect.send")}
-              onPress={sendRequest}
-              loading={sending}
-              disabled={requestText.trim().length < 8}
-            />
+        {featured.length > 0 ? (
+          <View style={styles.featuredBlock}>
+            <Text style={styles.featuredHeading}>{t("connect.featured")}</Text>
+            <View style={styles.list}>
+              {featured.map((business) => (
+                <BusinessCard
+                  key={business.id}
+                  business={business}
+                  featured
+                  onPress={() => router.push(`/business/${business.id}`)}
+                  mutualLabel={t("connect.mutualConnections")}
+                />
+              ))}
+            </View>
+            <Text style={styles.featuredNote}>{t("connect.featuredNote")}</Text>
           </View>
-        </KeyboardAwareScrollView>
-      </Modal>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
-function RowHeader({
-  title,
-  actionLabel,
-  onAction,
+function ChipRow({
+  items,
+  active,
+  onSelect,
+  icon,
   testID,
 }: {
-  title: string;
-  actionLabel?: string;
-  onAction?: () => void;
+  items: { key: string; label: string; meta?: string }[];
+  active: string;
+  onSelect: (key: string) => void;
+  icon: React.ComponentProps<typeof Feather>["name"];
   testID: string;
 }) {
   return (
-    <View testID={testID} style={styles.rowHeader}>
-      <Text style={styles.rowHeaderTitle}>{title}</Text>
-      {actionLabel && onAction ? (
-        <Pressable testID={`${testID}-action`} onPress={onAction} hitSlop={8}>
-          <Text style={styles.rowHeaderAction}>{actionLabel} →</Text>
-        </Pressable>
-      ) : null}
+    <View style={styles.chipRowWrap}>
+      <View style={styles.chipLead}>
+        <Feather name={icon} size={18} color={colors.brand} />
+      </View>
+      <ScrollView
+        testID={testID}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipRow}
+      >
+        {items.map((item) => {
+          const selected = item.key === active;
+          return (
+            <Pressable
+              key={item.key}
+              testID={`${testID}-${item.key}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(item.key)}
+              style={[styles.chip, selected && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextActive]} numberOfLines={1}>
+                {item.label}
+              </Text>
+              {item.meta ? (
+                <Text style={[styles.chipMeta, selected && styles.chipTextActive]}>{item.meta}</Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
-  );
-}
-
-export function BusinessRow({
-  business,
-  onPress,
-  isLast,
-  t,
-}: {
-  business: BusinessCard;
-  onPress: () => void;
-  isLast?: boolean;
-  t: (key: any) => string;
-}) {
-  return (
-    <Pressable
-      testID={`business-row-${business.id}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.bizRow, !isLast && styles.bizRowBorder, pressed && styles.pressed]}
-    >
-      <BusinessAvatar initials={business.initials} size={52} />
-      <View style={styles.bizMeta}>
-        <View style={styles.nameRow}>
-          <Text style={styles.bizName} numberOfLines={1}>
-            {business.business_name}
-          </Text>
-          {business.is_verified ? <VerifiedTick size={12} /> : null}
-        </View>
-        <Text style={styles.bizSub} numberOfLines={1}>
-          {business.business_type_labels.join(" • ")} • {business.city}, {business.state}
-        </Text>
-        <View style={styles.tagRow}>
-          {business.commodities.slice(0, 3).map((c) => (
-            <CommodityTag key={c.id} label={c.name} />
-          ))}
-        </View>
-        <Text style={styles.mutualText} numberOfLines={1}>
-          {business.mutual_contacts > 0
-            ? `${business.mutual_contacts} ${t("connect.mutual")}`
-            : t("connect.mutualEnable")}
-        </Text>
-      </View>
-      <View style={styles.viewProfileButton}>
-        <Text style={styles.viewProfileText}>{t("connect.viewProfile")}</Text>
-      </View>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  stickyBlock: {
-    backgroundColor: colors.surfaceCard,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    gap: spacing.xs,
-  },
-  title: { fontFamily: fonts.extrabold, fontSize: 21, color: colors.text },
-  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
-  searchRowWrap: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs },
-  searchRow: {
+  content: { padding: control.screenPadding },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
+  muted: { ...type.body, color: colors.textMuted },
+
+  searchRow: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
+  search: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    height: 52,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surfaceCard,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text, padding: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
   filterButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 44,
+    height: 52,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceCard,
-  },
-  filterButtonActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  filterLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
-  filterLabelActive: { color: colors.onBrand },
-
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary, textAlign: "center" },
-  content: { paddingTop: spacing.md, gap: spacing.lg },
-  section: { gap: spacing.md },
-  pressed: { opacity: 0.88 },
-
-  rowHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
-  },
-  rowHeaderTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  rowHeaderAction: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
-
-  hScroll: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  typeCard: {
-    width: 104,
-    minHeight: 104,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  typeName: { fontFamily: fonts.semibold, fontSize: 12, color: colors.text, textAlign: "center" },
-  typeCount: { fontFamily: fonts.bold, fontSize: 13, color: colors.brand },
-
-  listCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    ...shadow.card,
-  },
-  bizRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
-  bizRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  bizMeta: { flex: 1, gap: 3 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bizName: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  bizSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
-  mutualText: { fontFamily: fonts.medium, fontSize: 11, color: colors.brand, marginTop: 2 },
-  viewProfileButton: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.brand,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-  },
-  viewProfileText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
-
-  featuredCard: {
-    width: 176,
     backgroundColor: colors.surfaceCard,
+  },
+  filterText: { ...type.label, color: colors.brand },
+
+  chipRowWrap: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md },
+  chipLead: {
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    gap: 4,
-  },
-  featuredTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  featuredBadge: {
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.sm,
-    paddingVertical: 3,
-    paddingHorizontal: 6,
-  },
-  featuredBadgeText: { fontFamily: fonts.bold, fontSize: 8, color: colors.brand, letterSpacing: 0.6 },
-  featuredName: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  featuredMeta: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-
-  cantFindCard: {
-    marginHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-  },
-  cantFindIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.brandTint,
     alignItems: "center",
     justifyContent: "center",
   },
-  cantFindTexts: { flex: 1 },
-  cantFindTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  cantFindBody: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 16, color: colors.textSecondary },
-  findForMeButton: {
-    backgroundColor: colors.brand,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-  },
-  findForMeText: { fontFamily: fonts.bold, fontSize: 12, color: colors.onBrand },
-
-  resultsCount: { paddingHorizontal: spacing.lg, fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary },
-  emptyCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surfaceCard,
+  chipRow: { gap: spacing.sm, paddingRight: spacing.xs },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    padding: spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceCard,
     alignItems: "center",
-    gap: spacing.sm,
-    ...shadow.card,
+    justifyContent: "center",
+    gap: 1,
   },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, textAlign: "center" },
+  chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  chipText: { ...type.label, fontSize: 14, color: colors.text },
+  chipTextActive: { color: colors.onBrand },
+  chipMeta: { ...type.tiny, color: colors.brand },
 
-  backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
-  sheet: {
-    backgroundColor: colors.surfaceCard,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    maxHeight: "82%",
-  },
-  sheetStatic: {
-    backgroundColor: colors.surfaceCard,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.md,
-  },
-  sheetHandle: {
-    alignSelf: "center",
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
+  listHead: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginTop: spacing.xl,
     marginBottom: spacing.md,
   },
-  sheetTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
-  sheetBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textSecondary },
-  sheetScroll: { flexGrow: 0 },
-  sheetContent: { gap: spacing.md, paddingBottom: spacing.md },
-  filterSectionLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-  sheetActions: { flexDirection: "row", gap: spacing.md, paddingTop: spacing.md },
-  sheetButton: { flex: 1 },
-  requestWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  requestInner: { justifyContent: "flex-end" },
-  requestInput: {
-    minHeight: 96,
+  listTitle: { ...type.h2, color: colors.text, flexShrink: 1 },
+  listCount: { ...type.caption, color: colors.textMuted },
+
+  list: { gap: spacing.md },
+  card: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    fontFamily: fonts.medium,
-    fontSize: 14,
-    color: colors.text,
-    textAlignVertical: "top",
+    ...shadow.card,
   },
+  pressed: { backgroundColor: colors.surface },
+  logo: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: colors.brandTint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoFeatured: { backgroundColor: colors.goldTint },
+  logoText: { ...type.h3, fontSize: 17, color: colors.brand },
+  logoTextFeatured: { color: colors.goldInk },
+
+  businessBody: { flex: 1, minWidth: 0, gap: 4 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  businessName: { ...type.h3, fontSize: 17, color: colors.text, flexShrink: 1 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  tagText: { ...type.tiny, color: colors.brand },
+  mutualRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 4 },
+  mutualText: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
+
+  featuredBlock: { marginTop: spacing.xl, gap: spacing.md },
+  featuredHeading: { ...type.h2, color: colors.text },
+  featuredNote: { ...type.caption, color: colors.textMuted },
+
+  empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
+  emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 });

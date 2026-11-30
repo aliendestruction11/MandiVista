@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
-import { BusinessRow, type BusinessCard } from "@/app/(tabs)/connect";
+import { BusinessCard, type Business } from "@/src/ui/BusinessCard";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
@@ -14,13 +14,13 @@ export default function SavedTradersScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
 
-  const [items, setItems] = useState<BusinessCard[]>([]);
+  const [items, setItems] = useState<Business[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api<{ items: BusinessCard[] }>("/saved-traders", { auth: true });
+      const data = await api<{ items: Business[] }>("/saved-traders", { auth: true });
       setItems(data.items);
     } catch {
       setItems([]);
@@ -56,14 +56,13 @@ export default function SavedTradersScreen() {
           testID="saved-traders-screen"
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
         >
-          <View style={styles.listCard}>
-            {items.map((item, index) => (
-              <BusinessRow
+          <View style={styles.list}>
+            {items.map((item) => (
+              <BusinessCard
                 key={item.id}
                 business={item}
-                isLast={index === items.length - 1}
+                mutualLabel={t("connect.mutualConnections")}
                 onPress={() => router.push(`/business/${item.id}`)}
-                t={t}
               />
             ))}
           </View>
@@ -90,6 +89,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
   content: { paddingVertical: spacing.lg },
+  list: { gap: spacing.md },
   listCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.surfaceCard,
