@@ -33,6 +33,30 @@ const shortDate = (iso?: string | null) => {
 
 type Tab = "active" | "triggered" | "paused";
 
+type AlertRow = {
+  id: string;
+  commodity_id: string;
+  commodity_name: string;
+  grade: string | null;
+  market_name: string | null;
+  direction: "above" | "below";
+  threshold: number;
+  status: Tab;
+  change_pct: number | null;
+  photo_url: string | null;
+  category: string | null;
+};
+
+type AlertsPayload = {
+  items: AlertRow[];
+  counts: Record<Tab, number>;
+  limit: number | null;
+  remaining: number | null;
+  just_triggered?: number;
+};
+
+type CommodityOption = { id: string; name: string; [key: string]: unknown };
+
 export default function AlertsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -56,8 +80,8 @@ export default function AlertsScreen() {
     setFailed(false);
     try {
       const [alerts, list] = await Promise.all([
-        api("/alerts", { auth: true }),
-        api("/commodities", { auth: true }),
+        api<AlertsPayload>("/alerts", { auth: true }),
+        api<{ items: CommodityOption[] }>("/commodities", { auth: true }),
       ]);
       setData(alerts);
       setCommodities(list.items);

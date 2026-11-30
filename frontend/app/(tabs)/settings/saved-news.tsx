@@ -11,6 +11,16 @@ import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
 
+type SavedNewsItem = {
+  id: string;
+  headline?: string;
+  headline_hi?: string | null;
+  summary?: string;
+  category?: string | null;
+  published_at?: string | null;
+  [key: string]: unknown;
+};
+
 export default function SavedNewsScreen() {
   const router = useRouter();
   const toast = useToast();
@@ -20,7 +30,7 @@ export default function SavedNewsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api("/news/saved", { auth: true });
+      const data = await api<{ items: SavedNewsItem[] }>("/news/saved", { auth: true });
       setItems(data.items);
     } catch {
       toast.show(t("common.error"), "error");

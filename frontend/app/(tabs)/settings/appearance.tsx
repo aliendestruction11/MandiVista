@@ -22,7 +22,7 @@ export default function AppearanceScreen() {
 
   const load = useCallback(async () => {
     try {
-      const prefs = await api("/profile/preferences", { auth: true });
+      const prefs = await api<{ theme?: string }>("/profile/preferences", { auth: true });
       setTheme(prefs.theme ?? "light");
     } catch {
       toast.show(t("common.error"), "error");

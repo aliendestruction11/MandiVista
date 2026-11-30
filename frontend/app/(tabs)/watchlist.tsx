@@ -32,7 +32,7 @@ export default function WatchlistScreen() {
     if (isRefresh) setRefreshing(true);
     setFailed(false);
     try {
-      const data = await api("/watchlist", { auth: true });
+      const data = await api<{ items: Record<string, any>[] }>("/watchlist", { auth: true });
       setItems(data.items);
     } catch {
       setFailed(true);

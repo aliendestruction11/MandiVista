@@ -30,7 +30,12 @@ export default function AdminIngestion() {
     try {
       const params = new URLSearchParams({ page: String(p), page_size: "10" });
       if (confidence) params.append("confidence", confidence);
-      const fresh = await api(`/admin/ingestion/pending?${params.toString()}`, { auth: true });
+      // Review rows carry parser output whose shape varies per message; the screen
+      // narrows each field at the point of use.
+      const fresh = await api<{ items: Record<string, any>[]; [key: string]: any }>(
+        `/admin/ingestion/pending?${params.toString()}`,
+        { auth: true },
+      );
       setData(fresh);
       setSelected((prev: any) => fresh.items.find((i: any) => i.id === prev?.id) ?? fresh.items[0] ?? null);
       setChecked([]);

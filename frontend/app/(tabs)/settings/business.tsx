@@ -11,6 +11,26 @@ import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
+type BusinessPayload = {
+  business_name?: string;
+  business_types?: string[];
+  city?: string;
+  state?: string;
+  address?: string;
+  business_since?: number | string | null;
+  overview?: string;
+  primary_contact_name?: string;
+  gst_number?: string;
+  iec_number?: string;
+};
+
+/** Reference endpoints return their rows under a named key or a generic `items`. */
+type ReferenceList = {
+  business_types?: { key: string; label: string }[];
+  states?: string[];
+  items?: any[];
+};
+
 export default function BusinessInformationScreen() {
   const toast = useToast();
   const { t } = useI18n();
@@ -25,9 +45,9 @@ export default function BusinessInformationScreen() {
   const load = useCallback(async () => {
     try {
       const [business, typeList, stateList] = await Promise.all([
-        api("/profile/business", { auth: true }),
-        api("/reference/business-types", { auth: false }),
-        api("/reference/states", { auth: false }),
+        api<BusinessPayload>("/profile/business", { auth: true }),
+        api<ReferenceList>("/reference/business-types", { auth: false }),
+        api<ReferenceList>("/reference/states", { auth: false }),
       ]);
       setData(business);
       setTypes(typeList.business_types ?? typeList.items ?? []);
@@ -73,7 +93,7 @@ export default function BusinessInformationScreen() {
     }
     setSaving(true);
     try {
-      const result = await api("/profile/business", {
+      const result = await api<{ gst_review_started?: boolean }>("/profile/business", {
         method: "PATCH",
         auth: true,
         body: {

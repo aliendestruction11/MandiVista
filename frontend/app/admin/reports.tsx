@@ -1,3 +1,4 @@
+import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -5,7 +6,12 @@ import { api } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
-const METRICS: { key: string; label: string; icon: string; tone?: "gold" }[] = [
+const METRICS: {
+  key: string;
+  label: string;
+  icon: keyof typeof Feather.glyphMap;
+  tone?: "gold";
+}[] = [
   { key: "messages", label: "Messages received", icon: "message-circle" },
   { key: "parsed", label: "Prices parsed", icon: "activity" },
   { key: "approved", label: "Approved & published", icon: "check-circle", tone: "gold" },

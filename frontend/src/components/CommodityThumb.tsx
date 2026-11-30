@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import React from "react";
-import { StyleSheet, Text, View, ViewStyle } from "react-native";
+import { ImageStyle, StyleSheet, Text, View, ViewStyle } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { mediaUrl } from "@/src/api/client";
@@ -60,7 +60,7 @@ export function CommodityThumb({
       <Image
         testID={testID}
         source={{ uri }}
-        style={[{ width: size, height: size, borderRadius }, style]}
+        style={[{ width: size, height: size, borderRadius }, style as ImageStyle]}
         contentFit="cover"
         transition={180}
       />

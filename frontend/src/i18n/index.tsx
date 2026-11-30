@@ -708,7 +708,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const stored = await storage.getItem(LANG_KEY, "en");
+      const stored = await storage.getItem<string>(LANG_KEY, "en");
       if (stored === "hi" || stored === "en") setLangState(stored);
     })();
   }, []);

@@ -20,7 +20,9 @@ export default function PersonalInformationScreen() {
 
   const load = useCallback(async () => {
     try {
-      const fresh = await api("/profile/personal", { auth: true });
+      const fresh = await api<{ name?: string; [key: string]: unknown }>("/profile/personal", {
+        auth: true,
+      });
       setData(fresh);
       setName(fresh.name ?? "");
     } catch {
