@@ -55,14 +55,17 @@ export function AdminShell({
     })();
   }, []);
 
-  const last = segments[segments.length - 1];
+  // expo-router types `segments` as a tuple of known route literals, so a plain
+  // includes() of a nested segment name does not narrow. Compare as strings.
+  const parts: string[] = segments as unknown as string[];
+  const last = parts[parts.length - 1];
   // Nested routes (integrations/[key]) should keep their parent highlighted.
   const active =
     last === "admin"
       ? "index"
-      : segments.includes("integrations")
+      : parts.includes("integrations")
         ? "integrations"
-        : segments.includes("businesses")
+        : parts.includes("businesses")
           ? "businesses"
           : last;
 

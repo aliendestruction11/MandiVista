@@ -48,9 +48,13 @@ export function AppHeader() {
             hitSlop={10}
             style={styles.iconButton}
           >
-            <Feather name="bell" size={21} color={colors.text} />
+            <Feather name="bell" size={23} color={colors.text} />
             {unreadNotifications > 0 ? (
-              <View testID="notification-dot" style={styles.dot} />
+              <View testID="notification-dot" style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                </Text>
+              </View>
             ) : null}
           </Pressable>
           <Pressable
@@ -59,7 +63,7 @@ export function AppHeader() {
             onPress={() => router.push("/profile")}
             hitSlop={8}
           >
-            <BusinessAvatar initials={business?.initials} size={36} />
+            <BusinessAvatar initials={business?.initials} size={42} />
           </Pressable>
         </View>
       </View>
@@ -165,18 +169,22 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  dot: {
+  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  badge: {
     position: "absolute",
-    top: 8,
-    right: 9,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.brandLight,
-    borderWidth: 1.5,
+    top: 2,
+    right: 2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: colors.error,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
     borderColor: colors.surfaceCard,
   },
+  badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.onBrand },
   backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
   sheet: {
     backgroundColor: colors.surfaceCard,
