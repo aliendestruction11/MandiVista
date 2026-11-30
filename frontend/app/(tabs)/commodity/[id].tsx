@@ -1,260 +1,740 @@
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
-import { PriceChart } from "@/src/components/PriceChart";
+import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { DeltaPill } from "@/src/ui/DeltaPill";
 
-const money = (v: number | null | undefined) =>
-  v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
-const PERIODS = ["7D", "1M", "3M", "1Y", "ALL"];
+type Tab = "overview" | "intelligence" | "guide";
+type Unit = "quintal" | "ton";
 
-export default function CommodityMarketScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+type Mandi = {
+  market_name: string;
+  state: string | null;
+  price: number | null;
+  yesterday_price: number | null;
+  change_pct: number | null;
+  arrivals: number | null;
+};
+
+type MarketPayload = {
+  id: string;
+  name: string;
+  name_hi: string | null;
+  category: string;
+  photo_url: string | null;
+  price: number | null;
+  change_pct: number | null;
+  in_watchlist: boolean;
+  period: string;
+  available_periods: string[];
+  chart: ChartPoint[];
+  mandis: Mandi[];
+  stats: {
+    period_high: number | null;
+    period_low: number | null;
+    period_average: number | null;
+    period_change_pct: number | null;
+  };
+};
+
+type Factor = {
+  key: string;
+  label: string;
+  signal: "bullish" | "bearish" | "neutral" | "unavailable";
+  detail: string;
+};
+
+type AnalysisPayload = {
+  available: boolean;
+  message?: string;
+  summary?: {
+    available: boolean;
+    headline?: string;
+    body?: string;
+    generated_at?: string;
+    source?: string;
+  };
+  factors: Factor[];
+  outlook: {
+    direction: string;
+    basis?: string;
+    observed_range?: { low: number | null; high: number | null };
+    days_of_history?: number;
+  };
+  watch_next: { key: string; label: string }[];
+  ai_commentary?: { available: boolean; reason?: string; commentary?: string };
+  disclaimer?: string;
+};
+
+type GuidePayload = {
+  about?: string;
+  botanical_name?: string;
+  family?: string;
+  origin?: string;
+  major_producers?: string[];
+  highlights?: string[];
+  quick_facts?: Record<string, string>;
+  cultivation?: Record<string, string>;
+  uses?: { title: string; detail: string }[];
+  grades?: { id: string; grade_name: string; description?: string; colour?: string }[];
+  trade_export?: { available: boolean; reason?: string; hsn_heading?: string };
+  nutrition?: { available: boolean; reason?: string };
+};
+
+const money = (value: number | null | undefined, unit: Unit = "quintal") => {
+  if (value === null || value === undefined) return "—";
+  const scaled = unit === "ton" ? value * 10 : value;
+  return `₹${Math.round(scaled).toLocaleString("en-IN")}`;
+};
+
+const titleCase = (key: string) =>
+  key.replace(/_/g, " ").replace(/^\w/, (ch) => ch.toUpperCase());
+
+export default function CommodityDetailScreen() {
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const toast = useToast();
-  const { t, p, lang } = useI18n();
+  const { t, lang } = useI18n();
 
-  const [data, setData] = useState<any>(null);
-  const [period, setPeriod] = useState("1M");
+  const [active, setActive] = useState<Tab>(
+    tab === "intelligence" || tab === "guide" ? (tab as Tab) : "overview",
+  );
+  const [period, setPeriod] = useState("3M");
+  const [unit, setUnit] = useState<Unit>("quintal");
+
+  const [market, setMarket] = useState<MarketPayload | null>(null);
+  const [analysis, setAnalysis] = useState<AnalysisPayload | null>(null);
+  const [guide, setGuide] = useState<GuidePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [showArrivals, setShowArrivals] = useState(false);
-  const [grade, setGrade] = useState(0);
 
-  const load = useCallback(async (p: string) => {
-    setLoading(true);
+  const loadMarket = useCallback(async () => {
     setFailed(false);
     try {
-      setData(await api(`/commodities/${id}/market?period=${p}`, { auth: true }));
+      setMarket(
+        await api<MarketPayload>(`/commodities/${id}/market?period=${period}`, { auth: true }),
+      );
     } catch {
       setFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, period]);
 
   useEffect(() => {
-    load(period);
-  }, [load, period]);
+    loadMarket();
+  }, [loadMarket]);
+
+  // The other two tabs fetch only once, and only if the trader opens them.
+  useEffect(() => {
+    if (active === "intelligence" && !analysis) {
+      api<AnalysisPayload>(`/commodities/${id}/analysis`, { auth: true })
+        .then(setAnalysis)
+        .catch(() => toast.show(t("common.error"), "error"));
+    }
+    if (active === "guide" && !guide) {
+      api<GuidePayload>(`/commodities/${id}/encyclopedia`, { auth: true })
+        .then(setGuide)
+        .catch(() => toast.show(t("common.error"), "error"));
+    }
+  }, [active, analysis, guide, id, t, toast]);
 
   const toggleWatch = async () => {
-    if (!data) return;
-    const method = data.in_watchlist ? "DELETE" : "POST";
-    await api(`/watchlist/${id}`, { method, auth: true });
-    setData({ ...data, in_watchlist: !data.in_watchlist });
-    toast.show(data.in_watchlist ? "Removed from watchlist" : p("Added to watchlist"), "success");
+    if (!market) return;
+    try {
+      await api(`/watchlist/${id}`, {
+        method: market.in_watchlist ? "DELETE" : "POST",
+        auth: true,
+      });
+      setMarket({ ...market, in_watchlist: !market.in_watchlist });
+    } catch (e: any) {
+      toast.show(e?.message ?? t("common.error"), "error");
+    }
   };
 
-  const up = (data?.change_pct ?? 0) >= 0;
-  const chartPoints = showArrivals ? (data?.arrivals_chart ?? []) : (data?.chart ?? []);
+  if (loading) {
+    return (
+      <View testID="commodity-loading" style={[styles.root, styles.center]}>
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
+
+  if (failed || !market) {
+    return (
+      <View testID="commodity-error" style={[styles.root, styles.center]}>
+        <Feather name="wifi-off" size={24} color={colors.error} />
+        <Text style={styles.muted}>{t("common.error")}</Text>
+        <AppButton testID="commodity-retry" label={t("common.retry")} onPress={loadMarket} />
+      </View>
+    );
+  }
+
+  const name = lang === "hi" && market.name_hi ? market.name_hi : market.name;
+  const unitLabel = unit === "ton" ? "₹/Ton" : "₹/Quintal";
 
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable testID="cm-back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/market"))} hitSlop={10} style={styles.iconButton}>
+        <Pressable
+          testID="commodity-back"
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
+          onPress={() => router.back()}
+          style={styles.iconButton}
+        >
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{(lang === "hi" && data?.name_hi ? data.name_hi : data?.name) ?? t("nav.market")}</Text>
+        <View style={styles.headerHead}>
+          <CommodityThumb
+            photoUrl={market.photo_url}
+            category={market.category}
+            name={market.name}
+            size={44}
+          />
+          <View style={styles.headerNames}>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {name}
+            </Text>
+            <Text style={styles.headerSub} numberOfLines={1}>
+              {market.category}
+              {market.name_hi ? ` · ${market.name_hi}` : ""}
+            </Text>
+          </View>
+        </View>
+        <Pressable
+          testID="commodity-bookmark"
+          accessibilityRole="button"
+          accessibilityState={{ selected: market.in_watchlist }}
+          onPress={toggleWatch}
+          style={styles.iconButton}
+        >
+          <Feather
+            name="bookmark"
+            size={22}
+            color={market.in_watchlist ? colors.brand : colors.inkFaint}
+          />
+        </Pressable>
+        <Pressable
+          testID="commodity-share"
+          accessibilityRole="button"
+          accessibilityLabel={t("common.share")}
+          onPress={() => Share.share({ message: `${market.name} — ${money(market.price)}/qtl` })}
+          style={styles.iconButton}
+        >
+          <Feather name="share-2" size={20} color={colors.text} />
+        </Pressable>
       </View>
 
-      {loading ? (
-        <View testID="cm-loading" style={styles.center}><ActivityIndicator color={colors.brand} /></View>
-      ) : failed || !data ? (
-        <View testID="cm-error" style={styles.center}>
-          <Text style={styles.muted}>{t("common.error")}</Text>
-          <AppButton testID="cm-retry" label={t("common.retry")} onPress={() => load(period)} />
-        </View>
-      ) : (
-        <ScrollView
-          testID="commodity-market-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.card}>
-            <View style={styles.identity}>
-              <CommodityThumb photoUrl={data.photo_url} category={data.category} name={data.name} size={92} rounded="card" />
-              <View style={styles.identityMeta}>
-                <Text testID="cm-name" style={styles.name}>{lang === "hi" && data.name_hi ? data.name_hi : data.name}</Text>
-                <Text style={styles.sub}>{lang === "hi" ? data.category : (data.name_hi ? `${data.name_hi} · ${data.category}` : data.category)}</Text>
-                <View style={styles.actionRow}>
-                  <Pressable testID="cm-watchlist-toggle" onPress={toggleWatch} style={[styles.chipButton, data.in_watchlist && styles.chipButtonActive]}>
-                    <Feather name="star" size={13} color={data.in_watchlist ? colors.onBrand : colors.brand} />
-                    <Text style={[styles.chipButtonText, data.in_watchlist && styles.chipButtonTextActive]}>
-                      {data.in_watchlist ? "In Watchlist" : p("Add to Watchlist")}
-                    </Text>
-                  </Pressable>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabStrip}
+        contentContainerStyle={styles.tabStripContent}
+      >
+        {(
+          [
+            ["overview", t("detail.overview")],
+            ["intelligence", t("detail.intelligence")],
+            ["guide", t("detail.guide")],
+          ] as [Tab, string][]
+        ).map(([key, title]) => (
+          <Pressable
+            key={key}
+            testID={`commodity-tab-${key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active === key }}
+            onPress={() => setActive(key)}
+            style={[styles.tab, active === key && styles.tabActive]}
+          >
+            <Text style={[styles.tabText, active === key && styles.tabTextActive]}>{title}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <ScrollView
+        testID="commodity-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {active === "overview" ? (
+          <>
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardTitle}>{t("detail.pricesArrivals")}</Text>
+                <View style={styles.unitToggle}>
+                  {(["quintal", "ton"] as Unit[]).map((option) => (
+                    <Pressable
+                      key={option}
+                      testID={`unit-${option}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: unit === option }}
+                      onPress={() => setUnit(option)}
+                      style={[styles.unitChip, unit === option && styles.unitChipActive]}
+                    >
+                      <Text
+                        style={[styles.unitText, unit === option && styles.unitTextActive]}
+                      >
+                        {option === "ton" ? "₹/Ton" : "₹/Quintal"}
+                      </Text>
+                    </Pressable>
+                  ))}
                 </View>
               </View>
-            </View>
-          </View>
 
-          <View testID="cm-price-card" style={styles.card}>
-            <Text style={styles.kicker}>{p("Current Price (reference mandi)")}</Text>
-            <Text testID="cm-price" style={styles.price}>{money(data.price)} <Text style={styles.unit}>/qtl</Text></Text>
-            <Text style={[styles.change, { color: up ? colors.priceUp : colors.priceDown }]}>
-              {up ? "+" : ""}{data.change} ({data.change_pct}%)
-            </Text>
-            <Text style={styles.stamp}>Last update: {data.last_updated ?? "—"}</Text>
-
-            <View style={styles.periodRow}>
-              {PERIODS.map((p) => (
-                <Pressable key={p} testID={`cm-period-${p}`} onPress={() => setPeriod(p)} style={[styles.periodChip, period === p && styles.periodChipActive]}>
-                  <Text style={[styles.periodText, period === p && styles.periodTextActive]}>{p}</Text>
-                </Pressable>
+              <View style={styles.tableHead}>
+                <Text style={[styles.th, styles.colMarket]}>{t("detail.market")}</Text>
+                <Text style={[styles.th, styles.colNum]}>{t("detail.yesterday")}</Text>
+                <Text style={[styles.th, styles.colNum]}>{t("detail.today")}</Text>
+                <Text style={[styles.th, styles.colNum]}>{t("detail.arrivalsToday")}</Text>
+              </View>
+              {market.mandis.map((mandi) => (
+                <View key={mandi.market_name} testID={`mandi-${mandi.market_name}`} style={styles.tr}>
+                  <View style={styles.colMarket}>
+                    <Text style={styles.tdMarket} numberOfLines={1}>
+                      {mandi.market_name}
+                    </Text>
+                    {mandi.state ? (
+                      <Text style={styles.tdState} numberOfLines={1}>
+                        {mandi.state}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.td, styles.colNum, styles.tdMuted]}>
+                    {money(mandi.yesterday_price, unit)}
+                  </Text>
+                  <View style={styles.colNum}>
+                    <Text style={styles.tdStrong}>{money(mandi.price, unit)}</Text>
+                    <DeltaPill changePct={mandi.change_pct} size="sm" />
+                  </View>
+                  <Text style={[styles.td, styles.colNum]}>
+                    {mandi.arrivals === null ? "—" : `${Math.round(mandi.arrivals).toLocaleString("en-IN")}`}
+                  </Text>
+                </View>
               ))}
             </View>
 
-            <PriceChart
-              points={chartPoints}
-              valueKey={showArrivals ? "arrivals" : "price"}
-              width={318}
-              height={170}
-              positive={showArrivals ? true : up}
-              testID="cm-chart"
-            />
-            <Pressable testID="cm-arrivals-toggle" onPress={() => setShowArrivals(!showArrivals)} hitSlop={8}>
-              <Text style={styles.link}>{showArrivals ? "Show price chart" : p("Show arrivals chart")} →</Text>
-            </Pressable>
-
-            <View style={styles.statGrid}>
-              <Stat label={p("Day High")} value={money(data.stats.day_high)} />
-              <Stat label={p("Day Low")} value={money(data.stats.day_low)} />
-              <Stat label={p("Period High")} value={money(data.stats.period_high)} />
-              <Stat label={p("Period Low")} value={money(data.stats.period_low)} />
-              <Stat label={p("Prev Close")} value={money(data.stats.prev_close)} />
-              <Stat label={p("Observations")} value={String(data.stats.observations)} />
-            </View>
-          </View>
-
-          <View testID="cm-arrivals-card" style={styles.card}>
-            <Text style={styles.cardTitle}>{p("Arrivals")}</Text>
-            <Text style={styles.big}>{Math.round(data.arrivals.today ?? 0).toLocaleString("en-IN")} <Text style={styles.unit}>bags</Text></Text>
-            <Text style={styles.sub}>Yesterday: {Math.round(data.arrivals.yesterday ?? 0).toLocaleString("en-IN")} bags</Text>
-          </View>
-
-          <View testID="cm-mandis-card" style={styles.card}>
-            <Text style={styles.cardTitle}>{p("Major Mandi Prices")}</Text>
-            {data.mandis.map((m: any) => (
-              <View key={m.market_name} style={styles.mandiRow}>
-                <Text style={styles.mandiName}>{m.market_name} ({m.state})</Text>
-                <Text style={styles.mandiPrice}>{money(m.price)}</Text>
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardTitle}>{t("detail.priceHistory")}</Text>
+                <Text style={styles.cardUnit}>{unitLabel}</Text>
               </View>
-            ))}
-            <Pressable testID="cm-view-all-mandis" onPress={() => router.push(`/mandis/${id}`)} hitSlop={8}>
-              <Text style={styles.link}>{p("Major Mandi Prices")} →</Text>
-            </Pressable>
-            {data.mandis.length < 2 ? (
-              <Text style={styles.note}>Only one mandi is reporting for this commodity right now. More appear as additional sources connect.</Text>
-            ) : null}
-          </View>
-
-          {data.grades.length ? (
-            <View testID="cm-grades-card" style={styles.card}>
-              <Text style={styles.cardTitle}>{p("Grades & Quality")}</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gradeRow} testID="cm-grade-chips">
-                {data.grades.map((g: any, i: number) => (
-                  <Pressable key={g.id} testID={`cm-grade-${i}`} onPress={() => setGrade(i)} style={[styles.periodChip, grade === i && styles.periodChipActive]}>
-                    <Text style={[styles.periodText, grade === i && styles.periodTextActive]}>{g.grade_name}</Text>
+              <View style={styles.periodRow}>
+                {market.available_periods.map((option) => (
+                  <Pressable
+                    key={option}
+                    testID={`period-${option}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: option === market.period }}
+                    onPress={() => setPeriod(option)}
+                    style={[styles.period, option === market.period && styles.periodActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.periodText,
+                        option === market.period && styles.periodTextActive,
+                      ]}
+                    >
+                      {option}
+                    </Text>
                   </Pressable>
                 ))}
-              </ScrollView>
-              <Text style={styles.body}>{data.grades[grade]?.description}</Text>
-              <Text style={styles.sub}>Colour: {data.grades[grade]?.colour ?? "—"}</Text>
-              <Text style={styles.note}>Grade-wise prices appear once graded observations are ingested.</Text>
+              </View>
+              <PriceChart
+                testID="commodity-chart"
+                points={market.chart}
+                valueKey="price"
+                positive={(market.stats.period_change_pct ?? 0) >= 0}
+              />
+              <View style={styles.statRow}>
+                <Stat label={`${t("detail.highest")} (${market.period})`} value={money(market.stats.period_high, unit)} />
+                <Stat label={`${t("detail.lowest")} (${market.period})`} value={money(market.stats.period_low, unit)} />
+                <Stat label={`${t("detail.average")} (${market.period})`} value={money(market.stats.period_average, unit)} />
+                <Stat
+                  label={`${t("detail.change")} (${market.period})`}
+                  value={
+                    market.stats.period_change_pct === null
+                      ? "—"
+                      : `${market.stats.period_change_pct > 0 ? "+" : "−"}${Math.abs(
+                          market.stats.period_change_pct,
+                        ).toFixed(2)}%`
+                  }
+                  tone={
+                    market.stats.period_change_pct === null
+                      ? undefined
+                      : market.stats.period_change_pct >= 0
+                        ? "up"
+                        : "down"
+                  }
+                />
+              </View>
             </View>
-          ) : null}
 
-          <View testID="cm-export-card" style={styles.card}>
-            <Text style={styles.cardTitle}>{p("Export Snapshot")}</Text>
-            <Text style={styles.note}>{data.export_snapshot.reason}. Connect a TRADESTAT / DGCI&S feed to enable this section.</Text>
-            <Pressable testID="cm-open-export" onPress={() => router.push(`/mandis/${id}`)} hitSlop={8}>
-              <Text style={styles.link}>{p("Export Snapshot")} →</Text>
-            </Pressable>
-          </View>
+            <BrokerageBanner commodity={name} />
+          </>
+        ) : null}
 
-          <View testID="cm-summary-card" style={[styles.card, styles.summaryCard]}>
-            <View style={styles.rowGap}>
-              <Feather name="zap" size={16} color={colors.brand} />
-              <Text style={styles.cardTitle}>{t("home.aiSummary")}</Text>
-            </View>
-            <Text style={styles.body}>{data.summary.body}</Text>
-            <AppButton testID="cm-analysis-cta" label={p("Read Full Analysis")} variant="outline" trailingIcon="arrow-right" onPress={() => router.push(`/analysis/${id}`)} />
-          </View>
+        {active === "intelligence" ? (
+          !analysis ? (
+            <ActivityIndicator color={colors.brand} style={styles.tabLoading} />
+          ) : (
+            <>
+              <View
+                style={[
+                  styles.card,
+                  styles.outlookCard,
+                  analysis.outlook.direction === "bearish" && styles.outlookCardDown,
+                  analysis.outlook.direction === "neutral" && styles.outlookCardFlat,
+                ]}
+              >
+                <Text style={styles.cardTitle}>{t("detail.marketOutlook")}</Text>
+                <Text
+                  style={[
+                    styles.outlookDirection,
+                    analysis.outlook.direction === "bearish" && { color: colors.downInk },
+                    analysis.outlook.direction === "neutral" && { color: colors.goldInk },
+                    analysis.outlook.direction === "unavailable" && { color: colors.textMuted },
+                  ]}
+                >
+                  {t(`trend.${analysis.outlook.direction}` as any)}
+                </Text>
+                {analysis.summary?.body ? (
+                  <Text style={styles.outlookBody}>{analysis.summary.body}</Text>
+                ) : null}
+                {analysis.outlook.basis ? (
+                  <Text style={styles.provenance}>{analysis.outlook.basis}</Text>
+                ) : null}
+              </View>
 
-          {data.news.length ? (
-            <View testID="cm-news-card" style={styles.card}>
-              <Text style={styles.cardTitle}>{p("Market News")}</Text>
-              {data.news.map((n: any) => (
-                <Text key={n.id} style={styles.newsHeadline}>• {lang === "hi" && n.headline_hi ? n.headline_hi : n.headline}</Text>
-              ))}
-            </View>
-          ) : null}
-        </ScrollView>
-      )}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t("detail.keyFactors")}</Text>
+                {analysis.factors.map((factor) => (
+                  <View key={factor.key} testID={`factor-${factor.key}`} style={styles.factorRow}>
+                    <View style={styles.factorBody}>
+                      <Text style={styles.factorLabel}>{factor.label}</Text>
+                      <Text style={styles.factorDetail}>{factor.detail}</Text>
+                    </View>
+                    <SignalPill signal={factor.signal} t={t} />
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t("detail.priceForecast")}</Text>
+                <View style={styles.notice}>
+                  <Feather name="info" size={18} color={colors.textMuted} />
+                  <Text style={styles.noticeText}>{t("detail.forecastUnavailable")}</Text>
+                </View>
+              </View>
+
+              {analysis.watch_next.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.risks")}</Text>
+                  {analysis.watch_next.map((item) => (
+                    <View key={item.key} style={styles.bulletRow}>
+                      <View style={styles.bullet} />
+                      <Text style={styles.bulletText}>{item.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {analysis.disclaimer ? (
+                <Text style={styles.disclaimer}>{analysis.disclaimer}</Text>
+              ) : null}
+
+              <BrokerageBanner commodity={name} />
+            </>
+          )
+        ) : null}
+
+        {active === "guide" ? (
+          !guide ? (
+            <ActivityIndicator color={colors.brand} style={styles.tabLoading} />
+          ) : (
+            <>
+              {guide.about ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.about")}</Text>
+                  <Text style={styles.bodyText}>{guide.about}</Text>
+                  {guide.botanical_name ? (
+                    <Text style={styles.provenance}>
+                      {guide.botanical_name}
+                      {guide.family ? ` · ${guide.family}` : ""}
+                      {guide.origin ? ` · ${guide.origin}` : ""}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {guide.quick_facts && Object.keys(guide.quick_facts).length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.quickFacts")}</Text>
+                  {Object.entries(guide.quick_facts).map(([key, value]) => (
+                    <View key={key} style={styles.factRow}>
+                      <Text style={styles.factKey}>{titleCase(key)}</Text>
+                      <Text style={styles.factValue}>{String(value)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {guide.grades && guide.grades.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.varieties")}</Text>
+                  {guide.grades.map((grade) => (
+                    <View key={grade.id} style={styles.gradeRow}>
+                      <Text style={styles.gradeName}>{grade.grade_name}</Text>
+                      {grade.description ? (
+                        <Text style={styles.factorDetail}>{grade.description}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {guide.cultivation && Object.keys(guide.cultivation).length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.cultivation")}</Text>
+                  {Object.entries(guide.cultivation).map(([key, value]) => (
+                    <View key={key} style={styles.factRow}>
+                      <Text style={styles.factKey}>{titleCase(key)}</Text>
+                      <Text style={styles.factValue}>{String(value)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {guide.uses && guide.uses.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>{t("detail.usesTitle")}</Text>
+                  {guide.uses.map((use) => (
+                    <View key={use.title} style={styles.gradeRow}>
+                      <Text style={styles.gradeName}>{use.title}</Text>
+                      <Text style={styles.factorDetail}>{use.detail}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t("detail.tradeExport")}</Text>
+                <View style={styles.notice}>
+                  <Feather name="info" size={18} color={colors.textMuted} />
+                  <Text style={styles.noticeText}>
+                    {guide.trade_export?.reason ?? t("detail.notConnected")}
+                  </Text>
+                </View>
+              </View>
+            </>
+          )
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "up" | "down";
+}) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.statValue,
+          tone === "up" && { color: colors.upInk },
+          tone === "down" && { color: colors.downInk },
+        ]}
+      >
+        {value}
+      </Text>
     </View>
+  );
+}
+
+function SignalPill({ signal, t }: { signal: Factor["signal"]; t: (key: any) => string }) {
+  const map = {
+    bullish: { label: t("detail.supportive"), bg: colors.upTint, fg: colors.upInk },
+    bearish: { label: t("detail.negative"), bg: colors.downTint, fg: colors.downInk },
+    neutral: { label: t("detail.neutral"), bg: colors.surfaceMuted, fg: colors.textSecondary },
+    unavailable: { label: t("detail.unavailable"), bg: colors.surfaceMuted, fg: colors.textMuted },
+  }[signal];
+  return (
+    <View style={[styles.signal, { backgroundColor: map.bg }]}>
+      <Text style={[styles.signalText, { color: map.fg }]}>{map.label}</Text>
+    </View>
+  );
+}
+
+function BrokerageBanner({ commodity }: { commodity: string }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  return (
+    <Pressable
+      testID="brokerage-banner"
+      accessibilityRole="button"
+      onPress={() => router.push("/connect")}
+      style={styles.brokerage}
+    >
+      <View style={styles.brokerageIcon}>
+        <Feather name="users" size={20} color={colors.brand} />
+      </View>
+      <View style={styles.brokerageBody}>
+        <Text style={styles.brokerageKicker}>{t("detail.brokerageKicker")}</Text>
+        <Text style={styles.brokerageTitle}>{t("detail.brokerageTitle")}</Text>
+        <Text style={styles.brokerageText}>{t("detail.brokerageBody")}</Text>
+      </View>
+      <Feather name="chevron-right" size={20} color={colors.brand} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceCard, borderBottomWidth: 1, borderBottomColor: colors.divider, paddingBottom: spacing.md, paddingHorizontal: spacing.sm },
+  center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
+  muted: { ...type.body, color: colors.textMuted },
+
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.surfaceCard,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  card: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm, ...shadow.card },
-  identity: { flexDirection: "row", gap: spacing.md },
-  identityMeta: { flex: 1, gap: 4 },
-  name: { fontFamily: fonts.bold, fontSize: 21, color: colors.text },
-  sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary, textTransform: "capitalize" },
-  actionRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  chipButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.brand, borderRadius: radius.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  chipButtonActive: { backgroundColor: colors.brand },
-  chipButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.brand },
-  chipButtonTextActive: { color: colors.onBrand },
-  kicker: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
-  price: { fontFamily: fonts.extrabold, fontSize: 30, color: colors.text },
-  unit: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
-  change: { fontFamily: fonts.bold, fontSize: 15 },
-  stamp: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  periodRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm, flexWrap: "wrap" },
-  gradeRow: { gap: spacing.sm },
-  periodChip: { flexShrink: 0, height: 34, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
-  periodChipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  periodText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  headerHead: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  headerNames: { flex: 1, minWidth: 0 },
+  headerName: { ...type.h3, fontSize: 18, color: colors.text },
+  headerSub: { ...type.caption, color: colors.textMuted, textTransform: "capitalize" },
+
+  tabStrip: { flexGrow: 0, backgroundColor: colors.surfaceCard },
+  tabStripContent: { gap: spacing.sm, paddingHorizontal: control.screenPadding, paddingBottom: spacing.md },
+  tab: {
+    height: 42,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabActive: { backgroundColor: colors.brand },
+  tabText: { ...type.label, color: colors.textSecondary },
+  tabTextActive: { color: colors.onBrand },
+  tabLoading: { marginTop: spacing.xxl },
+
+  content: { padding: control.screenPadding, gap: spacing.md },
+  card: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadow.card,
+  },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  cardTitle: { ...type.h2, fontSize: 18, color: colors.text, flexShrink: 1 },
+  cardUnit: { ...type.caption, color: colors.textMuted },
+
+  unitToggle: { flexDirection: "row", backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, padding: 3, flexShrink: 0 },
+  unitChip: { paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill },
+  unitChipActive: { backgroundColor: colors.brand },
+  unitText: { ...type.tiny, color: colors.textSecondary },
+  unitTextActive: { color: colors.onBrand },
+
+  tableHead: { flexDirection: "row", gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  th: { ...type.tiny, color: colors.textMuted },
+  tr: { flexDirection: "row", gap: spacing.sm, alignItems: "center", paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  colMarket: { flex: 1.4, minWidth: 0 },
+  colNum: { flex: 1, minWidth: 0, alignItems: "flex-end" },
+  td: { ...type.numSm, fontSize: 14, color: colors.text },
+  tdMuted: { color: colors.textMuted },
+  tdStrong: { ...type.numSm, fontSize: 15, color: colors.text },
+  tdMarket: { ...type.label, color: colors.text },
+  tdState: { ...type.tiny, color: colors.textMuted },
+
+  periodRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+  period: { minWidth: 46, height: 36, paddingHorizontal: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" },
+  periodActive: { backgroundColor: colors.brand },
+  periodText: { ...type.label, fontSize: 13, color: colors.textSecondary },
   periodTextActive: { color: colors.onBrand },
-  link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
-  statGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, marginTop: spacing.sm },
-  stat: { width: "29%" },
-  statLabel: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  statValue: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  big: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.text },
-  mandiRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  mandiName: { fontFamily: fonts.medium, fontSize: 13, color: colors.text },
-  mandiPrice: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  note: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 17, color: colors.textMuted },
-  summaryCard: { backgroundColor: colors.brandTint },
-  rowGap: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.text },
-  newsHeadline: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.text },
+
+  statRow: { flexDirection: "row", gap: 6 },
+  stat: { flex: 1, minWidth: 0, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: 6, gap: 2 },
+  statLabel: { ...type.tiny, fontSize: 10, color: colors.textMuted },
+  statValue: { ...type.numSm, fontSize: 13, color: colors.text },
+
+  outlookCard: { backgroundColor: colors.upTint, borderColor: "#CDE9DA" },
+  outlookCardDown: { backgroundColor: colors.downTint, borderColor: "#F6D4D4" },
+  outlookCardFlat: { backgroundColor: colors.goldTint, borderColor: "#F0DFB4" },
+  outlookDirection: { ...type.display, fontSize: 30, color: colors.brand, textTransform: "capitalize" },
+  outlookBody: { ...type.body, color: colors.text },
+  provenance: { ...type.caption, color: colors.textMuted },
+
+  factorRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
+  factorBody: { flex: 1, minWidth: 0, gap: 2 },
+  factorLabel: { ...type.h3, fontSize: 16, color: colors.text },
+  factorDetail: { ...type.caption, color: colors.textSecondary },
+  signal: { borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  signalText: { ...type.tiny },
+
+  notice: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md },
+  noticeText: { ...type.caption, color: colors.textSecondary, flex: 1 },
+
+  bulletRow: { flexDirection: "row", gap: spacing.md, alignItems: "center", paddingVertical: 6 },
+  bullet: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.downInk },
+  bulletText: { ...type.body, color: colors.text, flex: 1 },
+  disclaimer: { ...type.caption, color: colors.textMuted },
+
+  bodyText: { ...type.body, color: colors.text },
+  factRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.divider },
+  factKey: { ...type.caption, color: colors.textMuted, flex: 1 },
+  factValue: { ...type.label, color: colors.text, flex: 1.3, textAlign: "right" },
+  gradeRow: { gap: 2, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
+  gradeName: { ...type.h3, fontSize: 16, color: colors.text },
+
+  brokerage: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.brandTint,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  brokerageIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surfaceCard, alignItems: "center", justifyContent: "center" },
+  brokerageBody: { flex: 1, minWidth: 0, gap: 1 },
+  brokerageKicker: { ...type.tiny, fontSize: 11, color: colors.brand, letterSpacing: 0.6 },
+  brokerageTitle: { ...type.h3, fontSize: 17, color: colors.text },
+  brokerageText: { ...type.caption, color: colors.textSecondary },
 });

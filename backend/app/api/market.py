@@ -121,30 +121,53 @@ async def commodity_market(
     ]
 
     # Two views of the same history: one representative row per day for the price
-    # figures, and every mandi row for the mandi list.
+    # figures, and every mandi row for the per-mandi table.
     raw = await observations(db, commodity_id, days=400)
     series = daily_series(raw, (commodity.get("encyclopedia") or {}).get("reference_market"))
     prices = [d["modal_price"] for d in series if d.get("modal_price") is not None]
     latest = series[-1] if series else None
 
-    # Mandi rows: whatever markets are actually reporting — never padded out.
-    mandis: list[dict] = []
-    seen: set[str] = set()
-    for d in reversed(raw):
+    # Per mandi: today's price beside yesterday's, so the table can show a change.
+    by_market: dict[str, list[dict]] = {}
+    for d in raw:
         name = d.get("market_name")
-        if name and name not in seen:
-            seen.add(name)
-            mandis.append(
-                {
-                    "market_name": name,
-                    "state": d.get("state"),
-                    "price": d.get("modal_price"),
-                    "min_price": d.get("min_price"),
-                    "max_price": d.get("max_price"),
-                    "direction": d.get("direction"),
-                    "observed_on": d.get("observed_on"),
-                }
+        if name and d.get("modal_price") is not None:
+            by_market.setdefault(name, []).append(d)
+
+    mandis: list[dict] = []
+    for name, rows in by_market.items():
+        rows.sort(key=lambda d: d.get("observed_on") or "")
+        today_row = rows[-1]
+        previous = rows[-2] if len(rows) > 1 else None
+        change_pct = None
+        if previous and previous.get("modal_price"):
+            change_pct = round(
+                (today_row["modal_price"] - previous["modal_price"]) / previous["modal_price"] * 100,
+                2,
             )
+        mandis.append(
+            {
+                "market_name": name,
+                "state": today_row.get("state"),
+                "price": today_row.get("modal_price"),
+                "yesterday_price": previous.get("modal_price") if previous else None,
+                "change_pct": change_pct,
+                "arrivals": today_row.get("arrivals"),
+                "min_price": today_row.get("min_price"),
+                "max_price": today_row.get("max_price"),
+                "direction": today_row.get("direction"),
+                "observed_on": today_row.get("observed_on"),
+            }
+        )
+    mandis.sort(key=lambda m: -(m.get("arrivals") or 0))
+
+    # Stats describe the SELECTED period, which is what the screen labels them with.
+    period_prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]
+    period_change_pct = (
+        round((period_prices[-1] - period_prices[0]) / period_prices[0] * 100, 2)
+        if len(period_prices) > 1 and period_prices[0]
+        else None
+    )
 
     grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
 
@@ -161,8 +184,10 @@ async def commodity_market(
         "stats": {
             "day_high": latest.get("max_price") if latest else None,
             "day_low": latest.get("min_price") if latest else None,
-            "period_high": round(max(prices), 2) if prices else None,
-            "period_low": round(min(prices), 2) if prices else None,
+            "period_high": round(max(period_prices), 2) if period_prices else None,
+            "period_low": round(min(period_prices), 2) if period_prices else None,
+            "period_average": round(sum(period_prices) / len(period_prices), 2) if period_prices else None,
+            "period_change_pct": period_change_pct,
             "prev_close": round(prices[-2], 2) if len(prices) > 1 else None,
             "observations": len(prices),
         },

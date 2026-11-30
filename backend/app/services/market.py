@@ -225,6 +225,26 @@ def market_summary(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
             "source": "observations",
         }
 
+    # A single commodity needs its own sentence: with one row, "firmest" and "weakest"
+    # are the same commodity, which reads as both leading the gains and under pressure.
+    if len(tradeable) == 1:
+        only = tradeable[0]
+        pct = only["change_pct"]
+        direction = "firmer" if pct > 0 else "softer" if pct < 0 else "unchanged"
+        body = (
+            f"{only['name']} is {direction} at ₹{only['price']:,.0f} ({pct:+.2f}%)"
+            f"{' in ' + only['market_name'] if only.get('market_name') else ''}."
+        )
+        if only.get("arrivals"):
+            body += f" Arrivals stand near {only['arrivals']:,.0f} bags."
+        return {
+            "available": True,
+            "headline": f"{only['name']} is {direction} today",
+            "body": body,
+            "generated_at": datetime.now(timezone.utc),
+            "source": "observations",
+        }
+
     up = [s for s in tradeable if s["change_pct"] > 0]
     down = [s for s in tradeable if s["change_pct"] < 0]
     firmest = max(tradeable, key=lambda s: s["change_pct"])
