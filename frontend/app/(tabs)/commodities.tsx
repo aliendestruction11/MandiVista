@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,36 +15,75 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
+import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { DeltaPill } from "@/src/ui/DeltaPill";
 
-const money = (v: number | null | undefined) =>
-  v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
+type TopMarket = { market_name: string; state: string | null; price: number | null };
+
+type Item = {
+  id: string;
+  slug: string;
+  name: string;
+  name_hi: string | null;
+  category: string;
+  photo_url: string | null;
+  price: number | null;
+  change_pct: number | null;
+  sparkline: number[];
+  top_markets: TopMarket[];
+  in_watchlist?: boolean;
+};
+
+type Category = { key: string; label: string; count: number };
+
+type Payload = {
+  watchlist: Item[];
+  items: Item[];
+  categories: Category[];
+  total: number;
+};
+
+const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Feather>["name"]> = {
+  all: "grid",
+  spices: "feather",
+  oilseeds: "droplet",
+  pulses: "circle",
+  grains: "sun",
+  cotton: "cloud",
+};
+
+/** Mockup order (design-references/07-commodities.png); anything unlisted follows. */
+const CATEGORY_ORDER = ["all", "spices", "oilseeds", "pulses", "grains", "cotton"];
+
+const money = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? "—"
+    : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
 export default function CommoditiesScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const toast = useToast();
-  const { t, p, lang } = useI18n();
+  const { t, lang } = useI18n();
 
-  const [data, setData] = useState<any>(null);
-  const [category, setCategory] = useState("all");
-  const [query, setQuery] = useState("");
+  const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
 
-  const load = useCallback(async (cat: string, q: string, isRefresh = false) => {
+  const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setFailed(false);
     try {
-      const params = new URLSearchParams({ category: cat });
-      if (q.trim()) params.append("q", q.trim());
-      setData(await api(`/commodities?${params.toString()}`, { auth: true }));
+      setData(await api<Payload>("/commodities", { auth: true }));
     } catch {
       setFailed(true);
     } finally {
@@ -54,387 +93,341 @@ export default function CommoditiesScreen() {
   }, []);
 
   useEffect(() => {
-    const handle = setTimeout(() => load(category, query), query ? 300 : 0);
-    return () => clearTimeout(handle);
-  }, [load, category, query]);
+    load();
+  }, [load]);
 
-  const toggleWatch = async (item: any) => {
-    const next = !item.in_watchlist;
+  const label = (item: Item) => (lang === "hi" && item.name_hi ? item.name_hi : item.name);
+
+  const categories = useMemo(() => {
+    const rank = (key: string) => {
+      const index = CATEGORY_ORDER.indexOf(key);
+      return index === -1 ? CATEGORY_ORDER.length : index;
+    };
+    return [...(data?.categories ?? [])].sort((a, b) => rank(a.key) - rank(b.key));
+  }, [data]);
+
+  const watchedIds = useMemo(
+    () => new Set((data?.watchlist ?? []).map((item) => item.id)),
+    [data],
+  );
+
+  /** Filtering stays on the client: the full list is 18 rows and already loaded. */
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return (data?.items ?? []).filter((item) => {
+      if (category !== "all" && item.category !== category) return false;
+      if (!term) return true;
+      return (
+        item.name.toLowerCase().includes(term) ||
+        (item.name_hi ?? "").toLowerCase().includes(term) ||
+        item.slug.includes(term)
+      );
+    });
+  }, [data, category, query]);
+
+  const toggleWatch = async (item: Item) => {
+    const watched = watchedIds.has(item.id);
     try {
-      await api(`/watchlist/${item.id}`, { method: next ? "POST" : "DELETE", auth: true });
+      await api(`/watchlist/${item.id}`, { method: watched ? "DELETE" : "POST", auth: true });
       toast.show(
-        next ? `${item.name} added to watchlist` : `${item.name} removed from watchlist`,
+        `${label(item)} ${watched ? t("commodities.removed") : t("home.addedToWatchlist")}`,
         "success",
       );
-      load(category, query, true);
-    } catch {
-      toast.show(t("common.error"), "error");
+      load(true);
+    } catch (e: any) {
+      toast.show(e?.message ?? t("common.error"), "error");
     }
   };
 
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="commodities-loading" style={styles.center}>
+          <ActivityIndicator color={colors.brand} />
+          <Text style={styles.muted}>{t("common.loading")}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (failed || !data) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="commodities-error" style={styles.center}>
+          <Feather name="wifi-off" size={24} color={colors.error} />
+          <Text style={styles.muted}>{t("common.error")}</Text>
+          <AppButton testID="commodities-retry" label={t("common.retry")} onPress={() => load()} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerTexts}>
-            <Text testID="commodities-title" style={styles.title}>{t("nav.commodities")}</Text>
-            <Text style={styles.subtitle}>{p("Explore, analyse and track major commodities")}</Text>
-          </View>
-          <Pressable
-            testID="commodities-notifications"
-            onPress={() => router.push("/notifications?from=commodities")}
-            hitSlop={10}
-          >
-            <Feather name="bell" size={21} color={colors.text} />
-          </Pressable>
-        </View>
+      <AppHeader />
+      <ScrollView
+        testID="commodities-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={colors.brand}
+          />
+        }
+      >
+        <Text testID="commodities-title" style={styles.title}>
+          {t("nav.commodities")}
+        </Text>
+        <Text style={styles.subtitle}>{t("commodities.subtitle")}</Text>
 
-        <View style={styles.searchRow}>
-          <Feather name="search" size={18} color={colors.textMuted} />
+        <View style={styles.search}>
+          <Feather name="search" size={20} color={colors.textMuted} />
           <TextInput
             testID="commodities-search-input"
             value={query}
             onChangeText={setQuery}
-            placeholder={p("Search commodities…")}
+            placeholder={t("commodities.searchPlaceholder")}
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
           />
           {query ? (
-            <Pressable testID="commodities-search-clear" onPress={() => setQuery("")} hitSlop={8}>
-              <Feather name="x" size={16} color={colors.textSecondary} />
+            <Pressable
+              testID="commodities-search-clear"
+              accessibilityRole="button"
+              accessibilityLabel={t("common.clear")}
+              onPress={() => setQuery("")}
+              hitSlop={10}
+            >
+              <Feather name="x" size={20} color={colors.textMuted} />
             </Pressable>
           ) : null}
         </View>
 
-        {data ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-            testID="commodities-category-row"
-          >
-            {data.categories.map((c: any) => {
-              const active = c.key === category;
+        <ScrollView
+          testID="commodities-category-row"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          {categories.map((entry) => {
+            const active = entry.key === category;
+            return (
+              <Pressable
+                key={entry.key}
+                testID={`commodities-category-${entry.key}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setCategory(entry.key)}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Feather
+                  name={CATEGORY_ICON[entry.key] ?? "circle"}
+                  size={15}
+                  color={active ? colors.onBrand : colors.brand}
+                />
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {entry.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {visible.length === 0 ? (
+          <View testID="commodities-empty" style={[styles.card, styles.empty]}>
+            <Feather name="search" size={24} color={colors.inkFaint} />
+            <Text style={styles.emptyBody}>{t("commodities.noResults")}</Text>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {visible.map((item) => {
+              const watched = watchedIds.has(item.id);
               return (
                 <Pressable
-                  key={c.key}
-                  testID={`commodities-category-${c.key}`}
-                  onPress={() => setCategory(c.key)}
-                  style={[styles.chip, active && styles.chipActive]}
+                  key={item.id}
+                  testID={`commodity-${item.slug}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/commodity/${item.id}`)}
+                  style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {c.label} ({c.count})
-                  </Text>
+                  <View style={styles.rowTop}>
+                    <CommodityThumb
+                      photoUrl={item.photo_url}
+                      category={item.category}
+                      name={item.name}
+                      size={52}
+                    />
+                    <View style={styles.rowNames}>
+                      <Text style={styles.name} numberOfLines={1}>
+                        {label(item)}
+                      </Text>
+                      <Text style={styles.categoryTag}>
+                        {categories.find((c) => c.key === item.category)?.label ??
+                          item.category}
+                      </Text>
+                    </View>
+                    <DeltaPill changePct={item.change_pct} size="sm" />
+                    <Pressable
+                      testID={`commodity-bookmark-${item.slug}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: watched }}
+                      accessibilityLabel={`${
+                        watched ? t("commodities.removed") : t("home.addToWatchlist")
+                      } ${label(item)}`}
+                      onPress={() => toggleWatch(item)}
+                      hitSlop={10}
+                      style={styles.bookmark}
+                    >
+                      <Feather
+                        name="bookmark"
+                        size={22}
+                        color={watched ? colors.brand : colors.inkFaint}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.rowBody}>
+                    <View style={styles.markets}>
+                      {item.top_markets.slice(0, 2).map((market) => (
+                        <View key={market.market_name} style={styles.marketChip}>
+                          <View style={styles.marketNameRow}>
+                            <Feather name="map-pin" size={12} color={colors.textMuted} />
+                            <Text style={styles.marketName} numberOfLines={1}>
+                              {market.market_name}
+                            </Text>
+                          </View>
+                          <Text style={styles.marketPrice}>{money(market.price)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    <Sparkline
+                      values={item.sparkline}
+                      width={120}
+                      height={44}
+                      positive={(item.change_pct ?? 0) >= 0}
+                    />
+                  </View>
                 </Pressable>
               );
             })}
-          </ScrollView>
-        ) : null}
-      </View>
+          </View>
+        )}
 
-      {loading ? (
-        <View testID="commodities-loading" style={styles.center}><ActivityIndicator color={colors.brand} /></View>
-      ) : failed || !data ? (
-        <View testID="commodities-error" style={styles.center}>
-          <Feather name="wifi-off" size={22} color={colors.error} />
-          <Text style={styles.muted}>{t("common.error")}</Text>
+        <View testID="commodities-plans-card" style={styles.findCard}>
+          <View style={styles.findIcon}>
+            <Feather name="users" size={20} color={colors.brand} />
+          </View>
+          <View style={styles.findBody}>
+            <Text style={styles.findTitle}>{t("commodities.findForMe")}</Text>
+            <Text style={styles.findText}>{t("commodities.findForMeBody")}</Text>
+          </View>
           <AppButton
-            testID="commodities-retry"
-            label={t("common.retry")}
-            onPress={() => load(category, query)}
+            testID="commodities-go-premium"
+            label={t("commodities.sendRequest")}
+            trailingIcon="arrow-right"
+            onPress={() => router.push("/connect?findForMe=1")}
+            style={styles.findButton}
           />
         </View>
-      ) : (
-        <ScrollView
-          testID="commodities-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => load(category, query, true)}
-              tintColor={colors.brand}
-            />
-          }
-        >
-          {data.watchlist.length ? (
-            <>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>{p("My Watchlist")}</Text>
-                <Text style={styles.sectionCount}>{data.watchlist.length} tracked</Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="commodities-watchlist-row"
-              >
-                {data.watchlist.map((item: any) => {
-                  const up = (item.change_pct ?? 0) >= 0;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      testID={`watch-card-${item.slug}`}
-                      onPress={() => router.push(`/encyclopedia/${item.id}`)}
-                      style={({ pressed }) => [styles.watchCard, pressed && styles.pressed]}
-                    >
-                      <View style={styles.watchTop}>
-                        <CommodityThumb
-                          photoUrl={item.photo_url}
-                          category={item.category}
-                          name={item.name}
-                          size={40}
-                        />
-                        <Pressable
-                          testID={`watch-star-${item.slug}`}
-                          onPress={() => toggleWatch(item)}
-                          hitSlop={8}
-                        >
-                          <Feather name="star" size={16} color={colors.brand} />
-                        </Pressable>
-                      </View>
-                      <Text style={styles.watchName} numberOfLines={1}>{lang === "hi" && item.name_hi ? item.name_hi : item.name}</Text>
-                      <Text style={styles.watchPrice}>{money(item.price)} <Text style={styles.unit}>/qtl</Text></Text>
-                      <Text style={[styles.watchChange, { color: up ? colors.priceUp : colors.priceDown }]}>
-                        {up ? "+" : ""}{item.change_pct}%
-                      </Text>
-                      <Sparkline values={item.sparkline} width={136} height={38} positive={up} />
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : (
-            <View testID="commodities-watchlist-empty" style={styles.emptyCard}>
-              <Feather name="star" size={20} color={colors.textMuted} />
-              <Text style={styles.emptyTitle}>{t("home.emptyWatchlist")}</Text>
-              <Text style={styles.emptyBody}>Tap the star on any commodity below to track it.</Text>
-            </View>
-          )}
-
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>{p("All Commodities")}</Text>
-            <Text style={styles.sectionCount}>{data.items.length} of {data.total}</Text>
-          </View>
-
-          {data.items.length === 0 ? (
-            <View testID="commodities-empty" style={styles.emptyCard}>
-              <Feather name="search" size={20} color={colors.textMuted} />
-              <Text style={styles.emptyTitle}>No commodity matched “{query}”</Text>
-            </View>
-          ) : (
-            <View style={styles.listCard}>
-              <View style={styles.tableHead}>
-                <Text style={[styles.tableHeadText, styles.colName]}>{p("Commodity")}</Text>
-                <Text style={[styles.tableHeadText, styles.colPrice]}>₹/qtl</Text>
-                <Text style={[styles.tableHeadText, styles.colChange]}>{p("Change")}</Text>
-                <View style={styles.colTrend} />
-              </View>
-              {data.items.map((item: any, index: number) => {
-                const up = (item.change_pct ?? 0) >= 0;
-                return (
-                  <Pressable
-                    key={item.id}
-                    testID={`commodity-row-${item.slug}`}
-                    onPress={() => router.push(`/encyclopedia/${item.id}`)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      index < data.items.length - 1 && styles.rowBorder,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View style={[styles.rowName, styles.colName]}>
-                      <CommodityThumb
-                        photoUrl={item.photo_url}
-                        category={item.category}
-                        name={item.name}
-                        size={34}
-                      />
-                      <View style={styles.rowNameTexts}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{lang === "hi" && item.name_hi ? item.name_hi : item.name}</Text>
-                        {item.name_hi && lang !== "hi" ? (
-                          <Text style={styles.rowSub} numberOfLines={1}>{item.name_hi}</Text>
-                        ) : item.name_hi && lang === "hi" ? (
-                          <Text style={styles.rowSub} numberOfLines={1}>{item.name}</Text>
-                        ) : null}
-                      </View>
-                    </View>
-                    <Text style={[styles.rowPrice, styles.colPrice]}>{money(item.price)}</Text>
-                    <Text
-                      style={[
-                        styles.rowChange,
-                        styles.colChange,
-                        { color: up ? colors.priceUp : colors.priceDown },
-                      ]}
-                    >
-                      {item.change_pct === null ? "—" : `${up ? "+" : ""}${item.change_pct}%`}
-                    </Text>
-                    <View style={styles.colTrend}>
-                      <Sparkline values={item.sparkline} width={44} height={24} positive={up} />
-                    </View>
-                    <Pressable
-                      testID={`commodity-row-star-${item.slug}`}
-                      onPress={() => toggleWatch(item)}
-                      hitSlop={8}
-                      style={styles.rowStar}
-                    >
-                      <Feather
-                        name="star"
-                        size={15}
-                        color={item.in_watchlist ? colors.brand : colors.textMuted}
-                      />
-                    </Pressable>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-
-          <View testID="commodities-plans-card" style={styles.planCard}>
-            <View style={styles.planIcon}>
-              <Feather name="trending-up" size={18} color={colors.brand} />
-            </View>
-            <View style={styles.planTexts}>
-              <Text style={styles.planTitle}>{p("Track. Analyse. Grow.")}</Text>
-              <Text style={styles.planBody}>
-                Pro unlocks longer history, unlimited alerts and deeper analysis.
-              </Text>
-            </View>
-            <AppButton
-              testID="commodities-go-premium"
-              label={p("Plans")}
-              variant="outline"
-              onPress={() => toast.show("Plans and billing arrive in Batch 5", "info")}
-            />
-          </View>
-        </ScrollView>
-      )}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  header: {
-    backgroundColor: colors.surfaceCard,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  headerRow: { flexDirection: "row", alignItems: "flex-start" },
-  headerTexts: { flex: 1 },
-  title: { fontFamily: fonts.extrabold, fontSize: 26, color: colors.text },
-  subtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
-  searchRow: {
+  content: { padding: control.screenPadding },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
+  muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
+
+  title: { ...type.h1, color: colors.text },
+  subtitle: { ...type.body, color: colors.textSecondary, marginTop: 2 },
+
+  search: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    height: 46,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
-  },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, outlineStyle: "none" } as any,
-  chipRow: { gap: spacing.sm, paddingRight: spacing.lg },
-  chip: {
-    height: 34,
-    paddingHorizontal: spacing.md,
+    height: control.inputHeight,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
+    backgroundColor: colors.surfaceCard,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+  },
+  searchInput: { flex: 1, ...type.body, color: colors.text, paddingVertical: 0 },
+
+  chipRow: { gap: spacing.sm, paddingVertical: spacing.lg, paddingRight: spacing.xs },
+  chip: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceCard,
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  chipText: { ...type.label, color: colors.text },
   chipTextActive: { color: colors.onBrand },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
-  content: { paddingVertical: spacing.lg, gap: spacing.md },
-  sectionHead: {
-    paddingHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  sectionCount: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
-  hScroll: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  pressed: { opacity: 0.9 },
-  watchCard: {
-    width: 152,
+
+  list: { gap: spacing.md },
+  card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     ...shadow.card,
   },
-  watchTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
-  watchName: { fontFamily: fonts.bold, fontSize: 13, color: colors.text, marginTop: spacing.sm },
-  watchPrice: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
-  unit: { fontFamily: fonts.regular, fontSize: 10, color: colors.textSecondary },
-  watchChange: { fontFamily: fonts.semibold, fontSize: 12 },
-  listCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    ...shadow.card,
-  },
-  tableHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  tableHeadText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.textMuted },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.md, paddingVertical: spacing.md },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  rowName: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  rowNameTexts: { flex: 1 },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
-  rowSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  rowPrice: { fontFamily: fonts.bold, fontSize: 13, color: colors.text, textAlign: "right" },
-  rowChange: { fontFamily: fonts.semibold, fontSize: 12, textAlign: "right" },
-  rowStar: { width: 26, alignItems: "flex-end" },
-  colName: { flex: 1 },
-  colPrice: { width: 66 },
-  colChange: { width: 60 },
-  colTrend: { width: 52, alignItems: "flex-end" },
-  emptyCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    alignItems: "center",
-    gap: spacing.sm,
-    ...shadow.card,
-  },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, textAlign: "center" },
-  emptyBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, textAlign: "center" },
-  planCard: {
-    marginHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
+  pressed: { backgroundColor: colors.surface },
+  row: { padding: spacing.lg, gap: spacing.md },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  rowNames: { flex: 1, minWidth: 0 },
+  name: { ...type.h3, fontSize: 17, color: colors.text },
+  categoryTag: { ...type.caption, color: colors.textMuted },
+  bookmark: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -spacing.sm },
+
+  rowBody: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  markets: { flex: 1, minWidth: 0, gap: spacing.sm },
+  marketChip: {
     backgroundColor: colors.brandTint,
     borderRadius: radius.md,
-    padding: spacing.lg,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    gap: 1,
   },
-  planIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
+  marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  marketName: { ...type.caption, fontSize: 13, color: colors.textSecondary, flexShrink: 1 },
+  marketPrice: { ...type.numSm, color: colors.text },
+
+  empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
+  emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
+
+  findCard: {
+    marginTop: spacing.xl,
+    backgroundColor: colors.brandTint,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  findIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceCard,
     alignItems: "center",
     justifyContent: "center",
   },
-  planTexts: { flex: 1 },
-  planTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  planBody: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.textSecondary },
+  findBody: { gap: 2 },
+  findTitle: { ...type.h2, fontSize: 19, color: colors.brand },
+  findText: { ...type.caption, color: colors.textSecondary },
+  findButton: { alignSelf: "flex-start" },
 });
