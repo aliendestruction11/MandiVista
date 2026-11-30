@@ -1,7 +1,15 @@
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
@@ -9,28 +17,65 @@ import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
-import { longDate, timeAgo } from "@/src/utils/time";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { DeltaPill } from "@/src/ui/DeltaPill";
+import { timeAgo } from "@/src/utils/time";
 
-const money = (v: number | null | undefined) =>
-  v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
+type RelatedCommodity = {
+  id: string;
+  name: string;
+  name_hi: string | null;
+  photo_url: string | null;
+  category: string;
+  price: number | null;
+  change_pct: number | null;
+};
+
+type RelatedNews = {
+  id: string;
+  headline: string;
+  headline_hi: string | null;
+  image_url: string | null;
+  published_at: string | null;
+};
+
+type Payload = {
+  id: string;
+  headline: string;
+  headline_hi: string | null;
+  category: string | null;
+  is_top: boolean;
+  source_name: string | null;
+  image_url: string | null;
+  views: number;
+  published_at: string | null;
+  bookmarked: boolean;
+  paragraphs: string[];
+  paragraphs_hi: string[];
+  takeaways: string[];
+  takeaways_hi: string[];
+  related_commodities: RelatedCommodity[];
+  related_news: RelatedNews[];
+};
+
+const money = (value: number | null) =>
+  value === null || value === undefined ? "—" : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
 export default function NewsDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const toast = useToast();
-  const { t, p, lang } = useI18n();
+  const { p, lang } = useI18n();
 
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setFailed(false);
     try {
-      setData(await api(`/news/${id}`, { auth: true }));
+      setData(await api<Payload>(`/news/${id}`, { auth: true }));
     } catch {
       setFailed(true);
     } finally {
@@ -44,261 +89,304 @@ export default function NewsDetailScreen() {
 
   const toggleBookmark = async () => {
     if (!data) return;
-    const next = !data.bookmarked;
-    setData({ ...data, bookmarked: next });
     try {
-      await api(`/news/${id}/bookmark`, { method: next ? "POST" : "DELETE", auth: true });
-      toast.show(next ? "Saved to your reading list" : p("Removed from saved news"), "success");
+      await api(`/news/${id}/bookmark`, {
+        method: data.bookmarked ? "DELETE" : "POST",
+        auth: true,
+      });
+      setData({ ...data, bookmarked: !data.bookmarked });
     } catch {
-      setData({ ...data, bookmarked: !next });
-      toast.show(t("common.error"), "error");
+      toast.show(p("Could not update saved news"), "error");
     }
   };
 
-  const share = async () => {
-    if (!data) return;
-    try {
-      await Share.share({ message: `${data.headline}\n\n${data.summary ?? ""}\n— MandiVista` });
-    } catch {
-      toast.show("Sharing is not available here", "info");
-    }
-  };
+  if (loading) {
+    return (
+      <View testID="news-detail-loading" style={[styles.root, styles.center]}>
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
+
+  if (failed || !data) {
+    return (
+      <View testID="news-detail-error" style={[styles.root, styles.center]}>
+        <Feather name="wifi-off" size={24} color={colors.error} />
+        <Text style={styles.muted}>{p("Could not load this article")}</Text>
+        <AppButton testID="news-detail-retry" label={p("Retry")} onPress={load} />
+      </View>
+    );
+  }
+
+  const paragraphs =
+    lang === "hi" && data.paragraphs_hi.length > 0 ? data.paragraphs_hi : data.paragraphs;
+  const takeaways =
+    lang === "hi" && data.takeaways_hi.length > 0 ? data.takeaways_hi : data.takeaways;
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+      <View style={[styles.hero, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
-          testID="nd-back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/news"))}
-          hitSlop={10}
-          style={styles.iconButton}
+          testID="news-detail-back"
+          accessibilityRole="button"
+          accessibilityLabel={p("Back")}
+          onPress={() => router.back()}
+          style={styles.heroIcon}
         >
-          <Feather name="arrow-left" size={22} color={colors.text} />
+          <Feather name="arrow-left" size={22} color={colors.onBrand} />
         </Pressable>
-        <Text style={styles.headerTitle}>{p("News Detail")}</Text>
-        <Pressable testID="nd-share" onPress={share} hitSlop={10} style={styles.iconButton}>
-          <Feather name="share-2" size={19} color={colors.text} />
+        <View style={styles.spacer} />
+        <Pressable
+          testID="news-detail-share"
+          accessibilityRole="button"
+          accessibilityLabel={p("Share")}
+          onPress={() => Share.share({ message: data.headline })}
+          style={styles.heroIcon}
+        >
+          <Feather name="share-2" size={20} color={colors.onBrand} />
         </Pressable>
-        <Pressable testID="nd-bookmark" onPress={toggleBookmark} hitSlop={10} style={styles.iconButton}>
-          <Feather name="bookmark" size={19} color={data?.bookmarked ? colors.brand : colors.text} />
+        <Pressable
+          testID="news-detail-bookmark"
+          accessibilityRole="button"
+          accessibilityState={{ selected: data.bookmarked }}
+          onPress={toggleBookmark}
+          style={styles.heroIcon}
+        >
+          <Feather
+            name="bookmark"
+            size={22}
+            color={data.bookmarked ? colors.gold : colors.onBrand}
+          />
         </Pressable>
       </View>
 
-      {loading ? (
-        <View testID="nd-loading" style={styles.center}><ActivityIndicator color={colors.brand} /></View>
-      ) : failed || !data ? (
-        <View testID="nd-error" style={styles.center}>
-          <Text style={styles.muted}>{t("common.error")}</Text>
-          <AppButton testID="nd-retry" label={t("common.retry")} onPress={load} />
+      <ScrollView
+        testID="news-detail-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.tagRow}>
+          {data.category ? (
+            <View style={styles.categoryTag}>
+              <Text style={styles.categoryTagText}>{p(data.category)}</Text>
+            </View>
+          ) : null}
+          {data.is_top ? (
+            <View style={styles.topTag}>
+              <Feather name="zap" size={12} color={colors.goldInk} />
+              <Text style={styles.topTagText}>{p("Top News")}</Text>
+            </View>
+          ) : null}
         </View>
-      ) : (
-        <ScrollView
-          testID="news-detail-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.tagRow}>
-            {data.category ? (
-              <View style={styles.tag}><Text style={styles.tagText}>{data.category}</Text></View>
-            ) : null}
-            {data.is_top ? (
-              <View style={styles.topTag}>
-                <Feather name="star" size={11} color={colors.brand} />
-                <Text style={styles.topTagText}>{p("Top News")}</Text>
-              </View>
-            ) : null}
-          </View>
 
-          <Text testID="nd-headline" style={styles.headline}>
-            {lang === "hi" && data.headline_hi ? data.headline_hi : data.headline}
+        <Text testID="news-detail-headline" style={styles.headline}>
+          {lang === "hi" && data.headline_hi ? data.headline_hi : data.headline}
+        </Text>
+
+        <View style={styles.metaRow}>
+          <Feather name="clock" size={14} color={colors.textMuted} />
+          <Text style={styles.metaText}>
+            {data.published_at ? timeAgo(data.published_at) : ""}
           </Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{longDate(data.published_at)}</Text>
-            <View style={styles.rowGap}>
-              <Feather name="clock" size={11} color={colors.textMuted} />
-              <Text style={styles.metaText}>{timeAgo(data.published_at)}</Text>
+          {data.views > 0 ? (
+            <>
+              <Feather name="eye" size={14} color={colors.textMuted} />
+              <Text style={styles.metaText}>{data.views}</Text>
+            </>
+          ) : null}
+        </View>
+
+        <CommodityThumb
+          photoUrl={data.image_url}
+          category="news"
+          name={data.headline}
+          size={120}
+          style={styles.heroImage}
+        />
+
+        <View style={styles.body}>
+          {paragraphs.map((paragraph, index) => (
+            <Text key={index} style={styles.paragraph}>
+              {paragraph}
+            </Text>
+          ))}
+        </View>
+
+        {takeaways.length > 0 ? (
+          <View style={styles.takeawayCard}>
+            <View style={styles.takeawayHead}>
+              <Feather name="target" size={18} color={colors.brand} />
+              <Text style={styles.takeawayTitle}>{p("Key Takeaways")}</Text>
+            </View>
+            {takeaways.map((takeaway, index) => (
+              <View key={index} style={styles.takeawayRow}>
+                <Feather name="check-circle" size={17} color={colors.brand} />
+                <Text style={styles.takeawayText}>{takeaway}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {data.source_name ? (
+          <Text style={styles.source}>
+            {p("Source")}: {data.source_name}
+          </Text>
+        ) : null}
+
+        {data.related_commodities.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{p("Related Commodities")}</Text>
+            <View style={styles.card}>
+              {data.related_commodities.map((commodity, index) => (
+                <Pressable
+                  key={commodity.id}
+                  testID={`news-related-commodity-${commodity.id}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/commodity/${commodity.id}`)}
+                  style={({ pressed }) => [
+                    styles.relatedRow,
+                    index > 0 && styles.divided,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CommodityThumb
+                    photoUrl={commodity.photo_url}
+                    category={commodity.category}
+                    name={commodity.name}
+                    size={48}
+                    rounded="circle"
+                  />
+                  <View style={styles.relatedBody}>
+                    <Text style={styles.relatedName} numberOfLines={1}>
+                      {lang === "hi" && commodity.name_hi ? commodity.name_hi : commodity.name}
+                    </Text>
+                    <Text style={styles.relatedPrice}>
+                      {money(commodity.price)}
+                      <Text style={styles.unit}> /qtl</Text>
+                    </Text>
+                  </View>
+                  <DeltaPill changePct={commodity.change_pct} size="sm" />
+                  <Feather name="chevron-right" size={18} color={colors.inkFaint} />
+                </Pressable>
+              ))}
             </View>
           </View>
+        ) : null}
 
-          {(lang === "hi" && data.paragraphs_hi?.length ? data.paragraphs_hi : data.paragraphs).map(
-            (p: string, index: number) => (
-              <Text key={index} style={styles.body}>{p}</Text>
-            ),
-          )}
-
-          {(lang === "hi" && data.takeaways_hi?.length ? data.takeaways_hi : data.takeaways).length ? (
-            <View testID="nd-takeaways" style={styles.takeawayCard}>
-              <Text style={styles.takeawayTitle}>{p("Key Takeaways")}</Text>
-              {(lang === "hi" && data.takeaways_hi?.length ? data.takeaways_hi : data.takeaways).map(
-                (takeaway: string) => (
-                  <View key={takeaway} style={styles.takeawayRow}>
-                    <Feather name="check-circle" size={14} color={colors.brand} />
-                    <Text style={styles.takeawayText}>{takeaway}</Text>
-                  </View>
-                ),
-              )}
-            </View>
-          ) : null}
-
-          <Text style={styles.source}>Source: {data.source_name}</Text>
-          {data.is_sample ? (
-            <Text style={styles.note}>
-              Preview build — MandiVista desk copy, not a licensed wire feed.
-            </Text>
-          ) : null}
-
-          {data.related_commodities.length ? (
-            <>
-              <Text style={styles.sectionTitle}>{p("Related Commodities")}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="nd-related-commodities"
+        {data.related_news.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>{p("More Related News")}</Text>
+              <Pressable
+                testID="news-detail-view-all"
+                accessibilityRole="button"
+                onPress={() => router.push("/news")}
+                hitSlop={8}
               >
-                {data.related_commodities.map((c: any) => {
-                  const up = (c.change_pct ?? 0) >= 0;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      testID={`nd-commodity-${c.slug}`}
-                      onPress={() => router.push(`/commodity/${c.id}`)}
-                      style={styles.commodityCard}
-                    >
-                      <CommodityThumb photoUrl={c.photo_url} category={c.category} name={c.name} size={38} />
-                      <View style={styles.commodityMeta}>
-                        <Text style={styles.commodityName} numberOfLines={1}>{lang === "hi" && c.name_hi ? c.name_hi : c.name}</Text>
-                        <Text style={styles.commodityPrice}>{money(c.price)} <Text style={styles.unit}>/qtl</Text></Text>
-                        <Text style={[styles.commodityChange, { color: up ? colors.priceUp : colors.priceDown }]}>
-                          {up ? "+" : ""}{c.change_pct}%
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : null}
-
-          {data.related_news.length ? (
-            <>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>{p("More Related News")}</Text>
-                <Pressable testID="nd-view-all-news" onPress={() => router.replace("/news")} hitSlop={8}>
-                  <Text style={styles.link}>View All →</Text>
+                <Text style={styles.viewAll}>{p("View All")}</Text>
+              </Pressable>
+            </View>
+            <View style={styles.card}>
+              {data.related_news.map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  testID={`news-related-${item.id}`}
+                  accessibilityRole="button"
+                  onPress={() => router.replace(`/news/${item.id}`)}
+                  style={({ pressed }) => [
+                    styles.relatedRow,
+                    index > 0 && styles.divided,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CommodityThumb
+                    photoUrl={item.image_url}
+                    category="news"
+                    name={item.headline}
+                    size={56}
+                  />
+                  <View style={styles.relatedBody}>
+                    <Text style={styles.relatedHeadline} numberOfLines={2}>
+                      {lang === "hi" && item.headline_hi ? item.headline_hi : item.headline}
+                    </Text>
+                    <Text style={styles.metaText}>
+                      {item.published_at ? timeAgo(item.published_at) : ""}
+                    </Text>
+                  </View>
                 </Pressable>
-              </View>
-              <View style={styles.relatedCard}>
-                {data.related_news.map((n: any, index: number) => (
-                  <Pressable
-                    key={n.id}
-                    testID={`nd-related-${n.id}`}
-                    onPress={() => router.push(`/news/${n.id}`)}
-                    style={[styles.relatedRow, index < data.related_news.length - 1 && styles.relatedBorder]}
-                  >
-                    <View style={styles.relatedMeta}>
-                      {n.category ? (
-                        <View style={styles.tag}><Text style={styles.tagText}>{n.category}</Text></View>
-                      ) : null}
-                      <Text style={styles.relatedHeadline}>
-                        {lang === "hi" && n.headline_hi ? n.headline_hi : n.headline}
-                      </Text>
-                      <Text style={styles.metaText}>{timeAgo(n.published_at)}</Text>
-                    </View>
-                    <Feather name="chevron-right" size={18} color={colors.textMuted} />
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          {data.related_commodities.length ? (
-            <Pressable
-              testID="nd-analysis-cta"
-              onPress={() => router.push(`/analysis/${data.related_commodities[0].id}`)}
-              style={styles.ctaCard}
-            >
-              <Feather name="zap" size={18} color={colors.brand} />
-              <View style={styles.ctaTexts}>
-                <Text style={styles.ctaTitle}>
-                  Want deeper insight on {lang === "hi" && data.related_commodities[0].name_hi ? data.related_commodities[0].name_hi : data.related_commodities[0].name}?
-                </Text>
-                <Text style={styles.ctaSub}>{p("Open the factor-by-factor market analysis")}</Text>
-              </View>
-              <Feather name="chevron-right" size={20} color={colors.brand} />
-            </Pressable>
-          ) : null}
-        </ScrollView>
-      )}
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  header: {
+  center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
+  muted: { ...type.body, color: colors.textMuted },
+  spacer: { flex: 1 },
+
+  hero: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.surfaceCard,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.md,
     paddingBottom: spacing.md,
-    paddingHorizontal: spacing.sm,
   },
-  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.text, textAlign: "center" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
-  content: { padding: spacing.lg, gap: spacing.md },
-  tagRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  tag: { alignSelf: "flex-start", backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingVertical: 3, paddingHorizontal: 8 },
-  tagText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.brand },
-  topTag: { flexDirection: "row", alignItems: "center", gap: 4 },
-  topTagText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
-  headline: { fontFamily: fonts.extrabold, fontSize: 23, lineHeight: 30, color: colors.text },
-  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  rowGap: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 23, color: colors.text },
-  takeawayCard: { backgroundColor: colors.brandTint, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm },
-  takeawayTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.brand },
-  takeawayRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-  takeawayText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.text },
-  source: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  note: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  heroIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+
+  content: { padding: control.screenPadding },
+  tagRow: { flexDirection: "row", gap: spacing.sm },
+  categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
+  categoryTagText: { ...type.tiny, color: colors.brand },
+  topTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
+  topTagText: { ...type.tiny, color: colors.goldInk },
+
+  headline: { ...type.h1, fontSize: 25, lineHeight: 32, color: colors.text, marginTop: spacing.md },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: spacing.sm },
+  metaText: { ...type.caption, color: colors.textMuted, marginRight: spacing.sm },
+
+  heroImage: { width: "100%", height: 200, marginTop: spacing.lg, borderRadius: radius.lg },
+
+  body: { gap: spacing.md, marginTop: spacing.lg },
+  paragraph: { ...type.body, color: colors.text },
+
+  takeawayCard: {
+    marginTop: spacing.xl,
+    backgroundColor: colors.brandTint,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  takeawayHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  takeawayTitle: { ...type.h2, fontSize: 19, color: colors.text },
+  takeawayRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
+  takeawayText: { ...type.body, fontSize: 15, color: colors.text, flex: 1 },
+
+  source: { ...type.caption, color: colors.textMuted, marginTop: spacing.lg },
+
+  section: { marginTop: spacing.xl, gap: spacing.md },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, marginTop: spacing.sm },
-  link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand, marginTop: spacing.sm },
-  hScroll: { gap: spacing.md, paddingRight: spacing.md },
-  commodityCard: {
-    width: 168,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+  sectionTitle: { ...type.h2, color: colors.text },
+  viewAll: { ...type.label, color: colors.brand },
+
+  card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
     ...shadow.card,
   },
-  commodityMeta: { flex: 1 },
-  commodityName: { fontFamily: fonts.semibold, fontSize: 12, color: colors.text },
-  commodityPrice: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  unit: { fontFamily: fonts.regular, fontSize: 10, color: colors.textSecondary },
-  commodityChange: { fontFamily: fonts.semibold, fontSize: 11 },
-  relatedCard: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, ...shadow.card },
-  relatedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md },
-  relatedBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  relatedMeta: { flex: 1, gap: 4 },
-  relatedHeadline: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.text },
-  ctaCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-  },
-  ctaTexts: { flex: 1 },
-  ctaTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  ctaSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
+  pressed: { backgroundColor: colors.surface },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider },
+  relatedRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  relatedBody: { flex: 1, minWidth: 0, gap: 2 },
+  relatedName: { ...type.h3, fontSize: 16, color: colors.text },
+  relatedPrice: { ...type.numMd, fontSize: 17, color: colors.text },
+  relatedHeadline: { ...type.h3, fontSize: 15, lineHeight: 21, color: colors.text },
+  unit: { ...type.caption, color: colors.textMuted },
 });

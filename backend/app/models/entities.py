@@ -224,6 +224,8 @@ class MarketNews(BaseDocument):
     image_url: Optional[str] = None
     published_at: datetime = Field(default_factory=utcnow)
     is_market_wide: bool = True
+    #: Counted for real, one per opened article. Never seeded.
+    views: int = 0
 
 
 class Forecast(BaseDocument):

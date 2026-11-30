@@ -299,6 +299,7 @@ async def news_rows(
             "category": d.get("category"),
             "source_name": d.get("source_name"),
             "image_url": d.get("image_url"),
+            "views": d.get("views") or 0,
             "published_at": d.get("published_at"),
         }
         for d in docs

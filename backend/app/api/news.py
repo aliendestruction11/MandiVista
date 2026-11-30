@@ -28,6 +28,7 @@ def _card(doc: dict, bookmarked: set[str]) -> dict:
         "is_sample": bool(doc.get("is_sample")),
         "source_name": doc.get("source_name"),
         "image_url": doc.get("image_url"),
+        "views": doc.get("views") or 0,
         "published_at": doc.get("published_at"),
         "commodity_ids": doc.get("commodity_ids", []),
         "bookmarked": str(doc["_id"]) in bookmarked,
@@ -99,6 +100,11 @@ async def news_detail(news_id: str, user: User = Depends(get_current_user)):
     doc = await db.market_news.find_one({"_id": to_object_id(news_id)})
     if not doc:
         raise HTTPException(status_code=404, detail="News item not found")
+
+    # One real view per open. The figure starts at zero and only ever reflects
+    # articles actually opened — nothing is seeded to make the app look busier.
+    await db.market_news.update_one({"_id": doc["_id"]}, {"$inc": {"views": 1}})
+    doc["views"] = (doc.get("views") or 0) + 1
 
     bookmarked = await _bookmarked_ids(db, user.id)
     commodity_ids = doc.get("commodity_ids", [])
