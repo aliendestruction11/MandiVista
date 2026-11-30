@@ -111,7 +111,13 @@ const dictionary = {
 
     "nav.home": "Home",
     "nav.connect": "Connect",
-    "nav.market": "Market",
+    "nav.market": "My Market",
+    "market.yourWatchlist": "Your watchlist",
+    "market.live": "Live",
+    "market.updated": "Updated",
+    "market.emptyTitle": "Your watchlist is empty",
+    "market.emptyBody": "Add commodities to follow their mandi prices here.",
+    "market.browse": "Browse commodities",
     "nav.commodities": "Commodities",
     "nav.profile": "Profile",
 
@@ -456,7 +462,13 @@ const dictionary = {
 
     "nav.home": "होम",
     "nav.connect": "कनेक्ट",
-    "nav.market": "मार्केट",
+    "nav.market": "मेरा मार्केट",
+    "market.yourWatchlist": "आपकी वॉचलिस्ट",
+    "market.live": "लाइव",
+    "market.updated": "अपडेट",
+    "market.emptyTitle": "आपकी वॉचलिस्ट खाली है",
+    "market.emptyBody": "मंडी भाव देखने के लिए कमोडिटी जोड़ें।",
+    "market.browse": "कमोडिटी देखें",
     "nav.commodities": "कमोडिटी",
     "nav.profile": "प्रोफ़ाइल",
 

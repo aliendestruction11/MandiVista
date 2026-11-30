@@ -78,8 +78,14 @@ def daily_series(
     return series[-days:] if days else series
 
 
-def top_markets(docs: list[dict[str, Any]], limit: int = 2) -> list[dict[str, Any]]:
-    """What the same commodity fetched in the busiest mandis on the most recent day."""
+def top_markets(
+    docs: list[dict[str, Any]], preferred_market: str | None = None, limit: int = 2
+) -> list[dict[str, Any]]:
+    """What the same commodity fetched in the busiest mandis on the most recent day.
+
+    The reference mandi leads the list because the headline price is taken from it —
+    if a different mandi came first, the big number would not match the first row.
+    """
     if not docs:
         return []
     latest_day = max(d["observed_on"] for d in docs if d.get("observed_on"))
@@ -90,7 +96,7 @@ def top_markets(docs: list[dict[str, Any]], limit: int = 2) -> list[dict[str, An
         and d.get("modal_price") is not None
         and d.get("market_name")
     ]
-    rows.sort(key=lambda d: -(d.get("arrivals") or 0))
+    rows.sort(key=lambda d: (d.get("market_name") != preferred_market, -(d.get("arrivals") or 0)))
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for row in rows:
@@ -180,7 +186,7 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
         "trend": _trend(prices),
         "last_updated": latest.get("observed_on"),
         # The same good priced across the busiest reporting mandis.
-        "top_markets": top_markets(raw),
+        "top_markets": top_markets(raw, reference_market),
     }
 
 

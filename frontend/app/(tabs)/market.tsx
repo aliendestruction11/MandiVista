@@ -1,32 +1,74 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
+import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { DeltaPill } from "@/src/ui/DeltaPill";
 
-const money = (v: number | null) => (v === null ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`);
-const TREND_LABEL: Record<string, string> = {
-  bullish: "Bullish",
-  bearish: "Bearish",
-  neutral: "Neutral",
+type TopMarket = { market_name: string; state: string | null; price: number | null };
+
+type Snapshot = {
+  id: string;
+  slug: string;
+  name: string;
+  name_hi: string | null;
+  category: string;
+  photo_url: string | null;
+  has_data: boolean;
+  price: number | null;
+  change: number | null;
+  change_pct: number | null;
+  sparkline: number[];
+  top_markets: TopMarket[];
+  last_updated: string | null;
 };
-const trendColor = (x: string) =>
-  x === "bullish" ? colors.priceUp : x === "bearish" ? colors.priceDown : colors.gold;
+
+type MarketPayload = {
+  pulse: Snapshot[];
+  last_updated: string | null;
+  watchlist_empty: boolean;
+};
+
+const money = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? "—"
+    : `₹${Math.round(value).toLocaleString("en-IN")}`;
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const longDate = (iso: string | null) => {
+  if (!iso) return "";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
 
 export default function MarketScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { t, p, lang } = useI18n();
-  const hn = (name: string, name_hi?: string | null) =>
-    lang === "hi" && name_hi ? name_hi : name;
-  const [data, setData] = useState<any>(null);
+  const { t, lang } = useI18n();
+
+  const [data, setData] = useState<MarketPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -36,7 +78,7 @@ export default function MarketScreen() {
     else setLoading(true);
     setFailed(false);
     try {
-      setData(await api("/market", { auth: true }));
+      setData(await api<MarketPayload>("/market", { auth: true }));
     } catch {
       setFailed(true);
     } finally {
@@ -49,191 +91,148 @@ export default function MarketScreen() {
     load();
   }, [load]);
 
+  const label = (item: Snapshot) => (lang === "hi" && item.name_hi ? item.name_hi : item.name);
+
   if (loading) {
     return (
-      <View testID="market-loading" style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
-      </View>
-    );
-  }
-  if (failed || !data) {
-    return (
-      <View testID="market-error" style={styles.center}>
-        <Feather name="wifi-off" size={22} color={colors.error} />
-        <Text style={styles.muted}>{t("common.error")}</Text>
-        <AppButton testID="market-retry" label={t("common.retry")} onPress={() => load()} />
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="market-loading" style={styles.center}>
+          <ActivityIndicator color={colors.brand} />
+          <Text style={styles.muted}>{t("common.loading")}</Text>
+        </View>
       </View>
     );
   }
 
-  const gainer = data.movers.gainers[0];
-  const loser = data.movers.losers[0];
+  if (failed || !data) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
+        <View testID="market-error" style={styles.center}>
+          <Feather name="wifi-off" size={24} color={colors.error} />
+          <Text style={styles.muted}>{t("common.error")}</Text>
+          <AppButton testID="market-retry" label={t("common.retry")} onPress={() => load()} />
+        </View>
+      </View>
+    );
+  }
+
+  const rows = data.pulse;
+  // Observations are dated, not timestamped, so "Live" can only honestly mean
+  // "today's prices are in". Anything older shows its date instead.
+  const isLive = Boolean(data.last_updated && data.last_updated >= today());
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerTexts}>
-            <Text testID="market-title" style={styles.title}>{t("nav.market")}</Text>
-            <Text style={styles.subtitle}>{p("Real prices. Real data. Real insights.")}</Text>
-          </View>
-          <Pressable testID="market-notifications" onPress={() => router.push("/notifications?from=market")} hitSlop={10}>
-            <Feather name="bell" size={21} color={colors.text} />
-          </Pressable>
-        </View>
-        <View style={styles.liveRow}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveText}>Live · updated {data.last_updated ?? "—"}</Text>
-        </View>
-      </View>
-
+      <AppHeader />
       <ScrollView
         testID="market-screen"
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.brand} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={colors.brand}
+          />
+        }
       >
-        {/* Market Pulse */}
-        <View style={styles.sectionHead}>
-          <Text style={styles.sectionKicker}>{p("MARKET PULSE")}</Text>
+        <Text testID="market-title" style={styles.title}>
+          {t("nav.market")}
+        </Text>
+        <Text style={styles.subtitle}>
+          {t("market.yourWatchlist")} ({rows.length})
+        </Text>
+
+        <View style={styles.freshness}>
+          <Feather name="calendar" size={15} color={colors.textMuted} />
+          <Text style={styles.freshnessText}>{longDate(data.last_updated)}</Text>
+          <View style={styles.freshnessDivider} />
+          {isLive ? (
+            <View testID="market-live" style={styles.liveRow}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText}>{t("market.live")}</Text>
+            </View>
+          ) : (
+            <Text style={styles.freshnessText}>
+              {t("market.updated")} {longDate(data.last_updated)}
+            </Text>
+          )}
         </View>
-        {data.watchlist_empty ? (
-          <View testID="market-pulse-empty" style={styles.card}>
-            <Text style={styles.emptyTitle}>{t("home.emptyWatchlist")}</Text>
-            <Text style={styles.emptyBody}>{t("home.emptyWatchlistCta")}</Text>
+
+        {rows.length === 0 ? (
+          <View testID="market-pulse-empty" style={[styles.card, styles.empty]}>
+            <Feather name="bookmark" size={26} color={colors.inkFaint} />
+            <Text style={styles.emptyTitle}>{t("market.emptyTitle")}</Text>
+            <Text style={styles.emptyBody}>{t("market.emptyBody")}</Text>
+            <AppButton
+              testID="market-browse"
+              label={t("market.browse")}
+              variant="outline"
+              onPress={() => router.push("/commodities")}
+            />
           </View>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll} testID="market-pulse-row">
-            {data.pulse.map((item: any) => {
-              const up = (item.change_pct ?? 0) >= 0;
-              return (
-                <Pressable
-                  key={item.id}
-                  testID={`pulse-${item.slug}`}
-                  onPress={() => router.push(`/commodity/${item.id}`)}
-                  style={({ pressed }) => [styles.pulseCard, pressed && styles.pressed]}
-                >
-                  <CommodityThumb photoUrl={item.photo_url} category={item.category} name={item.name} size={148} rounded="card" style={styles.pulseImage} />
-                  <Text style={styles.pulseName} numberOfLines={1}>{hn(item.name, item.name_hi)}</Text>
-                  <Text style={styles.pulsePrice}>{money(item.price)} <Text style={styles.unit}>/qtl</Text></Text>
-                  <Text style={[styles.pulseChange, { color: up ? colors.priceUp : colors.priceDown }]}>
-                    {up ? "+" : ""}{item.change} ({item.change_pct}%)
+          <View testID="market-pulse-row" style={styles.list}>
+            {rows.map((item) => (
+              <Pressable
+                key={item.id}
+                testID={`market-card-${item.slug}`}
+                accessibilityRole="button"
+                onPress={() => router.push(`/commodity/${item.id}`)}
+                style={({ pressed }) => [styles.card, styles.commodityCard, pressed && styles.pressed]}
+              >
+                <View style={styles.cardTop}>
+                  <CommodityThumb
+                    photoUrl={item.photo_url}
+                    category={item.category}
+                    name={item.name}
+                    size={56}
+                  />
+                  <Text style={styles.name} numberOfLines={1}>
+                    {label(item)}
                   </Text>
-                  <Sparkline values={item.sparkline} width={148} height={44} positive={up} />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {/* Movers */}
-        <View testID="market-movers-card" style={[styles.card, styles.moversCard]}>
-          <View style={styles.moverHalf}>
-            <View style={[styles.moverIcon, { backgroundColor: colors.brand }]}>
-              <Feather name="trending-up" size={15} color={colors.onBrand} />
-            </View>
-            <View style={styles.moverTexts}>
-              <Text style={styles.moverKicker}>{t("home.topGainers")}</Text>
-              <Text style={styles.moverName} numberOfLines={1}>{gainer ? hn(gainer.name, gainer.name_hi) : "—"}</Text>
-            </View>
-            <Text style={[styles.moverPct, { color: colors.priceUp }]}>{gainer ? `+${gainer.change_pct}%` : "—"}</Text>
-          </View>
-          <View style={styles.moverDivider} />
-          <View style={styles.moverHalf}>
-            <View style={[styles.moverIcon, { backgroundColor: colors.error }]}>
-              <Feather name="trending-down" size={15} color={colors.onBrand} />
-            </View>
-            <View style={styles.moverTexts}>
-              <Text style={styles.moverKicker}>{t("home.topLosers")}</Text>
-              <Text style={styles.moverName} numberOfLines={1}>{loser ? hn(loser.name, loser.name_hi) : "—"}</Text>
-            </View>
-            <Text style={[styles.moverPct, { color: colors.priceDown }]}>{loser ? `${loser.change_pct}%` : "—"}</Text>
-          </View>
-        </View>
-
-        {/* Market Summary */}
-        <View testID="market-summary-card" style={[styles.card, styles.summaryCard]}>
-          <View style={styles.rowBetween}>
-            <View style={styles.rowGap}>
-              <Feather name="zap" size={16} color={colors.brand} />
-              <Text style={styles.cardTitle}>{t("home.aiSummary")}</Text>
-            </View>
-            {data.insights ? (
-              <Pressable testID="market-summary-read-more" onPress={() => router.push(`/analysis/${data.insights.commodity.id}`)} hitSlop={8}>
-                <Text style={styles.link}>{t("home.readFull")} →</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <Text style={styles.body}>{data.summary.body}</Text>
-        </View>
-
-        {/* Market Insights */}
-        {data.insights ? (
-          <>
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>{p("Market Insights")}</Text>
-              <Pressable testID="insights-view-all" onPress={() => router.push(`/commodity/${data.insights.commodity.id}`)} hitSlop={8}>
-                <Text style={styles.link}>{t("home.viewAll")} →</Text>
-              </Pressable>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll} testID="insights-row">
-              <View style={[styles.insightCard, { backgroundColor: colors.brandTint }]}>
-                <Text style={styles.insightKicker}>{p("Price Trend (7 days)")}</Text>
-                <Text style={styles.insightSub}>{hn(data.insights.commodity.name, data.insights.commodity.name_hi)}</Text>
-                <Sparkline values={data.insights.price_trend_series} width={132} height={40} positive={(data.insights.price_trend_pct ?? 0) >= 0} />
-                <Text style={[styles.insightValue, { color: (data.insights.price_trend_pct ?? 0) >= 0 ? colors.priceUp : colors.priceDown }]}>
-                  {data.insights.price_trend_pct > 0 ? "+" : ""}{data.insights.price_trend_pct}%
-                </Text>
-              </View>
-              <View style={[styles.insightCard, { backgroundColor: colors.goldTint }]}>
-                <Text style={styles.insightKicker}>{p("Arrivals (Today)")}</Text>
-                <Text style={styles.insightSub}>{data.insights.market_name} Mandi</Text>
-                <Text style={styles.insightBig}>{Math.round(data.insights.arrivals_today ?? 0).toLocaleString("en-IN")}</Text>
-                <Text style={styles.insightSub}>{p("Bags")}</Text>
-                <Text style={[styles.insightValue, { color: (data.insights.arrivals_change_pct ?? 0) >= 0 ? colors.priceUp : colors.priceDown }]}>
-                  {data.insights.arrivals_change_pct}%
-                </Text>
-              </View>
-              <View style={[styles.insightCard, { backgroundColor: colors.surfaceMuted }]}>
-                <Text style={styles.insightKicker}>{p("Trend Signal")}</Text>
-                <Text style={styles.insightSub}>{hn(data.insights.commodity.name, data.insights.commodity.name_hi)}</Text>
-                <Text style={[styles.insightBig, { color: trendColor(data.insights.outlook) }]}>
-                  {p(TREND_LABEL[data.insights.outlook] ?? "No signal")}
-                </Text>
-                <Text style={styles.insightSub}>{p("From observed price momentum")}</Text>
-              </View>
-            </ScrollView>
-          </>
-        ) : null}
-
-        {/* Market News */}
-        <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>{p("Market News")}</Text>
-          <Pressable testID="market-news-view-all" onPress={() => router.push("/news")} hitSlop={8}>
-            <Text style={styles.link}>{t("home.viewAll")} →</Text>
-          </Pressable>
-        </View>
-        <View style={styles.listCard}>
-          {data.news.map((item: any, index: number) => (
-            <Pressable
-              key={item.id}
-              testID={`market-news-${item.id}`}
-              onPress={() => router.push(`/news/${item.id}`)}
-              style={[styles.newsRow, index < data.news.length - 1 && styles.newsBorder]}
-            >
-              <View style={styles.newsMeta}>
-                <Text style={styles.newsHeadline}>{lang === "hi" && item.headline_hi ? item.headline_hi : item.headline}</Text>
-                <View style={styles.rowGap}>
-                  {item.category ? (
-                    <View style={styles.newsTag}><Text style={styles.newsTagText}>{item.category}</Text></View>
-                  ) : null}
-                  <Text style={styles.newsSource}>{item.source_name}</Text>
+                  <Feather name="chevron-right" size={20} color={colors.inkFaint} />
                 </View>
-              </View>
-              <Feather name="chevron-right" size={18} color={colors.textMuted} />
-            </Pressable>
-          ))}
-        </View>
+
+                <View style={styles.cardBody}>
+                  <View style={styles.markets}>
+                    {item.top_markets.length === 0 ? (
+                      <Text style={styles.noMarket}>—</Text>
+                    ) : (
+                      item.top_markets.map((market) => (
+                        <View key={market.market_name} style={styles.marketChip}>
+                          <View style={styles.marketNameRow}>
+                            <Feather name="map-pin" size={12} color={colors.textMuted} />
+                            <Text style={styles.marketName} numberOfLines={1}>
+                              {market.market_name}
+                            </Text>
+                          </View>
+                          <Text style={styles.marketPrice}>{money(market.price)}</Text>
+                        </View>
+                      ))
+                    )}
+                  </View>
+
+                  <View style={styles.rightCol}>
+                    <Text style={styles.price}>
+                      {money(item.price)}
+                      <Text style={styles.unit}> /qtl</Text>
+                    </Text>
+                    <DeltaPill changePct={item.change_pct} change={item.change} size="sm" />
+                    <Sparkline
+                      values={item.sparkline}
+                      width={116}
+                      height={34}
+                      positive={(item.change_pct ?? 0) >= 0}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -241,56 +240,58 @@ export default function MarketScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, backgroundColor: colors.surface },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
-  header: { backgroundColor: colors.surfaceCard, borderBottomWidth: 1, borderBottomColor: colors.divider, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  headerRow: { flexDirection: "row", alignItems: "flex-start" },
-  headerTexts: { flex: 1 },
-  title: { fontFamily: fonts.extrabold, fontSize: 28, color: colors.text },
-  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
-  liveRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.brandLight },
-  liveText: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
-  content: { paddingTop: spacing.lg, gap: spacing.lg },
-  sectionHead: { paddingHorizontal: spacing.lg, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionKicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.brand },
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
-  hScroll: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  pressed: { opacity: 0.88 },
-  pulseCard: { width: 164, backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.sm, gap: 2, ...shadow.card },
-  pulseImage: { width: 148, height: 88, marginBottom: spacing.sm },
-  pulseName: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  pulsePrice: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
-  unit: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  pulseChange: { fontFamily: fonts.semibold, fontSize: 12 },
-  card: { marginHorizontal: spacing.lg, backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm, ...shadow.card },
-  moversCard: { gap: spacing.md },
-  moverHalf: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  moverIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  moverTexts: { flex: 1 },
-  moverKicker: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textSecondary },
-  moverName: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  moverPct: { fontFamily: fonts.bold, fontSize: 14 },
-  moverDivider: { height: 1, backgroundColor: colors.divider },
-  summaryCard: { backgroundColor: colors.brandTint },
-  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  rowGap: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.brand },
-  body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
-  insightCard: { width: 158, borderRadius: radius.md, padding: spacing.md, gap: 3 },
-  insightKicker: { fontFamily: fonts.semibold, fontSize: 12, color: colors.text },
-  insightSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  insightBig: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text, marginTop: 2 },
-  insightValue: { fontFamily: fonts.bold, fontSize: 14, marginTop: 2 },
-  listCard: { marginHorizontal: spacing.lg, backgroundColor: colors.surfaceCard, borderRadius: radius.md, ...shadow.card },
-  newsRow: { flexDirection: "row", gap: spacing.md, padding: spacing.md },
-  newsBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  newsMeta: { flex: 1, gap: 6 },
-  newsHeadline: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.text },
-  newsTag: { backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingVertical: 3, paddingHorizontal: 8 },
-  newsTagText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.brand },
-  newsSource: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, textAlign: "center" },
-  emptyBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, textAlign: "center" },
+  content: { padding: control.screenPadding },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
+  muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
+
+  title: { ...type.h1, color: colors.text },
+  subtitle: { ...type.body, color: colors.textSecondary, marginTop: 2 },
+
+  freshness: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  freshnessText: { ...type.caption, color: colors.textMuted },
+  freshnessDivider: { width: 1, height: 14, backgroundColor: colors.borderStrong },
+  liveRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brandLight },
+  liveText: { ...type.caption, color: colors.brand, fontFamily: type.label.fontFamily },
+
+  list: { gap: spacing.md },
+  card: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadow.card,
+  },
+  commodityCard: { padding: spacing.lg, gap: spacing.md },
+  pressed: { backgroundColor: colors.surface },
+  cardTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  name: { ...type.h2, fontSize: 20, color: colors.text, flex: 1, minWidth: 0 },
+
+  cardBody: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  markets: { flex: 1, minWidth: 0, gap: spacing.sm },
+  marketChip: {
+    backgroundColor: colors.brandTint,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    gap: 2,
+  },
+  marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  marketName: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
+  marketPrice: { ...type.numSm, color: colors.text },
+  noMarket: { ...type.body, color: colors.textMuted },
+
+  rightCol: { alignItems: "flex-end", gap: 6 },
+  price: { ...type.numLg, fontSize: 22, color: colors.text },
+  unit: { ...type.caption, color: colors.textMuted },
+
+  empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
+  emptyTitle: { ...type.h3, color: colors.text },
+  emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 });
