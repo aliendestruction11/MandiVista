@@ -39,6 +39,9 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
     sub = await get_or_create_subscription(db, user.id)
     plan = effective_plan(sub)
     identities_visible = FEATURES[plan]["mutual_contact_identities"]
+    # Pro sees the full contact details; Free sees them masked and is offered the
+    # upgrade. The daily contact quota still applies to the tap-to-call action.
+    full_contacts = plan != "free"
 
     mutual_total = await mutual_count(db, user.id, business_id)
     mutual_items: list[dict[str, Any]] = []
@@ -108,6 +111,8 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
         "trusted_by_mandivista": doc.get("trusted_by_mandivista", False),
         "featured": doc.get("featured", False),
         "gst_masked": mask_gst(doc.get("gst_number")),
+        "gst_number": doc.get("gst_number") if full_contacts else None,
+        "contacts_visible": full_contacts,
         "gst_verified": bool(doc.get("gst_number")) and doc.get("verification_status") == "verified",
         "iec_number": doc.get("iec_number"),
         "commodities": await commodity_names(db, business_id),
@@ -116,6 +121,8 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
                 "label": c.get("contact_name") or TYPE_LABELS.get(types[0] if types else "", ""),
                 "type": c.get("contact_type"),
                 "masked_mobile": mask_mobile(c.get("mobile")),
+                "mobile": c.get("mobile") if full_contacts else None,
+                "email": c.get("email") if full_contacts else None,
                 "whatsapp_enabled": c.get("whatsapp_enabled", True),
             }
             for c in contacts

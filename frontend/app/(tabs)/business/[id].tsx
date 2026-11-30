@@ -1,66 +1,77 @@
 import { Feather } from "@expo/vector-icons";
-import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
-import {
-  BusinessAvatar,
-  CommodityTag,
-  TrustedPill,
-  VerifiedPill,
-  VerifiedTick,
-} from "@/src/components/BusinessBits";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { BusinessCard, type Business } from "@/src/ui/BusinessCard";
+import { MutualAvatars } from "@/src/ui/MutualAvatars";
 
-type Profile = {
+type Contact = {
+  label: string | null;
+  type: string | null;
+  masked_mobile: string | null;
+  mobile: string | null;
+  email: string | null;
+  whatsapp_enabled: boolean;
+};
+
+type Payload = {
   id: string;
   business_name: string;
   business_type_labels: string[];
-  city: string;
-  state: string;
+  city: string | null;
+  state: string | null;
   address: string | null;
   business_since: number | null;
   overview: string | null;
   initials: string | null;
-  website: string | null;
+  verification_status: string;
   is_verified: boolean;
   trusted_by_mandivista: boolean;
   gst_masked: string | null;
+  gst_number: string | null;
   gst_verified: boolean;
   iec_number: string | null;
-  commodities: { id: string; name: string; slug: string; photo_url: string | null }[];
-  contacts: { label: string; type: string; masked_mobile: string; whatsapp_enabled: boolean }[];
-  mutual_contacts: { count: number; identities_visible: boolean; items: any[] };
-  related: any[];
+  contacts_visible: boolean;
+  commodities: { id: string; slug: string; name: string; name_hi: string | null; photo_url: string | null }[];
+  contacts: Contact[];
+  mutual_contacts: { count: number; identities_visible: boolean; items: { name: string | null }[] };
+  related: Business[];
   saved: boolean;
   contact_access: { plan: string; remaining_today: number | null; unlimited: boolean };
 };
 
 export default function BusinessProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
-  const [data, setData] = useState<Profile | null>(null);
+  const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [contacting, setContacting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setFailed(false);
     try {
-      setData(await api<Profile>(`/businesses/${id}`, { auth: true }));
+      setData(await api<Payload>(`/businesses/${id}`, { auth: true }));
     } catch {
       setFailed(true);
     } finally {
@@ -72,439 +83,469 @@ export default function BusinessProfileScreen() {
     load();
   }, [load]);
 
-  const toggleSave = async () => {
-    if (!data) return;
+  const contact = async (channel: "call" | "whatsapp") => {
     try {
-      const res = await api<{ saved: boolean }>(`/businesses/${data.id}/save`, {
+      const result = await api<{ link: string; web_link: string | null }>(
+        `/businesses/${id}/contact`,
+        { method: "POST", auth: true, body: { channel } },
+      );
+      const target = result.web_link ?? result.link;
+      const supported = await Linking.canOpenURL(target).catch(() => false);
+      if (supported) await Linking.openURL(target);
+      else toast.show(t("common.error"), "error");
+      load();
+    } catch (e: any) {
+      toast.show(e?.message ?? t("common.error"), "error");
+    }
+  };
+
+  const toggleSave = async () => {
+    try {
+      const result = await api<{ saved: boolean }>(`/businesses/${id}/save`, {
         method: "POST",
         auth: true,
       });
-      setData({ ...data, saved: res.saved });
-      toast.show(res.saved ? t("bp.saved") : t("bp.save"), "success");
+      setData((prev) => (prev ? { ...prev, saved: result.saved } : prev));
     } catch (e: any) {
       toast.show(e?.message ?? t("common.error"), "error");
     }
   };
 
-  const contact = async (channel: "call" | "whatsapp") => {
-    if (!data) return;
-    setContacting(channel);
-    try {
-      const res = await api<{ link: string; web_link: string | null; remaining_today: number | null }>(
-        `/businesses/${data.id}/contact`,
-        {
-          method: "POST",
-          auth: true,
-          body: { channel, commodity: data.commodities[0]?.name ?? null },
-        },
-      );
-      const target = res.web_link ?? res.link;
-      const opened = await Linking.canOpenURL(target).catch(() => false);
-      if (opened) Linking.openURL(target);
-      else toast.show(res.link, "info");
-      setData({
-        ...data,
-        contact_access: { ...data.contact_access, remaining_today: res.remaining_today },
-      });
-    } catch (e: any) {
-      toast.show(e?.message ?? t("common.error"), "error");
-    } finally {
-      setContacting(null);
-    }
-  };
+  if (loading) {
+    return (
+      <View testID="business-loading" style={[styles.root, styles.center]}>
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
 
-  const openMap = () => {
-    if (!data) return;
-    const q = encodeURIComponent(`${data.business_name}, ${data.address ?? data.city}`);
-    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`);
-  };
+  if (failed || !data) {
+    return (
+      <View testID="business-error" style={[styles.root, styles.center]}>
+        <Feather name="wifi-off" size={24} color={colors.error} />
+        <Text style={styles.muted}>{t("common.error")}</Text>
+        <AppButton testID="business-retry" label={t("common.retry")} onPress={load} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable testID="bp-back-button" onPress={() => router.back()} hitSlop={10} style={styles.iconButton}>
+        <Pressable
+          testID="business-back"
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
+          onPress={() => router.back()}
+          style={styles.iconButton}
+        >
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>{t("bp.title")}</Text>
-        <Pressable testID="bp-save-icon" onPress={toggleSave} hitSlop={10} style={styles.iconButton}>
-          <Feather
-            name="bookmark"
-            size={20}
-            color={data?.saved ? colors.brand : colors.textSecondary}
-          />
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {t("business.profileTitle")}
+        </Text>
+        <Pressable
+          testID="business-save"
+          accessibilityRole="button"
+          accessibilityState={{ selected: data.saved }}
+          onPress={toggleSave}
+          style={styles.iconButton}
+        >
+          <Feather name="bookmark" size={22} color={data.saved ? colors.brand : colors.inkFaint} />
+        </Pressable>
+        <Pressable
+          testID="business-share"
+          accessibilityRole="button"
+          accessibilityLabel={t("common.share")}
+          onPress={() => Share.share({ message: data.business_name })}
+          style={styles.iconButton}
+        >
+          <Feather name="share-2" size={20} color={colors.text} />
         </Pressable>
       </View>
 
-      {loading ? (
-        <View testID="bp-loading" style={styles.center}>
-          <ActivityIndicator color={colors.brand} />
-        </View>
-      ) : failed || !data ? (
-        <View testID="bp-error" style={styles.center}>
-          <Feather name="alert-circle" size={22} color={colors.error} />
-          <Text style={styles.muted}>{t("bp.notFound")}</Text>
-          <AppButton testID="bp-retry" label={t("common.retry")} onPress={load} />
-        </View>
-      ) : (
-        <ScrollView
-          testID="business-profile-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Identity */}
-          <View style={styles.card}>
-            <View style={styles.identityRow}>
-              <BusinessAvatar initials={data.initials} size={72} />
-              <View style={styles.identityMeta}>
-                <View style={styles.pillRow}>
-                  {data.is_verified ? <VerifiedPill label={t("bp.verified")} /> : null}
-                  {data.trusted_by_mandivista ? <TrustedPill label={t("bp.trusted")} /> : null}
-                </View>
-                <Text testID="bp-business-name" style={styles.bizName}>
-                  {data.business_name}
-                </Text>
-                <View style={styles.metaRow}>
-                  <Text style={styles.metaText} numberOfLines={2}>
-                    {data.business_type_labels.join(" • ")}
-                  </Text>
-                </View>
-                <View style={styles.metaRow}>
-                  <Feather name="map-pin" size={13} color={colors.textSecondary} />
-                  <Text style={styles.metaText}>
-                    {data.city}, {data.state}
-                  </Text>
-                  {data.business_since ? (
-                    <View style={styles.sinceChip}>
-                      <Feather name="calendar" size={11} color={colors.textSecondary} />
-                      <Text style={styles.sinceText}>
-                        {t("bp.since")} {data.business_since}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.tagRow}>
-              {data.commodities.map((c) => (
-                <CommodityTag key={c.id} label={c.name} />
-              ))}
-            </View>
-
-            {data.overview ? (
-              <View>
-                <Text style={styles.overview} numberOfLines={expanded ? undefined : 2}>
-                  {data.overview}
-                </Text>
-                <Pressable testID="bp-read-more" onPress={() => setExpanded(!expanded)} hitSlop={6}>
-                  <Text style={styles.readMore}>
-                    {expanded ? t("bp.readLess") : t("bp.readMore")}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Mutual Contacts */}
-          <View testID="bp-mutual-card" style={[styles.card, styles.mutualCard]}>
-            <View style={styles.mutualHead}>
-              <Feather name="users" size={16} color={colors.brand} />
-              <Text style={styles.mutualTitle}>{t("bp.mutualTitle")}</Text>
-            </View>
-            <Text testID="bp-mutual-count" style={styles.mutualCount}>
-              {data.mutual_contacts.count}
-            </Text>
-            <Text style={styles.mutualNote}>
-              {data.mutual_contacts.count === 0
-                ? t("bp.mutualNone")
-                : data.mutual_contacts.identities_visible
-                  ? data.mutual_contacts.items.map((i) => i.name).filter(Boolean).join(", ")
-                  : t("bp.mutualLocked")}
-            </Text>
-          </View>
-
-          {/* About */}
-          {data.overview ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>{t("bp.about")}</Text>
-              <Text style={styles.bodyText}>{data.overview}</Text>
+      <ScrollView
+        testID="business-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.card}>
+          {data.is_verified || data.trusted_by_mandivista ? (
+            <View style={styles.verifiedPill}>
+              <Feather
+                name={data.trusted_by_mandivista ? "shield" : "check-circle"}
+                size={14}
+                color={data.trusted_by_mandivista ? colors.goldInk : colors.brand}
+              />
+              <Text
+                style={[
+                  styles.verifiedText,
+                  { color: data.trusted_by_mandivista ? colors.goldInk : colors.brand },
+                ]}
+              >
+                {t("business.verifiedBusiness")}
+              </Text>
             </View>
           ) : null}
 
-          {/* Contact Information */}
-          <View testID="bp-contact-card" style={styles.card}>
-            <Text style={styles.sectionTitle}>{t("bp.contactInfo")}</Text>
-            {data.contacts.map((c, index) => (
-              <View key={index} style={styles.detailRow}>
-                <Feather name="phone" size={15} color={colors.brand} />
-                <Text testID={`bp-masked-mobile-${index}`} style={styles.detailValue}>
-                  {c.masked_mobile}
+          <View style={styles.identityRow}>
+            <View style={styles.logo}>
+              <Text style={styles.logoText}>{data.initials ?? "MV"}</Text>
+            </View>
+            <View style={styles.identityBody}>
+              <Text style={styles.businessName}>{data.business_name}</Text>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaType}>{data.business_type_labels[0] ?? ""}</Text>
+                <Feather name="map-pin" size={13} color={colors.textMuted} />
+                <Text style={styles.metaText} numberOfLines={1}>
+                  {[data.city, data.state].filter(Boolean).join(", ")}
+                </Text>
+              </View>
+              {data.business_since ? (
+                <Text style={styles.sinceText}>
+                  {t("business.since")} {data.business_since}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.tagRow}>
+            {data.commodities.slice(0, 5).map((commodity) => (
+              <View key={commodity.id} style={styles.tag}>
+                <Text style={styles.tagText}>
+                  {lang === "hi" && commodity.name_hi ? commodity.name_hi : commodity.name}
                 </Text>
               </View>
             ))}
-            {data.website ? (
-              <View style={styles.detailRow}>
-                <Feather name="globe" size={15} color={colors.brand} />
-                <Text style={styles.detailValue}>{data.website}</Text>
-              </View>
-            ) : null}
-            <Text style={styles.privacyNote}>{t("bp.numbersHidden")}</Text>
+          </View>
 
+          {data.overview ? <Text style={styles.overview}>{data.overview}</Text> : null}
+        </View>
+
+        {data.mutual_contacts.count > 0 ? (
+          <View style={styles.mutualCard}>
+            <Text style={styles.mutualLabel}>{t("connect.mutualConnections")}</Text>
+            <Text style={styles.mutualCount}>{data.mutual_contacts.count}</Text>
+            <MutualAvatars
+              count={data.mutual_contacts.count}
+              initials={data.mutual_contacts.items
+                .map((item) => (item.name ?? "").slice(0, 2).toUpperCase())
+                .filter(Boolean)}
+              size={32}
+            />
+          </View>
+        ) : null}
+
+        <View style={styles.factsRow}>
+          <Fact label={t("business.businessType")} value={data.business_type_labels[0] ?? "—"} />
+          <Fact
+            label={t("business.gstin")}
+            value={data.gst_number ?? data.gst_masked ?? "—"}
+            mono
+          />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t("business.keyContacts")}</Text>
+          {data.contacts.map((entry, index) => (
+            <View key={index} style={[styles.contactRow, index > 0 && styles.divided]}>
+              <View style={styles.contactBody}>
+                <Text style={styles.contactName}>{entry.label ?? "—"}</Text>
+                <View style={styles.contactLine}>
+                  <Feather name="phone" size={14} color={colors.textMuted} />
+                  <Text style={styles.contactValue}>
+                    {entry.mobile ? `+91 ${entry.mobile}` : entry.masked_mobile}
+                  </Text>
+                </View>
+                {entry.email ? (
+                  <View style={styles.contactLine}>
+                    <Feather name="mail" size={14} color={colors.textMuted} />
+                    <Text style={styles.contactValue}>{entry.email}</Text>
+                  </View>
+                ) : null}
+              </View>
+              {entry.whatsapp_enabled ? (
+                <Pressable
+                  testID={`business-whatsapp-${index}`}
+                  accessibilityRole="button"
+                  onPress={() => contact("whatsapp")}
+                  style={styles.waButton}
+                >
+                  <Feather name="message-circle" size={16} color={colors.brand} />
+                  <Text style={styles.waText}>WhatsApp</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+
+          {!data.contacts_visible ? (
+            <Pressable
+              testID="business-upgrade"
+              accessibilityRole="button"
+              onPress={() => router.push("/settings/plans")}
+              style={styles.upgradeStrip}
+            >
+              <Feather name="lock" size={16} color={colors.goldInk} />
+              <Text style={styles.upgradeText}>{t("business.upgradeToSee")}</Text>
+              <Feather name="chevron-right" size={18} color={colors.goldInk} />
+            </Pressable>
+          ) : null}
+
+          <View style={styles.callRow}>
             <AppButton
-              testID="bp-call-button"
+              testID="business-call"
               label={t("bp.call")}
               leadingIcon="phone"
               onPress={() => contact("call")}
-              loading={contacting === "call"}
-            />
-            <AppButton
-              testID="bp-whatsapp-button"
-              label={t("bp.whatsapp")}
-              variant="outline"
-              leadingIcon="message-circle"
-              onPress={() => contact("whatsapp")}
-              loading={contacting === "whatsapp"}
-              style={styles.whatsappButton}
-            />
-            {!data.contact_access.unlimited ? (
-              <Text testID="bp-contacts-left" style={styles.quotaNote}>
-                {data.contact_access.remaining_today} {t("bp.contactsLeft")}
-              </Text>
-            ) : null}
-          </View>
-
-          {/* Business Details */}
-          <View testID="bp-details-card" style={styles.card}>
-            <Text style={styles.sectionTitle}>{t("bp.details")}</Text>
-            <DetailLine icon="calendar" label={t("bp.established")} value={String(data.business_since ?? "—")} />
-            <DetailLine
-              icon="file-text"
-              label={t("bp.gstin")}
-              value={data.gst_masked ?? "—"}
-              suffix={data.gst_verified ? <VerifiedTick size={11} /> : null}
-            />
-            <DetailLine icon="globe" label={t("bp.iec")} value={data.iec_number ?? "—"} />
-            <DetailLine
-              icon="briefcase"
-              label={t("bp.businessType")}
-              value={data.business_type_labels.join(", ")}
+              style={styles.flexButton}
             />
           </View>
-
-          {/* Top Commodities */}
-          {data.commodities.length ? (
-            <View style={styles.blockNoPad}>
-              <Text style={[styles.sectionTitle, styles.blockTitle]}>{t("bp.topCommodities")}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="bp-commodities-row"
-              >
-                {data.commodities.map((c) => (
-                  <View key={c.id} testID={`bp-commodity-${c.slug}`} style={styles.commodityCard}>
-                    <CommodityThumb
-                      photoUrl={c.photo_url}
-                      name={c.name}
-                      size={128}
-                      rounded="card"
-                      style={styles.commodityImage}
-                    />
-                    <Text style={styles.commodityName} numberOfLines={1}>
-                      {c.name}
-                    </Text>
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
+          {!data.contact_access.unlimited && data.contact_access.remaining_today !== null ? (
+            <Text style={styles.quota}>
+              {data.contact_access.remaining_today} {t("bp.contactsLeft")}
+            </Text>
           ) : null}
+        </View>
 
-          {/* Related Businesses */}
-          {data.related.length ? (
-            <View style={styles.blockNoPad}>
-              <Text style={[styles.sectionTitle, styles.blockTitle]}>{t("bp.related")}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="bp-related-row"
-              >
-                {data.related.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    testID={`bp-related-${item.id}`}
-                    onPress={() => router.push(`/business/${item.id}`)}
-                    style={({ pressed }) => [styles.relatedCard, pressed && styles.pressed]}
-                  >
-                    <BusinessAvatar initials={item.initials} size={40} />
-                    <View style={styles.nameRow}>
-                      <Text style={styles.relatedName} numberOfLines={1}>
-                        {item.business_name}
-                      </Text>
-                      {item.is_verified ? <VerifiedTick size={11} /> : null}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t("business.verifications")}</Text>
+          <Verification ok={data.is_verified} label={t("business.businessVerified")} />
+          <Verification ok={data.gst_verified} label={t("business.gstVerified")} />
+          {data.iec_number ? <Verification ok label={t("business.iecVerified")} /> : null}
+        </View>
+
+        {data.commodities.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{t("business.commoditiesDealt")}</Text>
+            <View style={styles.commodityGrid}>
+              {data.commodities.map((commodity, index) => (
+                <Pressable
+                  key={commodity.id}
+                  testID={`business-commodity-${commodity.slug}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/commodity/${commodity.id}`)}
+                  style={styles.commodityTile}
+                >
+                  <CommodityThumb
+                    photoUrl={commodity.photo_url}
+                    category="spices"
+                    name={commodity.name}
+                    size={72}
+                  />
+                  <Text style={styles.commodityName} numberOfLines={1}>
+                    {lang === "hi" && commodity.name_hi ? commodity.name_hi : commodity.name}
+                  </Text>
+                  {index === 0 ? (
+                    <View style={styles.mainTag}>
+                      <Text style={styles.mainTagText}>{t("business.mainCommodity")}</Text>
                     </View>
-                    <Text style={styles.relatedMeta} numberOfLines={1}>
-                      {item.business_type_labels[0]} • {item.city}
-                    </Text>
-                    <View style={styles.tagRow}>
-                      {item.commodities.slice(0, 2).map((c: any) => (
-                        <CommodityTag key={c.id} label={c.name} />
-                      ))}
-                    </View>
-                  </Pressable>
-                ))}
-              </ScrollView>
+                  ) : null}
+                </Pressable>
+              ))}
             </View>
-          ) : null}
+          </View>
+        ) : null}
 
-          {/* Save Trader */}
-          <Pressable
-            testID="bp-save-row"
-            onPress={toggleSave}
-            style={({ pressed }) => [styles.saveRow, pressed && styles.pressed]}
-          >
-            <Feather name="bookmark" size={18} color={data.saved ? colors.brand : colors.textSecondary} />
-            <View style={styles.saveTexts}>
-              <Text style={styles.saveTitle}>{data.saved ? t("bp.saved") : t("bp.save")}</Text>
-              <Text style={styles.saveSub}>{t("bp.saveSub")}</Text>
-            </View>
-            <Feather
-              name={data.saved ? "check" : "chevron-right"}
-              size={18}
-              color={colors.textMuted}
-            />
-          </Pressable>
-
-          {/* Location */}
-          <View testID="bp-location-card" style={styles.card}>
-            <Text style={styles.sectionTitle}>{t("bp.location")}</Text>
-            <View style={styles.detailRow}>
-              <Feather name="map-pin" size={15} color={colors.brand} />
-              <Text style={styles.detailValue}>{data.address ?? `${data.city}, ${data.state}`}</Text>
-            </View>
-            <Pressable testID="bp-view-on-map" onPress={openMap} hitSlop={6}>
-              <Text style={styles.readMore}>{t("bp.viewOnMap")} →</Text>
+        {data.address ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{t("business.location")}</Text>
+            <Text style={styles.bodyText}>{data.address}</Text>
+            <Pressable
+              testID="business-map"
+              accessibilityRole="button"
+              onPress={() =>
+                Linking.openURL(
+                  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address ?? "")}`,
+                )
+              }
+              style={styles.mapLink}
+            >
+              <Feather name="map-pin" size={16} color={colors.brand} />
+              <Text style={styles.mapLinkText}>{t("business.viewOnMap")}</Text>
+              <Feather name="arrow-right" size={16} color={colors.brand} />
             </Pressable>
           </View>
-        </ScrollView>
-      )}
+        ) : null}
+
+        {data.related.length > 0 ? (
+          <View style={styles.relatedBlock}>
+            <Text style={styles.cardTitle}>{t("business.related")}</Text>
+            {data.related.map((business) => (
+              <BusinessCard
+                key={business.id}
+                business={business}
+                mutualLabel={t("connect.mutualConnections")}
+                onPress={() => router.push(`/business/${business.id}`)}
+              />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
-function DetailLine({
-  icon,
-  label,
-  value,
-  suffix,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  label: string;
-  value: string;
-  suffix?: React.ReactNode;
-}) {
+function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <View style={styles.detailLine}>
-      <Feather name={icon} size={15} color={colors.brand} />
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailLineValue} numberOfLines={2}>
+    <View style={styles.fact}>
+      <Text style={styles.factLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={[styles.factValue, mono && styles.factMono]} numberOfLines={1}>
         {value}
       </Text>
-      {suffix}
+    </View>
+  );
+}
+
+function Verification({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <View style={styles.verificationRow}>
+      <Feather
+        name={ok ? "check-circle" : "circle"}
+        size={18}
+        color={ok ? colors.brand : colors.inkFaint}
+      />
+      <Text style={[styles.verificationText, !ok && { color: colors.textMuted }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
+  center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
+  muted: { ...type.body, color: colors.textMuted },
+
   header: {
     flexDirection: "row",
     alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
     backgroundColor: colors.surfaceCard,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
-    paddingBottom: spacing.md,
-    paddingHorizontal: spacing.sm,
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary, textAlign: "center" },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  pressed: { opacity: 0.88 },
+  headerTitle: { ...type.h3, fontSize: 18, color: colors.text, flex: 1, minWidth: 0 },
 
+  content: { padding: control.screenPadding, gap: spacing.md },
   card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
     ...shadow.card,
   },
-  identityRow: { flexDirection: "row", gap: spacing.md },
-  identityMeta: { flex: 1, gap: 4 },
-  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  bizName: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 27, color: colors.text },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  metaText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary },
-  sinceChip: {
+  cardTitle: { ...type.h2, fontSize: 19, color: colors.text },
+  bodyText: { ...type.body, color: colors.text },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md },
+
+  verifiedPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.surfaceMuted,
+    gap: 5,
+    alignSelf: "flex-start",
+    backgroundColor: colors.brandTint,
     borderRadius: radius.pill,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
   },
-  sinceText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.textSecondary },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  overview: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
-  readMore: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand, marginTop: 4 },
+  verifiedText: { ...type.tiny },
 
-  mutualCard: { backgroundColor: colors.brandTint, gap: spacing.sm },
-  mutualHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  mutualTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.brand },
-  mutualCount: { fontFamily: fonts.extrabold, fontSize: 30, color: colors.brand },
-  mutualNote: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.text },
-
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  bodyText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 21, color: colors.textSecondary },
-  detailRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  detailValue: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.text },
-  privacyNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  whatsappButton: { marginTop: -spacing.xs },
-  quotaNote: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary, textAlign: "center" },
-  detailLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  detailLabel: { width: 96, fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
-  detailLineValue: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, color: colors.text },
-
-  blockNoPad: { gap: spacing.md, marginHorizontal: -spacing.lg },
-  blockTitle: { paddingHorizontal: spacing.lg },
-  hScroll: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  commodityCard: { width: 128, gap: spacing.sm },
-  commodityImage: { width: 128, height: 96 },
-  commodityName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
-  relatedCard: {
-    width: 172,
-    backgroundColor: colors.surfaceCard,
+  identityRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  logo: {
+    width: 64,
+    height: 64,
     borderRadius: radius.md,
+    backgroundColor: colors.brandTint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: { ...type.h2, fontSize: 20, color: colors.brand },
+  identityBody: { flex: 1, minWidth: 0, gap: 3 },
+  businessName: { ...type.h2, fontSize: 20, color: colors.text },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  metaType: { ...type.caption, color: colors.textMuted, flexShrink: 0 },
+  metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
+  sinceText: { ...type.caption, color: colors.textMuted },
+
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
+  tagText: { ...type.tiny, color: colors.brand },
+  overview: { ...type.body, fontSize: 15, color: colors.textSecondary },
+
+  mutualCard: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    ...shadow.card,
+  },
+  mutualLabel: { ...type.caption, color: colors.textMuted },
+  mutualCount: { ...type.numXl, fontSize: 26, color: colors.text },
+
+  factsRow: { flexDirection: "row", gap: spacing.md },
+  fact: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    gap: 4,
+    gap: 3,
   },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  relatedName: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  relatedMeta: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  factLabel: { ...type.tiny, color: colors.textMuted },
+  factValue: { ...type.h3, fontSize: 16, color: colors.brand },
+  factMono: { ...type.numSm, fontSize: 14, color: colors.text },
 
-  saveRow: {
+  contactRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  contactBody: { flex: 1, minWidth: 0, gap: 3 },
+  contactName: { ...type.h3, fontSize: 16, color: colors.text },
+  contactLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  contactValue: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
+  waButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surfaceMuted,
+    gap: 5,
+    minHeight: control.minTouch,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    padding: spacing.lg,
+    borderWidth: 1.5,
+    borderColor: colors.brand,
   },
-  saveTexts: { flex: 1 },
-  saveTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  saveSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  waText: { ...type.label, fontSize: 14, color: colors.brand },
+
+  upgradeStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.goldTint,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: control.minTouch,
+  },
+  upgradeText: { ...type.caption, color: colors.goldInk, flex: 1 },
+  callRow: { flexDirection: "row", gap: spacing.md },
+  flexButton: { flex: 1 },
+  quota: { ...type.caption, color: colors.textMuted, textAlign: "center" },
+
+  verificationRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  verificationText: { ...type.body, fontSize: 15, color: colors.text },
+
+  commodityGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+  commodityTile: { width: 96, gap: 4 },
+  commodityName: { ...type.caption, color: colors.text },
+  mainTag: { backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start" },
+  mainTagText: { ...type.tiny, fontSize: 10, color: colors.brand },
+
+  mapLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: control.minTouch },
+  mapLinkText: { ...type.label, color: colors.brand },
+
+  relatedBlock: { gap: spacing.md },
 });
