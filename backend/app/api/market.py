@@ -13,32 +13,17 @@ from app.services.ai import get_ai_provider
 from app.services.market import (
     PUBLISHED_STATUSES,
     commodity_snapshot,
+    daily_series,
     market_summary,
+    news_rows,
+    observations,
     snapshots_for,
     top_movers,
 )
 
 router = APIRouter(tags=["market"])
 
-PERIOD_DAYS = {"7D": 7, "1M": 30, "3M": 90, "1Y": 365, "ALL": 3650}
-
-
-async def _news(db, commodity_id: str | None = None, limit: int = 8):
-    query = {} if commodity_id is None else {"commodity_ids": commodity_id}
-    docs = await db.market_news.find(query).sort("published_at", -1).to_list(limit)
-    return [
-        {
-            "id": str(d["_id"]),
-            "headline": d["headline"],
-            "headline_hi": d.get("headline_hi"),
-            "summary": d.get("summary"),
-            "summary_hi": d.get("summary_hi"),
-            "category": d.get("category"),
-            "source_name": d.get("source_name"),
-            "published_at": d.get("published_at"),
-        }
-        for d in docs
-    ]
+PERIOD_DAYS = {"7D": 7, "1M": 30, "3M": 90, "6M": 180, "1Y": 365, "ALL": 3650}
 
 
 @router.get("/market")
@@ -64,12 +49,10 @@ async def market_home(user: User = Depends(get_current_user)):
             if len(window) > 1 and window[0]
             else None
         )
-        prev = await (
-            db.market_observations.find({"commodity_id": lead["id"], "validation_status": {"$in": PUBLISHED_STATUSES}})
-            .sort("observed_on", -1)
-            .to_list(2)
-        )
-        yesterday = prev[1].get("arrivals") if len(prev) > 1 else None
+        # One row per day: several mandis report the same commodity daily, so the two
+        # newest raw rows can both be today.
+        recent = daily_series(await observations(db, lead["id"], days=3))
+        yesterday = recent[-2].get("arrivals") if len(recent) > 1 else None
         arrivals_pct = (
             round((lead["arrivals"] - yesterday) / yesterday * 100, 1)
             if yesterday and lead["arrivals"]
@@ -91,7 +74,7 @@ async def market_home(user: User = Depends(get_current_user)):
         "movers": movers,
         "summary": summary,
         "insights": insights,
-        "news": await _news(db),
+        "news": await news_rows(db),
         "last_updated": max(
             (s["last_updated"] for s in all_snapshots if s["last_updated"]), default=None
         ),
@@ -113,12 +96,7 @@ async def commodity_market(
     snapshot = await commodity_snapshot(db, commodity)
     days = PERIOD_DAYS.get(period.upper(), 30)
 
-    docs = (
-        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
-        .sort("observed_on", -1)
-        .to_list(days)
-    )
-    docs = list(reversed(docs))
+    docs = daily_series(await observations(db, commodity_id, days=days), days=days)
     chart = [
         {
             "date": d["observed_on"],
@@ -142,18 +120,17 @@ async def commodity_market(
         if d.get("arrivals") is not None
     ]
 
-    full = (
-        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
-        .sort("observed_on", -1)
-        .to_list(400)
-    )
-    prices = [d["modal_price"] for d in full if d.get("modal_price") is not None]
-    latest = full[0] if full else None
+    # Two views of the same history: one representative row per day for the price
+    # figures, and every mandi row for the mandi list.
+    raw = await observations(db, commodity_id, days=400)
+    series = daily_series(raw, (commodity.get("encyclopedia") or {}).get("reference_market"))
+    prices = [d["modal_price"] for d in series if d.get("modal_price") is not None]
+    latest = series[-1] if series else None
 
     # Mandi rows: whatever markets are actually reporting — never padded out.
     mandis: list[dict] = []
     seen: set[str] = set()
-    for d in full:
+    for d in reversed(raw):
         name = d.get("market_name")
         if name and name not in seen:
             seen.add(name)
@@ -178,7 +155,7 @@ async def commodity_market(
             await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
         ),
         "period": period.upper(),
-        "available_periods": ["7D", "1M", "3M", "1Y", "ALL"],
+        "available_periods": ["7D", "1M", "3M", "6M", "1Y", "ALL"],
         "chart": chart,
         "arrivals_chart": arrivals_chart,
         "stats": {
@@ -186,12 +163,12 @@ async def commodity_market(
             "day_low": latest.get("min_price") if latest else None,
             "period_high": round(max(prices), 2) if prices else None,
             "period_low": round(min(prices), 2) if prices else None,
-            "prev_close": round(prices[1], 2) if len(prices) > 1 else None,
+            "prev_close": round(prices[-2], 2) if len(prices) > 1 else None,
             "observations": len(prices),
         },
         "arrivals": {
             "today": latest.get("arrivals") if latest else None,
-            "yesterday": full[1].get("arrivals") if len(full) > 1 else None,
+            "yesterday": series[-2].get("arrivals") if len(series) > 1 else None,
             "unit": "bags",
         },
         "mandis": mandis,
@@ -209,7 +186,7 @@ async def commodity_market(
         # Export data requires a licensed TRADESTAT/DGCI&S feed (PRD §36, §43).
         "export_snapshot": {"available": False, "reason": "Export data source not connected"},
         "summary": market_summary([snapshot]),
-        "news": await _news(db, commodity_id, limit=6),
+        "news": await news_rows(db, commodity_id, limit=6),
     }
 
 
@@ -222,10 +199,15 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
         raise HTTPException(status_code=404, detail="Commodity not found")
 
     snapshot = await commodity_snapshot(db, commodity)
-    full = (
-        await db.market_observations.find({"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}})
-        .sort("observed_on", -1)
-        .to_list(400)
+    # One representative row per day, newest first — the factor maths below indexes
+    # from the latest day ([:5] = this week, [0] = today).
+    full = list(
+        reversed(
+            daily_series(
+                await observations(db, commodity_id, days=400),
+                (commodity.get("encyclopedia") or {}).get("reference_market"),
+            )
+        )
     )
     prices = [d["modal_price"] for d in full if d.get("modal_price") is not None]
     arrivals = [d["arrivals"] for d in full if d.get("arrivals") is not None]

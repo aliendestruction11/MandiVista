@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_current_user
 from app.core.db import get_db
 from app.models.entities import User
-from app.services.market import market_summary, snapshots_for, top_movers
+from app.services.market import market_summary, news_rows, snapshots_for, top_movers
 
 router = APIRouter(tags=["home"])
 
@@ -38,6 +38,7 @@ async def home(user: User = Depends(get_current_user)):
     )
 
     updates_count = await db.market_news.count_documents({"is_market_wide": True})
+    news = await news_rows(db, limit=2)
 
     explore = [
         s for s in all_snapshots if s["id"] not in set(watch_ids) and s["has_data"]
@@ -64,5 +65,6 @@ async def home(user: User = Depends(get_current_user)):
         "summary": summary,
         "movers": movers,
         "explore": explore[:EXPLORE_LIMIT],
+        "news": news,
         "last_updated": last_updated,
     }

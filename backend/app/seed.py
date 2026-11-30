@@ -38,6 +38,31 @@ COMMODITIES = [
     ("kapas-narma", "Kapas (Narma)", "नरमा", "cotton", 7050, "Adilabad", "Telangana"),
 ]
 
+# A second reporting mandi per commodity, so the app shows what it is for: the same
+# good priced differently across trading centres. Pairs are the real trading centres
+# named in the approved mockups (design-references/06-my-market.png, 07-commodities.png).
+# Seed data only — real prices arrive through the WhatsApp ingestion pipeline.
+SECONDARY_MARKETS = {
+    "coriander-seed": ("Gondal", "Gujarat"),
+    "jeera": ("Jodhpur", "Rajasthan"),
+    "turmeric": ("Erode", "Tamil Nadu"),
+    "red-chilli": ("Warangal", "Telangana"),
+    "fennel": ("Neemuch", "Madhya Pradesh"),
+    "wheat": ("Bhopal", "Madhya Pradesh"),
+    "maize": ("Nizamabad", "Telangana"),
+    "paddy": ("Kaithal", "Haryana"),
+    "barley": ("Kota", "Rajasthan"),
+    "chana": ("Akola", "Maharashtra"),
+    "tur-arhar": ("Akola", "Maharashtra"),
+    "moong": ("Merta City", "Rajasthan"),
+    "urad": ("Jalgaon", "Maharashtra"),
+    "soybean": ("Ujjain", "Madhya Pradesh"),
+    "mustard": ("Alwar", "Rajasthan"),
+    "groundnut": ("Junagadh", "Gujarat"),
+    "cotton": ("Adilabad", "Telangana"),
+    "kapas-narma": ("Warangal", "Telangana"),
+}
+
 CORIANDER_GRADES = [
     ("Double Parrot", "Bright green, uniform bold berries — the premium export grade.", "Bright green"),
     ("Single Parrot", "Green with mild colour variation, strong domestic and export demand.", "Green"),
@@ -123,29 +148,35 @@ async def run_seed() -> None:
                 continue
             commodity_id = str(commodity["_id"])
             price = float(base_price)
+            # Each mandi quotes the same commodity slightly differently.
+            venues = [(market, state, 1.0)]
+            secondary = SECONDARY_MARKETS.get(slug)
+            if secondary:
+                venues.append((secondary[0], secondary[1], rng.uniform(0.985, 1.012)))
             for offset in range(59, -1, -1):
                 day = (now - timedelta(days=offset)).date().isoformat()
                 drift = rng.uniform(-0.022, 0.024)
                 price = max(base_price * 0.82, price * (1 + drift))
-                modal = round(price, 2)
-                spread = modal * rng.uniform(0.02, 0.05)
-                arrivals = round(rng.uniform(3500, 12500), 0)
-                docs.append(
-                    MarketObservation(
-                        commodity_id=commodity_id,
-                        market_name=market,
-                        state=state,
-                        observed_on=day,
-                        price=modal,
-                        min_price=round(modal - spread, 2),
-                        max_price=round(modal + spread, 2),
-                        modal_price=modal,
-                        arrivals=arrivals,
-                        direction="up" if drift > 0 else "down",
-                        source_id=source_id,
-                        validation_status="auto_validated",
-                    ).to_mongo()
-                )
+                for venue_name, venue_state, venue_factor in venues:
+                    modal = round(price * venue_factor, 2)
+                    spread = modal * rng.uniform(0.02, 0.05)
+                    arrivals = round(rng.uniform(3500, 12500), 0)
+                    docs.append(
+                        MarketObservation(
+                            commodity_id=commodity_id,
+                            market_name=venue_name,
+                            state=venue_state,
+                            observed_on=day,
+                            price=modal,
+                            min_price=round(modal - spread, 2),
+                            max_price=round(modal + spread, 2),
+                            modal_price=modal,
+                            arrivals=arrivals,
+                            direction="up" if drift > 0 else "down",
+                            source_id=source_id,
+                            validation_status="auto_validated",
+                        ).to_mongo()
+                    )
         if docs:
             await db.market_observations.insert_many(docs)
         logger.info("Seeded %s market observations", len(docs))

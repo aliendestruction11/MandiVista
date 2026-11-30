@@ -17,19 +17,98 @@ from app.api.deps import to_object_id
 
 SPARKLINE_POINTS = 24
 HISTORY_DAYS = 45
+#: Rough ceiling on how many mandis report one commodity on a single day. Used only to
+#: size the fetch window so that HISTORY_DAYS distinct days are actually covered.
+MARKETS_PER_DAY_CAP = 8
 
 
-async def _series(db: AsyncIOMotorDatabase, commodity_id: str) -> list[dict[str, Any]]:
+async def observations(
+    db: AsyncIOMotorDatabase, commodity_id: str, days: int = HISTORY_DAYS
+) -> list[dict[str, Any]]:
+    """Recent published observations for a commodity, oldest first, every mandi included."""
+    window = days * MARKETS_PER_DAY_CAP
     cursor = (
         db.market_observations.find(
             {"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}},
-            {"observed_on": 1, "modal_price": 1, "arrivals": 1, "market_name": 1, "state": 1},
+            {
+                "observed_on": 1,
+                "modal_price": 1,
+                "min_price": 1,
+                "max_price": 1,
+                "arrivals": 1,
+                "market_name": 1,
+                "state": 1,
+            },
         )
         .sort("observed_on", -1)
-        .limit(HISTORY_DAYS)
+        .limit(window)
     )
-    docs = await cursor.to_list(HISTORY_DAYS)
+    docs = await cursor.to_list(window)
     return list(reversed(docs))
+
+
+def daily_series(
+    docs: list[dict[str, Any]], preferred_market: str | None = None, days: int | None = None
+) -> list[dict[str, Any]]:
+    """Collapse multi-mandi observations down to one representative row per day.
+
+    Several mandis report the same commodity on the same day. Left interleaved, two
+    consecutive points can come from different mandis, which makes the day change and
+    the chart line meaningless. Prefer the commodity's reference mandi so the series
+    stays consistent; where it did not report, fall back to the busiest mandi that day.
+    """
+    by_day: dict[str, dict[str, Any]] = {}
+    for doc in docs:
+        day = doc.get("observed_on")
+        if not day or doc.get("modal_price") is None:
+            continue
+        current = by_day.get(day)
+        if current is None:
+            by_day[day] = doc
+            continue
+        if preferred_market:
+            if doc.get("market_name") == preferred_market:
+                by_day[day] = doc
+                continue
+            if current.get("market_name") == preferred_market:
+                continue
+        if (doc.get("arrivals") or 0) > (current.get("arrivals") or 0):
+            by_day[day] = doc
+    series = [by_day[day] for day in sorted(by_day)]
+    return series[-days:] if days else series
+
+
+def top_markets(docs: list[dict[str, Any]], limit: int = 2) -> list[dict[str, Any]]:
+    """What the same commodity fetched in the busiest mandis on the most recent day."""
+    if not docs:
+        return []
+    latest_day = max(d["observed_on"] for d in docs if d.get("observed_on"))
+    rows = [
+        d
+        for d in docs
+        if d.get("observed_on") == latest_day
+        and d.get("modal_price") is not None
+        and d.get("market_name")
+    ]
+    rows.sort(key=lambda d: -(d.get("arrivals") or 0))
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        name = row["market_name"]
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append(
+            {
+                "market_name": name,
+                "state": row.get("state"),
+                "price": round(row["modal_price"], 2),
+                "arrivals": row.get("arrivals"),
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _trend(prices: list[float]) -> str:
@@ -50,7 +129,9 @@ def _trend(prices: list[float]) -> str:
 
 async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[str, Any]:
     commodity_id = str(commodity["_id"])
-    docs = await _series(db, commodity_id)
+    raw = await observations(db, commodity_id)
+    reference_market = (commodity.get("encyclopedia") or {}).get("reference_market")
+    docs = daily_series(raw, reference_market, HISTORY_DAYS)
     prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]
 
     base = {
@@ -75,6 +156,7 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
             "sparkline": [],
             "trend": "unavailable",
             "last_updated": None,
+            "top_markets": [],
         }
 
     latest = docs[-1]
@@ -97,6 +179,8 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
         "sparkline": sparkline,
         "trend": _trend(prices),
         "last_updated": latest.get("observed_on"),
+        # The same good priced across the busiest reporting mandis.
+        "top_markets": top_markets(raw),
     }
 
 
@@ -168,3 +252,28 @@ def market_summary(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         "generated_at": datetime.now(timezone.utc),
         "source": "observations",
     }
+
+
+async def news_rows(
+    db: AsyncIOMotorDatabase, commodity_id: str | None = None, limit: int = 8
+) -> list[dict[str, Any]]:
+    """Market news cards. Shared by Home, Market and the news list so one change
+    to the card shape reaches every screen that renders it."""
+    query = {} if commodity_id is None else {"commodity_ids": commodity_id}
+    # Limit on the cursor, not just in to_list(): the cursor limit is what the server
+    # actually enforces, and it is explicit about intent.
+    docs = await db.market_news.find(query).sort("published_at", -1).limit(limit).to_list(limit)
+    return [
+        {
+            "id": str(d["_id"]),
+            "headline": d["headline"],
+            "headline_hi": d.get("headline_hi"),
+            "summary": d.get("summary"),
+            "summary_hi": d.get("summary_hi"),
+            "category": d.get("category"),
+            "source_name": d.get("source_name"),
+            "image_url": d.get("image_url"),
+            "published_at": d.get("published_at"),
+        }
+        for d in docs
+    ]
