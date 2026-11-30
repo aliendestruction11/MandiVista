@@ -16,10 +16,12 @@ import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
-import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
-import { useI18n, type TKey } from "@/src/i18n";
-import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { useI18n } from "@/src/i18n";
+import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { DeltaPill } from "@/src/ui/DeltaPill";
+import { SectionHeader } from "@/src/ui/SectionHeader";
+import { timeAgo } from "@/src/utils/time";
 
 type Snapshot = {
   id: string;
@@ -29,6 +31,7 @@ type Snapshot = {
   category: string;
   photo_url: string | null;
   reference_market: string | null;
+  market_name?: string | null;
   has_data: boolean;
   price: number | null;
   change: number | null;
@@ -36,39 +39,31 @@ type Snapshot = {
   arrivals: number | null;
   sparkline: number[];
   trend: string;
-  last_updated: string | null;
+};
+
+type NewsRow = {
+  id: string;
+  headline: string;
+  headline_hi: string | null;
+  category: string | null;
+  source_name: string | null;
+  image_url: string | null;
+  published_at: string | null;
 };
 
 type HomePayload = {
-  pulse: {
-    headline: string;
-    watchlist_up: number;
-    watchlist_down: number;
-    updates_count: number;
-    market_positive_pct: number;
-    outlook: { id: string; name: string; name_hi?: string | null; trend: string; slug: string }[];
-  };
   snapshot: Snapshot[];
-  summary: { available: boolean; headline: string; body: string };
   movers: { gainers: Snapshot[]; losers: Snapshot[] };
   explore: Snapshot[];
+  news: NewsRow[];
   last_updated: string | null;
 };
 
+/** Indian digit grouping: 7,125 then 1,24,500. */
 const money = (value: number | null) =>
-  value === null ? "—" : `₹${Math.round(value).toLocaleString("en-IN")}`;
-
-const trendKey = (trend: string): TKey =>
-  trend === "bullish"
-    ? "trend.bullish"
-    : trend === "bearish"
-      ? "trend.bearish"
-      : trend === "neutral"
-        ? "trend.neutral"
-        : "trend.unavailable";
-
-const trendColor = (trend: string) =>
-  trend === "bullish" ? colors.priceUp : trend === "bearish" ? colors.priceDown : colors.gold;
+  value === null || value === undefined
+    ? "—"
+    : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -99,576 +94,439 @@ export default function HomeScreen() {
     load();
   }, [load]);
 
+  const label = (item: { name: string; name_hi?: string | null }) =>
+    lang === "hi" && item.name_hi ? item.name_hi : item.name;
+
   const toggleWatch = async (commodity: Snapshot) => {
     try {
       await api(`/watchlist/${commodity.id}`, { method: "POST", auth: true });
-      toast.show(`${commodity.name} added to your watchlist`, "success");
+      toast.show(`${label(commodity)} ${t("home.addedToWatchlist")}`, "success");
       load(true);
     } catch (e: any) {
       toast.show(e?.message ?? t("common.error"), "error");
     }
   };
 
-  const label = (item: { name: string; name_hi?: string | null }) =>
-    lang === "hi" && item.name_hi ? item.name_hi : item.name;
-
-  return (
-    <View style={styles.root}>
-      <AppHeader />
-
-      {loading ? (
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
         <View testID="home-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
         </View>
-      ) : failed || !data ? (
+      </View>
+    );
+  }
+
+  if (failed || !data) {
+    return (
+      <View style={styles.root}>
+        <AppHeader />
         <View testID="home-error" style={styles.center}>
-          <Feather name="wifi-off" size={22} color={colors.error} />
+          <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
           <AppButton testID="home-retry" label={t("common.retry")} onPress={() => load()} />
         </View>
-      ) : (
-        <ScrollView
-          testID="home-screen"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => load(true)}
-              tintColor={colors.brand}
-            />
-          }
-        >
-          {/* --- Market Pulse (AI Market Brief) --- */}
-          <View testID="market-pulse-card" style={styles.pulseCard}>
-            <View style={styles.pulseMain}>
-              <Text style={styles.pulseKicker}>{t("home.pulseTitle")}</Text>
-              <Text testID="market-pulse-headline" style={styles.pulseHeadline}>
-                {data.pulse.headline}
-              </Text>
+      </View>
+    );
+  }
 
-              <View style={styles.statRow}>
-                <Stat
-                  icon="trending-up"
-                  tone={colors.priceUp}
-                  value={String(data.pulse.watchlist_up)}
-                  label={t("home.watchUp")}
-                  testID="pulse-stat-up"
-                />
-                <Stat
-                  icon="trending-down"
-                  tone={colors.priceDown}
-                  value={String(data.pulse.watchlist_down)}
-                  label={t("home.watchDown")}
-                  testID="pulse-stat-down"
-                />
-                <Stat
-                  icon="file-text"
-                  tone={colors.gold}
-                  value={String(data.pulse.updates_count)}
-                  label={t("home.keyUpdates")}
-                  testID="pulse-stat-updates"
-                />
-                <Stat
-                  icon="pie-chart"
-                  tone={colors.brand}
-                  value={`${data.pulse.market_positive_pct}%`}
-                  label={t("home.marketPositive")}
-                  testID="pulse-stat-positive"
-                />
-              </View>
+  const watchlist = data.snapshot;
 
-              <AppButton
-                testID="pulse-view-market"
-                label={t("home.viewMarket")}
-                onPress={() => router.push("/market")}
-                trailingIcon="arrow-right"
-                style={styles.pulseCta}
-              />
-            </View>
-
-            {data.pulse.outlook.length ? (
-              <View testID="pulse-outlook" style={styles.outlookCard}>
-                {data.pulse.outlook.map((item) => (
-                  <View key={item.id} style={styles.outlookRow}>
-                    <Feather name="feather" size={15} color={colors.brand} />
-                    <View style={styles.outlookMeta}>
-                      <Text style={styles.outlookName} numberOfLines={1}>
-                        {label(item)}
-                      </Text>
-                      <Text style={[styles.outlookTrend, { color: trendColor(item.trend) }]}>
-                        {t(trendKey(item.trend))}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-
-          {/* --- Market Snapshot (watchlist) --- */}
-          <SectionHeader
-            icon="bar-chart"
-            title={t("home.snapshotTitle")}
-            suffix={t("home.watchlistSuffix")}
-            actionLabel={t("home.viewAll")}
-            onAction={() => router.push("/market")}
-            testID="snapshot-header"
+  return (
+    <View style={styles.root}>
+      <AppHeader />
+      <ScrollView
+        testID="home-screen"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={colors.brand}
           />
+        }
+      >
+        {/* Movers: two tinted boxes, three rows each. */}
+        <View style={styles.moversRow}>
+          <MoversCard
+            testID="top-gainers-card"
+            title={t("home.topGainers")}
+            tone="up"
+            items={data.movers.gainers}
+            label={label}
+            onPress={(id) => router.push(`/commodity/${id}`)}
+          />
+          <MoversCard
+            testID="top-losers-card"
+            title={t("home.topLosers")}
+            tone="down"
+            items={data.movers.losers}
+            label={label}
+            onPress={(id) => router.push(`/commodity/${id}`)}
+          />
+        </View>
 
-          {data.snapshot.length === 0 ? (
-            <View testID="snapshot-empty" style={styles.emptyCard}>
-              <Feather name="star" size={20} color={colors.textMuted} />
+        {/* Watchlist */}
+        <View style={styles.section}>
+          <SectionHeader
+            testID="snapshot-header"
+            title={t("home.myWatchlist")}
+            count={watchlist.length}
+            actionLabel={t("home.viewAll")}
+            onAction={() => router.push("/watchlist")}
+          />
+          {watchlist.length === 0 ? (
+            <View testID="snapshot-empty" style={[styles.card, styles.empty]}>
+              <Feather name="bookmark" size={26} color={colors.inkFaint} />
               <Text style={styles.emptyTitle}>{t("home.emptyWatchlist")}</Text>
               <Text style={styles.emptyBody}>{t("home.emptyWatchlistCta")}</Text>
             </View>
           ) : (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="snapshot-row"
-              >
-                {data.snapshot.map((item) => {
-                  const positive = (item.change_pct ?? 0) >= 0;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      testID={`snapshot-${item.slug}`}
-                      onPress={() => router.push(`/commodity/${item.id}`)}
-                      style={({ pressed }) => [styles.snapCard, pressed && styles.pressed]}
-                    >
-                      <View style={styles.snapTop}>
-                        <CommodityThumb
-                          photoUrl={item.photo_url}
-                          category={item.category}
-                          name={item.name}
-                          size={40}
-                        />
-                        <View style={styles.snapMeta}>
-                          <Text style={styles.snapName} numberOfLines={1}>
-                            {label(item)}
-                          </Text>
-                          <Text style={styles.snapSub} numberOfLines={1}>
-                            {item.reference_market ?? "—"}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.snapPrice}>{money(item.price)}</Text>
-                      <View style={styles.snapChangeRow}>
-                        <Text
-                          style={[
-                            styles.snapChange,
-                            { color: positive ? colors.priceUp : colors.priceDown },
-                          ]}
-                        >
-                          {positive ? "+" : ""}
-                          {item.change} ({item.change_pct}%)
-                        </Text>
-                        <Feather
-                          name={positive ? "arrow-up-right" : "arrow-down-right"}
-                          size={13}
-                          color={positive ? colors.priceUp : colors.priceDown}
-                        />
-                      </View>
-                      <Sparkline values={item.sparkline} width={148} height={40} positive={positive} />
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              <View style={styles.swipeRow}>
-                <Text style={styles.swipeText}>← {t("home.swipeMore")} →</Text>
-                {data.last_updated ? (
-                  <Text style={styles.swipeText}>
-                    {t("home.pricesUpdated")}: {data.last_updated}
-                  </Text>
-                ) : null}
-              </View>
-            </>
-          )}
-
-          {/* --- Market Summary + Movers --- */}
-          <View style={styles.summaryRow}>
-            <View testID="market-summary-card" style={styles.summaryCard}>
-              <View style={styles.summaryHead}>
-                <View style={styles.aiBadge}>
-                  <Text style={styles.aiBadgeText}>AI</Text>
-                </View>
-                <Text style={styles.summaryTitle}>{t("home.aiSummary")}</Text>
-              </View>
-              <Text style={styles.summaryBody}>{data.summary.body}</Text>
-              <AppButton
-                testID="summary-read-full"
-                label={t("home.readFull")}
-                variant="outline"
-                trailingIcon="arrow-right"
-                onPress={() => {
-                  const lead = data.snapshot[0] ?? data.explore[0];
-                  if (lead) router.push(`/analysis/${lead.id}`);
-                  else toast.show(t("home.summaryPending"));
-                }}
-                style={styles.summaryCta}
-              />
+            <View testID="snapshot-row" style={styles.card}>
+              {watchlist.map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  testID={`snapshot-${item.slug}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/commodity/${item.id}`)}
+                  style={({ pressed }) => [
+                    styles.watchRow,
+                    index > 0 && styles.divided,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CommodityThumb
+                    photoUrl={item.photo_url}
+                    category={item.category}
+                    name={item.name}
+                    size={48}
+                    rounded="circle"
+                  />
+                  <View style={styles.watchNames}>
+                    <Text style={styles.watchName} numberOfLines={1}>
+                      {label(item)}
+                    </Text>
+                    <View style={styles.marketRow}>
+                      <Feather name="map-pin" size={13} color={colors.textMuted} />
+                      <Text style={styles.marketText} numberOfLines={1}>
+                        {item.market_name ?? item.reference_market ?? "—"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.watchPrice}>
+                    <Text style={styles.priceText}>
+                      {money(item.price)}
+                      <Text style={styles.unit}> /qtl</Text>
+                    </Text>
+                    <DeltaPill changePct={item.change_pct} size="sm" />
+                  </View>
+                  <Feather name="chevron-right" size={18} color={colors.inkFaint} />
+                </Pressable>
+              ))}
             </View>
+          )}
+        </View>
 
-            <View style={styles.moversColumn}>
-              <MoversCard
-                testID="top-gainers-card"
-                title={t("home.topGainers")}
-                icon="trending-up"
-                tone={colors.priceUp}
-                items={data.movers.gainers}
-                onPress={() => router.push("/market")}
-              />
-              <MoversCard
-                testID="top-losers-card"
-                title={t("home.topLosers")}
-                icon="trending-down"
-                tone={colors.priceDown}
-                items={data.movers.losers}
-                onPress={() => router.push("/market")}
-              />
+        {/* News */}
+        {data.news.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader
+              testID="home-news-header"
+              title={t("home.marketNews")}
+              actionLabel={t("home.viewAll")}
+              onAction={() => router.push("/news")}
+            />
+            <View testID="home-news" style={styles.card}>
+              {data.news.map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  testID={`home-news-${item.id}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/news/${item.id}`)}
+                  style={({ pressed }) => [
+                    styles.newsRow,
+                    index > 0 && styles.divided,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CommodityThumb
+                    photoUrl={item.image_url}
+                    category="news"
+                    name={item.headline}
+                    size={64}
+                  />
+                  <View style={styles.newsBody}>
+                    <Text style={styles.newsHeadline} numberOfLines={2}>
+                      {lang === "hi" && item.headline_hi ? item.headline_hi : item.headline}
+                    </Text>
+                    <View style={styles.newsMeta}>
+                      {item.category ? (
+                        <View style={styles.tag}>
+                          <Text style={styles.tagText}>{item.category}</Text>
+                        </View>
+                      ) : null}
+                      <Text style={styles.newsSource} numberOfLines={1}>
+                        {item.source_name}
+                        {item.published_at ? ` · ${timeAgo(item.published_at)}` : ""}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              ))}
             </View>
           </View>
+        ) : null}
 
-          {/* --- Explore Commodities --- */}
-          <SectionHeader
-            icon="compass"
-            title={t("home.explore")}
-            subtitle={t("home.exploreSub")}
-            actionLabel={t("home.viewAll")}
-            onAction={() => router.push("/commodities")}
-            testID="explore-header"
-          />
-
-          {data.explore.length === 0 ? (
-            <View testID="explore-empty" style={styles.emptyCard}>
-              <Feather name="check-circle" size={20} color={colors.success} />
-              <Text style={styles.emptyTitle}>All tracked commodities are in your watchlist</Text>
+        {/* Explore */}
+        <View style={styles.section}>
+          <View style={styles.exploreCard}>
+            <View style={styles.exploreHead}>
+              <View style={styles.exploreIcon}>
+                <Feather name="feather" size={18} color={colors.brand} />
+              </View>
+              <Text style={styles.exploreTitle} numberOfLines={1}>
+                {t("home.explore")}
+              </Text>
+              <Pressable
+                testID="explore-header-action"
+                accessibilityRole="button"
+                onPress={() => router.push("/commodities")}
+                hitSlop={8}
+                style={styles.exploreAction}
+              >
+                <Text style={styles.exploreActionText}>{t("home.viewAll")}</Text>
+                <Feather name="arrow-right" size={16} color={colors.brand} />
+              </Pressable>
             </View>
-          ) : (
-            <>
+            <Text style={styles.exploreSub}>{t("home.exploreSub")}</Text>
+
+            {data.explore.length === 0 ? (
+              <Text testID="explore-empty" style={styles.emptyBody}>
+                {t("home.exploreEmpty")}
+              </Text>
+            ) : (
               <ScrollView
+                testID="explore-row"
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hScroll}
-                testID="explore-row"
+                contentContainerStyle={styles.exploreScroll}
               >
-                {data.explore.map((item) => {
-                  const positive = (item.change_pct ?? 0) >= 0;
-                  return (
+                {data.explore.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    testID={`explore-${item.slug}`}
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/commodity/${item.id}`)}
+                    style={({ pressed }) => [styles.exploreItem, pressed && styles.pressed]}
+                  >
                     <Pressable
-                      key={item.id}
-                      testID={`explore-${item.slug}`}
-                      onPress={() => router.push(`/commodity/${item.id}`)}
-                      style={styles.exploreCard}
+                      testID={`explore-star-${item.slug}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t("home.addToWatchlist")} ${label(item)}`}
+                      onPress={() => toggleWatch(item)}
+                      hitSlop={10}
+                      style={styles.exploreStar}
                     >
-                      <CommodityThumb
-                        photoUrl={item.photo_url}
-                        category={item.category}
-                        name={item.name}
-                        size={124}
-                        rounded="card"
-                        style={styles.exploreImage}
-                      />
-                      <Pressable
-                        testID={`explore-star-${item.slug}`}
-                        accessibilityRole="button"
-                        onPress={() => toggleWatch(item)}
-                        style={styles.starButton}
-                        hitSlop={8}
-                      >
-                        <Feather name="star" size={15} color={colors.brand} />
-                      </Pressable>
-                      <Text style={styles.exploreName} numberOfLines={1}>
-                        {label(item)}
-                      </Text>
-                      <Text style={styles.exploreSub} numberOfLines={1}>
-                        {item.reference_market ?? "—"}
-                      </Text>
-                      <Text style={styles.explorePrice}>{money(item.price)}</Text>
-                      <Text
-                        style={[
-                          styles.exploreChange,
-                          { color: positive ? colors.priceUp : colors.priceDown },
-                        ]}
-                      >
-                        {positive ? "+" : ""}
-                        {item.change} ({item.change_pct}%)
-                      </Text>
+                      <Feather name="bookmark" size={18} color={colors.inkFaint} />
                     </Pressable>
-                  );
-                })}
+                    <CommodityThumb
+                      photoUrl={item.photo_url}
+                      category={item.category}
+                      name={item.name}
+                      size={56}
+                      rounded="circle"
+                    />
+                    <Text style={styles.exploreName} numberOfLines={1}>
+                      {label(item)}
+                    </Text>
+                    <Text style={styles.exploreMarket} numberOfLines={1}>
+                      {item.market_name ?? item.reference_market ?? "—"}
+                    </Text>
+                    <Text style={styles.explorePrice}>{money(item.price)}</Text>
+                    <DeltaPill changePct={item.change_pct} size="sm" />
+                  </Pressable>
+                ))}
               </ScrollView>
-              <Text style={[styles.swipeText, styles.centerText]}>
-                ← {t("home.exploreSwipe")} →
-              </Text>
-            </>
-          )}
-        </ScrollView>
-      )}
-    </View>
-  );
-}
-
-function Stat({
-  icon,
-  tone,
-  value,
-  label,
-  testID,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  tone: string;
-  value: string;
-  label: string;
-  testID: string;
-}) {
-  return (
-    <View testID={testID} style={styles.stat}>
-      <View style={styles.statTop}>
-        <Feather name={icon} size={15} color={tone} />
-        <Text style={styles.statValue}>{value}</Text>
-      </View>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function SectionHeader({
-  icon,
-  title,
-  suffix,
-  subtitle,
-  actionLabel,
-  onAction,
-  testID,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  title: string;
-  suffix?: string;
-  subtitle?: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  testID: string;
-}) {
-  return (
-    <View testID={testID} style={styles.sectionHeader}>
-      <View style={styles.sectionTitleWrap}>
-        <Feather name={icon} size={18} color={colors.brand} />
-        <View style={styles.sectionTexts}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>
-            {title} {suffix ? <Text style={styles.sectionSuffix}>{suffix}</Text> : null}
-          </Text>
-          {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+            )}
+          </View>
         </View>
-      </View>
-      {actionLabel && onAction ? (
-        <Pressable testID={`${testID}-action`} onPress={onAction} hitSlop={8}>
-          <Text style={styles.sectionAction}>{actionLabel} →</Text>
-        </Pressable>
-      ) : null}
+      </ScrollView>
     </View>
   );
 }
 
 function MoversCard({
   title,
-  icon,
   tone,
   items,
+  label,
   onPress,
   testID,
 }: {
   title: string;
-  icon: keyof typeof Feather.glyphMap;
-  tone: string;
+  tone: "up" | "down";
   items: Snapshot[];
-  onPress: () => void;
+  label: (item: Snapshot) => string;
+  onPress: (id: string) => void;
   testID: string;
 }) {
-  const { lang } = useI18n();
+  const up = tone === "up";
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      style={({ pressed }) => [styles.moverCard, pressed && styles.pressed]}
-    >
+    <View testID={testID} style={[styles.moverCard, up ? styles.moverUp : styles.moverDown]}>
       <View style={styles.moverHead}>
-        <Feather name={icon} size={15} color={tone} />
-        <Text style={[styles.moverTitle, { color: tone }]}>{title}</Text>
+        <Feather
+          name={up ? "trending-up" : "trending-down"}
+          size={16}
+          color={up ? colors.upInk : colors.downInk}
+        />
+        <Text style={[styles.moverTitle, { color: up ? colors.upInk : colors.downInk }]}>
+          {title}
+        </Text>
       </View>
       {items.length === 0 ? (
         <Text style={styles.moverEmpty}>—</Text>
       ) : (
         items.map((item) => (
-          <View key={item.id} style={styles.moverRow}>
+          <Pressable
+            key={item.id}
+            testID={`${testID}-${item.slug}`}
+            accessibilityRole="button"
+            onPress={() => onPress(item.id)}
+            style={styles.moverRow}
+          >
             <Text style={styles.moverName} numberOfLines={1}>
-              {lang === "hi" && item.name_hi ? item.name_hi : item.name}
+              {label(item)}
             </Text>
-            <Text style={[styles.moverPct, { color: tone }]}>
-              {(item.change_pct ?? 0) > 0 ? "+" : ""}
-              {item.change_pct}%
+            <Text
+              style={[styles.moverPct, { color: up ? colors.upInk : colors.downInk }]}
+              numberOfLines={1}
+            >
+              {item.change_pct === null
+                ? "—"
+                : `${item.change_pct > 0 ? "+" : "−"}${Math.abs(item.change_pct).toFixed(2)}%`}
             </Text>
-          </View>
+          </Pressable>
         ))
       )}
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
+  content: { padding: control.screenPadding, gap: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary, textAlign: "center" },
-  content: { paddingTop: spacing.lg, gap: spacing.lg },
-
-  pulseCard: {
-    marginHorizontal: spacing.lg,
+  muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
+  section: { marginTop: spacing.xxl },
+  card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+    ...shadow.card,
+  },
+  pressed: { backgroundColor: colors.surface },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider },
+
+  // movers
+  moversRow: { flexDirection: "row", gap: spacing.md },
+  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, padding: spacing.md, gap: 2 },
+  moverUp: { backgroundColor: colors.upTint },
+  moverDown: { backgroundColor: colors.downTint },
+  moverHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: spacing.sm },
+  moverTitle: { ...type.h3, fontSize: 16, flexShrink: 1 },
+  moverRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+    paddingVertical: 5,
+  },
+  moverName: { ...type.bodyMedium, fontSize: 14, color: colors.text, flexShrink: 1 },
+  // The number is the data: it never shrinks or truncates. A long commodity
+  // name gives way instead.
+  moverPct: { ...type.numSm, fontSize: 14, flexShrink: 0 },
+  moverEmpty: { ...type.body, color: colors.textMuted },
+
+  // watchlist rows
+  // Price sits above the change pill rather than beside it: at 390px with type this
+  // size, a single row cannot fit the commodity name, price, pill and chevron, and the
+  // name is what the trader reads first.
+  watchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    minHeight: 76,
+  },
+  watchNames: { flex: 1, minWidth: 0, gap: 2 },
+  watchName: { ...type.h3, fontSize: 17, color: colors.text },
+  marketRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  marketText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
+  watchPrice: { alignItems: "flex-end", gap: 4 },
+  priceText: { ...type.numMd, fontSize: 18, color: colors.text },
+  unit: { ...type.caption, color: colors.textMuted },
+
+  // empty
+  empty: { alignItems: "center", gap: spacing.sm, padding: spacing.xxl },
+  emptyTitle: { ...type.h3, color: colors.text },
+  emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
+
+  // news
+  newsRow: {
+    flexDirection: "row",
+    gap: spacing.md,
     padding: spacing.lg,
-    gap: spacing.lg,
-    ...shadow.card,
+    alignItems: "flex-start",
   },
-  pulseMain: { gap: spacing.md },
-  pulseKicker: {
-    fontFamily: fonts.bold,
-    fontSize: 11,
-    letterSpacing: 1,
-    color: colors.brand,
-  },
-  pulseHeadline: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 28, color: colors.text },
-  statRow: { flexDirection: "row", gap: spacing.md },
-  stat: { flex: 1, gap: 2 },
-  statTop: { flexDirection: "row", alignItems: "center", gap: 4 },
-  statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
-  statLabel: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13, color: colors.textSecondary },
-  pulseCta: { alignSelf: "flex-start", paddingHorizontal: spacing.xl, minWidth: 176 },
-  outlookCard: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  outlookRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  outlookMeta: { flex: 1 },
-  outlookName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
-  outlookTrend: { fontFamily: fonts.semibold, fontSize: 12, marginTop: 1 },
-
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  sectionTitleWrap: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  sectionTexts: { flex: 1 },
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.brand },
-  sectionSuffix: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
-  sectionSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  sectionAction: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
-
-  hScroll: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  pressed: { opacity: 0.88 },
-  snapCard: {
-    width: 176,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
-    ...shadow.card,
-  },
-  snapTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  snapMeta: { flex: 1 },
-  snapName: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  snapSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  snapPrice: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text },
-  snapChangeRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  snapChange: { fontFamily: fonts.semibold, fontSize: 12 },
-  swipeRow: {
-    paddingHorizontal: spacing.lg,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  swipeText: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  centerText: { textAlign: "center" },
-
-  summaryRow: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  summaryCard: {
+  newsBody: { flex: 1, minWidth: 0, gap: spacing.sm },
+  newsHeadline: { ...type.h3, color: colors.text },
+  newsMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
+  tag: {
     backgroundColor: colors.brandTint,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.md,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
   },
-  summaryHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  aiBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  tagText: { ...type.tiny, color: colors.brand },
+  newsSource: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
+
+  // explore
+  exploreCard: {
+    backgroundColor: colors.brandTint,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  exploreHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  exploreIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceCard,
     alignItems: "center",
     justifyContent: "center",
   },
-  aiBadgeText: { fontFamily: fonts.extrabold, fontSize: 11, color: colors.brand },
-  summaryTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.brand },
-  summaryBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
-  summaryCta: { alignSelf: "flex-start", minWidth: 200, height: 48 },
-  moversColumn: { gap: spacing.md },
-  moverCard: {
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    ...shadow.card,
-  },
-  moverHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  moverTitle: { fontFamily: fonts.bold, fontSize: 14 },
-  moverRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  moverName: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.text },
-  moverPct: { fontFamily: fonts.semibold, fontSize: 13 },
-  moverEmpty: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-
-  exploreCard: {
+  // 17px: at 19px "Explore Commodities" does not fit beside the View All action.
+  exploreTitle: { ...type.h2, fontSize: 17, color: colors.text, flex: 1, minWidth: 0 },
+  exploreSub: { ...type.caption, color: colors.textSecondary, marginTop: 2 },
+  exploreAction: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: control.minTouch, paddingLeft: spacing.sm },
+  exploreActionText: { ...type.label, color: colors.brand },
+  exploreScroll: { gap: spacing.md, paddingTop: spacing.lg, paddingRight: spacing.xs },
+  exploreItem: {
     width: 148,
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.md,
-    padding: spacing.sm,
-    gap: 2,
-    ...shadow.card,
+    padding: spacing.md,
+    gap: spacing.xs,
+    alignItems: "flex-start",
   },
-  exploreImage: { width: "100%", height: 104, marginBottom: spacing.sm },
-  starButton: {
-    position: "absolute",
-    top: spacing.md,
-    right: spacing.md,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surfaceCard,
-    alignItems: "center",
-    justifyContent: "center",
-    ...shadow.card,
-  },
-  exploreName: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  exploreSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  explorePrice: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, marginTop: 2 },
-  exploreChange: { fontFamily: fonts.semibold, fontSize: 12 },
-
-  emptyCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.xl,
-    alignItems: "center",
-    gap: spacing.sm,
-    ...shadow.card,
-  },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, textAlign: "center" },
-  emptyBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, textAlign: "center" },
+  exploreStar: { position: "absolute", top: 6, right: 6, padding: 6, zIndex: 2 },
+  exploreName: { ...type.h3, fontSize: 16, color: colors.text, marginTop: spacing.sm },
+  exploreMarket: { ...type.caption, color: colors.textMuted },
+  explorePrice: { ...type.numMd, color: colors.text, marginTop: 2 },
 });
