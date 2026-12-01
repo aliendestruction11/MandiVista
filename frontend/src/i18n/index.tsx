@@ -51,14 +51,15 @@ const dictionary = {
     "onb.back": "Back",
     "onb.skip": "Not now",
 
-    "onb.profile.title": "Tell us about you",
+    "onb.profile.title": "Tell us about your business",
     "onb.profile.subtitle": "This appears on your business profile in Connect.",
     "onb.profile.name": "Your name",
     "onb.profile.namePh": "e.g. Rakesh Sharma",
     "onb.profile.business": "Business name",
     "onb.profile.businessPh": "e.g. Laxmi Traders",
 
-    "onb.type.title": "What is your business?",
+    "onb.type.title": "Business activities",
+    "onb.type.selectAll": "(Select all that apply)",
     "onb.type.subtitle": "Select every activity your business does — you can pick more than one.",
     "onb.type.selected": "selected",
 
@@ -491,6 +492,7 @@ const dictionary = {
     "onb.profile.businessPh": "जैसे लक्ष्मी ट्रेडर्स",
 
     "onb.type.title": "आपका व्यवसाय क्या है?",
+    "onb.type.selectAll": "(जो भी लागू हों चुनें)",
     "onb.type.subtitle": "अपनी सभी गतिविधियाँ चुनें — आप एक से अधिक चुन सकते हैं।",
     "onb.type.selected": "चयनित",
 
