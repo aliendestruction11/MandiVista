@@ -1,7 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,

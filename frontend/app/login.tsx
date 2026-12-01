@@ -52,7 +52,6 @@ export default function LoginScreen() {
     }
   };
 
-  const onSocial = () => toast.show(t("login.socialSoon"), "info");
 
   const privacyText = t("login.privacy");
   const boldPart = t("login.privacyBold");
@@ -138,35 +137,6 @@ export default function LoginScreen() {
             trailingIcon="arrow-right"
             style={styles.continueButton}
           />
-
-          <View style={styles.orRow}>
-            <View style={styles.orLine} />
-            <Text style={styles.orText}>{t("login.or")}</Text>
-            <View style={styles.orLine} />
-          </View>
-
-          <View style={styles.socialRow}>
-            <Pressable
-              testID="google-signin-button"
-              onPress={onSocial}
-              style={({ pressed }) => [styles.socialButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.googleG}>G</Text>
-              <Text style={styles.socialLabel} numberOfLines={1}>
-                Google
-              </Text>
-            </Pressable>
-            <Pressable
-              testID="apple-signin-button"
-              onPress={onSocial}
-              style={({ pressed }) => [styles.socialButton, pressed && styles.pressed]}
-            >
-              <Feather name="command" size={16} color={colors.text} />
-              <Text style={styles.socialLabel} numberOfLines={1}>
-                Apple
-              </Text>
-            </Pressable>
-          </View>
 
           <View testID="privacy-assurance-strip" style={styles.privacyStrip}>
             <Feather name="shield" size={16} color={colors.brand} />
@@ -280,35 +250,7 @@ const styles = StyleSheet.create({
     marginLeft: spacing.xs,
   },
   continueButton: { marginTop: spacing.lg },
-  orRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: spacing.xl,
-    marginBottom: spacing.lg,
-  },
-  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  orText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginHorizontal: spacing.md,
-  },
-  socialRow: { flexDirection: "row", gap: spacing.md },
-  socialButton: {
-    flex: 1,
-    height: control.secondaryButtonHeight,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceCard,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
   pressed: { opacity: 0.85 },
-  googleG: { fontFamily: fonts.extrabold, fontSize: 17, color: "#4285F4" },
-  socialLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   privacyStrip: {
     flexDirection: "row",
     alignItems: "center",
