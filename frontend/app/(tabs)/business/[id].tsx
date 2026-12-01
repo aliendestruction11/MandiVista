@@ -328,6 +328,7 @@ export default function BusinessProfileScreen() {
                 >
                   <CommodityThumb
                     photoUrl={commodity.photo_url}
+                    slug={commodity.slug}
                     category="spices"
                     name={commodity.name}
                     size={72}

@@ -4,6 +4,7 @@ import { ImageStyle, StyleSheet, Text, View, ViewStyle } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { mediaUrl } from "@/src/api/client";
+import { bundledPhoto } from "@/src/components/commodityPhotos";
 import { colors, fonts, radius } from "@/src/theme/tokens";
 
 /**
@@ -35,6 +36,7 @@ const SEEDS = [
 
 export function CommodityThumb({
   photoUrl,
+  slug,
   category,
   name,
   size = 56,
@@ -43,6 +45,8 @@ export function CommodityThumb({
   testID,
 }: {
   photoUrl?: string | null;
+  /** Selects the bundled photograph when the record has none. */
+  slug?: string | null;
   category?: string;
   name: string;
   size?: number;
@@ -53,13 +57,15 @@ export function CommodityThumb({
   const borderRadius = rounded === "circle" ? size / 2 : radius.sm;
   const [base, light] = PALETTE[category ?? "grains"] ?? PALETTE.grains;
 
+  // An admin-uploaded photo wins; otherwise fall back to the bundled one.
   const uri = mediaUrl(photoUrl);
+  const source = uri ? { uri } : bundledPhoto(slug);
 
-  if (uri) {
+  if (source) {
     return (
       <Image
         testID={testID}
-        source={{ uri }}
+        source={source}
         style={[{ width: size, height: size, borderRadius }, style as ImageStyle]}
         contentFit="cover"
         transition={180}

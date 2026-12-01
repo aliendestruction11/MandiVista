@@ -219,6 +219,7 @@ export default function WatchlistScreen() {
               >
                 <CommodityThumb
                   photoUrl={item.photo_url}
+                  slug={item.slug}
                   category={item.category}
                   name={item.name}
                   size={48}
@@ -366,9 +367,9 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minWidth: 0, alignItems: "center", gap: 2 },
   statDivider: { width: 1, height: 34, backgroundColor: colors.divider },
   statTop: { textAlign: "center" },
-  statValue: { ...type.numMd, fontSize: 19 },
-  statLabel: { ...type.h3, fontSize: 15 },
-  statCaption: { ...type.caption, fontSize: 13, color: colors.textMuted },
+  statValue: { ...type.numMd, fontSize: 17 },
+  statLabel: { ...type.h3, fontSize: 13 },
+  statCaption: { ...type.caption, fontSize: 12, color: colors.textMuted },
 
   updatedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   updatedText: { ...type.caption, fontSize: 13, color: colors.textMuted, flex: 1, minWidth: 0 },

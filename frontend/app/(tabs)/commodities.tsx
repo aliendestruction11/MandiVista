@@ -259,6 +259,7 @@ export default function CommoditiesScreen() {
                   <View style={styles.rowTop}>
                     <CommodityThumb
                       photoUrl={item.photo_url}
+                      slug={item.slug}
                       category={item.category}
                       name={item.name}
                       size={52}

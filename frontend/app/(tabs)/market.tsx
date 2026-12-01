@@ -186,6 +186,7 @@ export default function MarketScreen() {
                 <View style={styles.cardTop}>
                   <CommodityThumb
                     photoUrl={item.photo_url}
+                    slug={item.slug}
                     category={item.category}
                     name={item.name}
                     size={56}

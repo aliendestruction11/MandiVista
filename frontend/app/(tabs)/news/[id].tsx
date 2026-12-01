@@ -23,6 +23,7 @@ import { timeAgo } from "@/src/utils/time";
 
 type RelatedCommodity = {
   id: string;
+  slug: string;
   name: string;
   name_hi: string | null;
   photo_url: string | null;
@@ -251,6 +252,7 @@ export default function NewsDetailScreen() {
                 >
                   <CommodityThumb
                     photoUrl={commodity.photo_url}
+                    slug={commodity.slug}
                     category={commodity.category}
                     name={commodity.name}
                     size={48}

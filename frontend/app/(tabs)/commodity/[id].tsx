@@ -35,6 +35,7 @@ type Mandi = {
 
 type MarketPayload = {
   id: string;
+  slug: string;
   name: string;
   name_hi: string | null;
   category: string;
@@ -206,6 +207,7 @@ export default function CommodityDetailScreen() {
         <View style={styles.headerHead}>
           <CommodityThumb
             photoUrl={market.photo_url}
+            slug={market.slug}
             category={market.category}
             name={market.name}
             size={44}

@@ -200,6 +200,7 @@ export default function HomeScreen() {
                 >
                   <CommodityThumb
                     photoUrl={item.photo_url}
+                    slug={item.slug}
                     category={item.category}
                     name={item.name}
                     size={48}
@@ -334,6 +335,7 @@ export default function HomeScreen() {
                     </Pressable>
                     <CommodityThumb
                       photoUrl={item.photo_url}
+                      slug={item.slug}
                       category={item.category}
                       name={item.name}
                       size={56}
