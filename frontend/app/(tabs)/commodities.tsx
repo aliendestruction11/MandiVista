@@ -414,7 +414,7 @@ const baseStyles = StyleSheet.create({
   pressed: { backgroundColor: colors.surface },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, paddingHorizontal: 9 },
   rowLeft: { flex: 1, minWidth: 0, gap: 4 },
-  nameLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  nameLine: { gap: 0 },
   name: { ...type.h3, fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text, flexShrink: 1 },
   categoryTag: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, flexShrink: 0 },
   rowRight: { width: 88, alignItems: "flex-start", gap: 3 },

@@ -19,7 +19,7 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { AppHeader } from "@/src/components/AppHeader";
 
 type Item = {
@@ -225,7 +225,7 @@ export default function WatchlistScreen() {
                     {label(item)}
                   </Text>
                   <Text style={styles.mandi} numberOfLines={1}>
-                    {item.market_name ?? item.reference_market ?? "—"} · ₹/Qtl
+                    {item.market_name ?? item.reference_market ?? "—"}
                   </Text>
                 </View>
                 <View style={styles.priceCol}>
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     paddingBottom: spacing.md,
     backgroundColor: colors.surfaceCard,
     borderBottomWidth: 1,
@@ -329,8 +329,8 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTitles: { flex: 1, minWidth: 0 },
-  title: { ...type.h1, fontSize: 24, lineHeight: 32, color: colors.text },
-  subtitle: { ...type.caption, color: colors.textMuted },
+  title: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
 
   searchWrap: { paddingHorizontal: control.screenPadding, paddingTop: spacing.md, backgroundColor: colors.surfaceCard },
   search: {

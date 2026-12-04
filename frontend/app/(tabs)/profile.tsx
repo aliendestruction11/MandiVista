@@ -192,12 +192,14 @@ function ProfileScreen() {
 
             {!isPro ? (
               <View testID="profile-upgrade" style={styles.upgrade}>
-                <View style={styles.upgradeIcon}>
-                  <Feather name="award" size={20} color={colors.goldInk} />
-                </View>
-                <View style={styles.upgradeBody}>
-                  <Text style={styles.upgradeTitle}>{t("profile.upgradeTitle")}</Text>
-                  <Text style={styles.upgradeText}>{t("profile.upgradeBody")}</Text>
+                <View style={styles.upgradeTop}>
+                  <View style={styles.upgradeIcon}>
+                    <Feather name="award" size={20} color={colors.goldInk} />
+                  </View>
+                  <View style={styles.upgradeBody}>
+                    <Text style={styles.upgradeTitle}>{t("profile.upgradeTitle")}</Text>
+                    <Text style={styles.upgradeText}>{t("profile.upgradeBody")}</Text>
+                  </View>
                 </View>
                 <AppButton
                   testID="profile-upgrade-button"
@@ -339,7 +341,7 @@ const baseStyles = StyleSheet.create({
   identityMetaText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
   metaDivider: { width: 1, height: 12, backgroundColor: colors.borderStrong, marginHorizontal: 4 },
 
-  rows: { gap: 2, marginTop: 10 },
+  rows: { gap: 6, marginTop: 10 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -349,6 +351,7 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.divider,
     paddingHorizontal: 10,
+    paddingVertical: 9,
     minHeight: 57,
     ...shadow.card,
   },
@@ -377,14 +380,13 @@ const baseStyles = StyleSheet.create({
 
   upgrade: {
     marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
+    gap: 10,
     backgroundColor: "#EAF6EA",
     borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
+  upgradeTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   upgradeIcon: {
     width: 40,
     height: 40,
@@ -394,9 +396,9 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   upgradeBody: { flex: 1, minWidth: 0, gap: 1 },
-  upgradeTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17.5, lineHeight: 24, color: colors.upInk },
+  upgradeTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.upInk },
   upgradeText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text },
-  upgradeButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12, borderRadius: 17 },
+  upgradeButton: { alignSelf: "stretch", minHeight: 38, height: 38, borderRadius: 19 },
 
   logout: {
     flexDirection: "row",

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Redirect, Tabs } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/context/AuthContext";
@@ -32,17 +32,23 @@ function TabItem({
   focused: boolean;
 }) {
   const [filled, outline] = TAB_ICONS[name];
+  const { width } = useWindowDimensions();
+  const itemWidth = Math.floor(Math.min(width, 560) / 5) - 12;
   return (
-    <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+    <View style={[styles.tabItem, { width: itemWidth }, focused && styles.tabItemActive]}>
       {name === "market" ? (
         // The M from the MandiVista logo: full colour when active, muted when not.
-        <Image
-          source={BRAND_M}
-          style={{ width: 25, height: 25, opacity: focused ? 1 : 0.5 }}
-          contentFit="contain"
-        />
+        <View style={styles.iconBox}>
+          <Image
+            source={BRAND_M}
+            style={{ width: 30, height: 30, opacity: focused ? 1 : 0.5 }}
+            contentFit="contain"
+          />
+        </View>
       ) : (
-        <Ionicons name={focused ? filled : outline} size={22} color={color} />
+        <View style={styles.iconBox}>
+          <Ionicons name={focused ? filled : outline} size={23} color={color} />
+        </View>
       )}
       <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive, { color }]}>
         {label}
@@ -161,7 +167,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingTop: 0,
   },
-  tabItem: { alignItems: "center", justifyContent: "center", gap: 1, minWidth: 0, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 14 },
+  tabItem: { alignItems: "center", justifyContent: "center", gap: 1, minWidth: 0, height: 52, borderRadius: 14 },
+  iconBox: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   tabItemActive: { backgroundColor: "#E4F3E4" },
   label: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, textAlign: "center" },
   labelActive: { fontFamily: fonts.bold },

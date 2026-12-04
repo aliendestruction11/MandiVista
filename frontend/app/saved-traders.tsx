@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, color: colors.text },
+  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   content: { paddingVertical: spacing.lg },
