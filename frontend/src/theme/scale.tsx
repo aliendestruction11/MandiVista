@@ -1,21 +1,24 @@
 import React, { createContext, useContext, useMemo } from "react";
 
 /**
- * Per-page display scale. Each page is tuned on its own (text / spacing / element size, in
- * percent of the design tokens) because a dense market table and a roomy home feed need
- * different density. Styles stay written against the 100% tokens; `useScaledStyles`
+ * Display scale (text / spacing / element size, in percent of the design tokens). One global
+ * value keeps every page at the same density. Styles stay written against the 100% tokens; `useScaledStyles`
  * returns a copy with the page's scale applied.
  */
 export type Scale = { text: number; space: number; size: number };
 
+/** The one display scale for the whole app (percent of the design tokens). */
+export const GLOBAL_SCALE: Scale = { text: 125, space: 115, size: 120 };
+
+// Kept so pages can still declare a page key; every page currently uses the global scale.
 export const PAGE_SCALES = {
-  home: { text: 125, space: 125, size: 140 },
-  connect: { text: 125, space: 125, size: 120 },
-  market: { text: 120, space: 110, size: 110 },
-  commodities: { text: 120, space: 110, size: 110 },
-  profile: { text: 110, space: 100, size: 110 },
-  news: { text: 120, space: 100, size: 100 },
-  default: { text: 100, space: 100, size: 100 },
+  home: GLOBAL_SCALE,
+  connect: GLOBAL_SCALE,
+  market: GLOBAL_SCALE,
+  commodities: GLOBAL_SCALE,
+  profile: GLOBAL_SCALE,
+  news: GLOBAL_SCALE,
+  default: GLOBAL_SCALE,
 } as const satisfies Record<string, Scale>;
 
 export type PageKey = keyof typeof PAGE_SCALES;
