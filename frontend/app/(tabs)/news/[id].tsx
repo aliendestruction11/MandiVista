@@ -129,7 +129,7 @@ function NewsDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={p("Market News")} onBack={() => router.back()} backTestID="news-detail-back" />
+      <AppHeader onBack={() => router.back()} backTestID="news-detail-back" />
 
       <ScrollView
         testID="news-detail-screen"
@@ -332,11 +332,11 @@ const baseStyles = StyleSheet.create({
   content: { padding: control.screenPadding },
   tagRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
-  categoryTagText: { ...type.tiny, fontSize: 10.5, color: colors.brand },
+  categoryTagText: { ...type.tiny, fontSize: 10, lineHeight: 14, color: colors.brand },
   topTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
-  topTagText: { ...type.tiny, fontSize: 10.5, color: colors.goldInk },
+  topTagText: { ...type.tiny, fontSize: 10, lineHeight: 14, color: colors.goldInk },
 
-  headline: { ...type.h1, fontSize: 19, lineHeight: 25, color: colors.text, marginTop: spacing.md },
+  headline: { ...type.h1, fontSize: 19, lineHeight: 26, color: colors.text, marginTop: spacing.md },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: spacing.sm },
   metaText: { ...type.caption, color: colors.textMuted, marginRight: spacing.sm },
 
@@ -353,9 +353,9 @@ const baseStyles = StyleSheet.create({
     gap: spacing.md,
   },
   takeawayHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  takeawayTitle: { ...type.h2, fontSize: 14.5, color: colors.text },
+  takeawayTitle: { ...type.h2, fontSize: 13.5, lineHeight: 18, color: colors.text },
   takeawayRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  takeawayText: { ...type.body, fontSize: 12, color: colors.text, flex: 1 },
+  takeawayText: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text, flex: 1 },
 
   source: { ...type.caption, color: colors.textMuted, marginTop: spacing.lg },
 
@@ -376,9 +376,9 @@ const baseStyles = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   relatedRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   relatedBody: { flex: 1, minWidth: 0, gap: 2 },
-  relatedName: { ...type.h3, fontSize: 13, color: colors.text },
-  relatedPrice: { ...type.numMd, fontSize: 13, color: colors.text },
-  relatedHeadline: { ...type.h3, fontSize: 12.5, lineHeight: 17, color: colors.text },
+  relatedName: { ...type.h3, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  relatedPrice: { ...type.numMd, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  relatedHeadline: { ...type.h3, fontSize: 11.5, lineHeight: 16, color: colors.text },
   unit: { ...type.caption, color: colors.textMuted },
 });
 

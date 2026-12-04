@@ -96,21 +96,22 @@ const TABULAR = {};
 export const tabularNums = { fontVariant: ["tabular-nums" as const] };
 
 export const type = {
-  display: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 },
-  h1: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 }, // screen titles
+  // One ramp for the whole app: 10 / 11.5 / 13.5 / 15.5 / 17.5 / 19 / 24, line height 1.35.
+  display: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, letterSpacing: -0.3 },
+  h1: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, letterSpacing: -0.2 }, // screen titles
   h2: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2 }, // section titles
   h3: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, letterSpacing: -0.15 }, // card titles
   body: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, letterSpacing: -0.1 },
   bodyMedium: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, letterSpacing: -0.1 },
-  label: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, letterSpacing: -0.1 }, // chips, field labels
-  caption: { fontFamily: fonts.regular, fontSize: 9.5, lineHeight: 13, letterSpacing: -0.05 }, // meta, timestamps
-  tiny: { fontFamily: fonts.semibold, fontSize: 9, lineHeight: 12 }, // smallest
+  label: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, letterSpacing: -0.1 }, // chips, field labels
+  caption: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, letterSpacing: -0.05 }, // meta, timestamps
+  tiny: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14 }, // smallest
 
-  // Numbers. Always tabular.
-  numXl: { fontFamily: fonts.extrabold, fontSize: 21, lineHeight: 27, ...TABULAR },
-  numLg: { fontFamily: fonts.bold, fontSize: 16.5, lineHeight: 21, ...TABULAR },
-  numMd: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, ...TABULAR },
-  numSm: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 15, ...TABULAR },
+  // Numbers (proportional figures).
+  numXl: { fontFamily: fonts.extrabold, fontSize: 19, lineHeight: 26, ...TABULAR },
+  numLg: { fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, ...TABULAR },
+  numMd: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, ...TABULAR },
+  numSm: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, ...TABULAR },
 } as const;
 
 /** Navy-tinted, layered. Never pure black. */

@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   },
   rowActive: { borderColor: colors.brand, backgroundColor: colors.brandTint },
   rowTexts: { flex: 1 },
-  rowLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
+  rowLabel: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   rowLabelActive: { color: colors.brand },
-  rowSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  rowSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
 });

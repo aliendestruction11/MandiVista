@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { AppHeader } from "@/src/components/AppHeader";
 
 /** Shared chrome for every Profile → sub-screen (back header + padded body). */
 export function SettingsShell({
@@ -31,16 +32,9 @@ export function SettingsShell({
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID={`${testID}-back`}
-          // Tab routes share one history stack, so back() would land on Home.
-          onPress={() => router.replace("/profile")}
-          hitSlop={10}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
+      <AppHeader onBack={() => router.replace("/profile")} backTestID={`${testID}-back`} />
+      <View style={styles.header}>
+
         <View style={styles.headerTexts}>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -106,14 +100,14 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTexts: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 19, color: colors.text },
-  subtitle: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  title: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.lg, gap: spacing.md },
   card: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md, ...shadow.card },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   note: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md },
-  noteText: { flex: 1, fontFamily: fonts.regular, fontSize: 11, lineHeight: 17, color: colors.textSecondary },
+  noteText: { flex: 1, fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   footer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,

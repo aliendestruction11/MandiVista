@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   pointText: {
     flex: 1,
     fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: colors.text,
   },
   notice: {
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.lg,
   },
-  noticeText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.text },
+  noticeText: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text },
   granted: {
     flexDirection: "row",
     alignItems: "center",
@@ -213,5 +213,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.lg,
   },
-  grantedText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
+  grantedText: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
 });

@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   wrap: { width: "100%" },
   label: {
     fontFamily: fonts.semibold,
-    fontSize: 13,
+    fontSize: 13.5, lineHeight: 18,
     color: colors.textSecondary,
     marginBottom: spacing.sm,
   },
@@ -132,12 +132,12 @@ const styles = StyleSheet.create({
   fieldError: { borderColor: colors.error },
   errorText: {
     fontFamily: fonts.medium,
-    fontSize: 12,
+    fontSize: 11.5, lineHeight: 16,
     color: colors.error,
     marginTop: spacing.sm,
     marginLeft: spacing.xs,
   },
-  value: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.text },
+  value: { flex: 1, fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text },
   placeholder: { color: colors.textMuted, fontFamily: fonts.regular },
   backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
   sheet: {
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: fonts.bold,
-    fontSize: 18,
+    fontSize: 17.5, lineHeight: 24,
     color: colors.text,
     marginBottom: spacing.md,
   },
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
-  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text, padding: 0 },
+  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text, padding: 0 },
   list: { flexGrow: 0 },
   option: {
     flexDirection: "row",
@@ -182,6 +182,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  optionText: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  optionText: { fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text },
   optionActive: { color: colors.brand, fontFamily: fonts.semibold },
 });

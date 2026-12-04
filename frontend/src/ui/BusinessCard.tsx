@@ -203,11 +203,11 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   logoFeatured: { backgroundColor: colors.goldTint },
-  logoText: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 16, color: colors.brand },
+  logoText: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.brand },
   logoTextFeatured: { color: colors.goldInk },
   businessBody: { flex: 1, minWidth: 0, gap: 3 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  businessName: { ...type.h3, fontSize: 12.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
+  businessName: { ...type.h3, fontSize: 11.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
   tick: {
     width: 13,
     height: 13,
@@ -218,12 +218,12 @@ const baseStyles = StyleSheet.create({
   },
   tickGold: { backgroundColor: colors.gold },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  metaType: { ...type.caption, fontSize: 10, color: colors.textSecondary, flexShrink: 0 },
-  metaDot: { ...type.caption, fontSize: 10, color: colors.textSecondary },
-  metaText: { ...type.caption, fontSize: 10, color: colors.textSecondary, flexShrink: 1 },
+  metaType: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 0 },
+  metaDot: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  metaText: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 1 },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
   tag: { backgroundColor: "#E8F6E8", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
-  tagText: { ...type.tiny, fontFamily: fonts.medium, fontSize: 9.5, color: colors.upInk },
+  tagText: { ...type.tiny, fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.upInk },
   // Right-hand column: hairline divider, mutual count over the avatar stack.
   mutualCol: {
     width: 84,
@@ -237,5 +237,5 @@ const baseStyles = StyleSheet.create({
   tile: { width: TILE_WIDTH, padding: 10, gap: 7 },
   tileTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   tileFoot: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 7, borderTopWidth: 1, borderTopColor: colors.divider },
-  mutualText: { ...type.caption, fontSize: 9.5, lineHeight: 12, color: colors.textSecondary },
+  mutualText: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
 });

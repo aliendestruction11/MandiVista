@@ -78,5 +78,5 @@ const baseStyles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   overflow: { backgroundColor: colors.surfaceMuted },
-  initials: { ...type.tiny, fontSize: 8 },
+  initials: { ...type.tiny, fontSize: 10, lineHeight: 14 },
 });

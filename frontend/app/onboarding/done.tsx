@@ -80,8 +80,8 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: "center" },
   bodyText: {
     fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: colors.textSecondary,
     textAlign: "center",
   },
@@ -98,8 +98,8 @@ const styles = StyleSheet.create({
   textBlock: { marginTop: spacing.xl, gap: spacing.lg },
   title: {
     fontFamily: fonts.bold,
-    fontSize: 26,
-    lineHeight: 34,
+    fontSize: 24,
+    lineHeight: 32,
     color: colors.text,
     textAlign: "center",
   },
@@ -120,12 +120,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  initials: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.brand },
+  initials: { fontFamily: fonts.extrabold, fontSize: 17.5, lineHeight: 24, color: colors.brand },
   businessMeta: { flex: 1 },
-  businessName: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  businessName: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   businessLocation: {
     fontFamily: fonts.regular,
-    fontSize: 12,
+    fontSize: 11.5, lineHeight: 16,
     color: colors.textSecondary,
     marginTop: 2,
   },
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: spacing.sm,
   },
-  pendingText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.gold },
+  pendingText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, color: colors.gold },
   accessStrip: {
     flexDirection: "row",
     alignItems: "center",
@@ -150,8 +150,8 @@ const styles = StyleSheet.create({
   accessText: {
     flex: 1,
     fontFamily: fonts.medium,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: colors.text,
   },
 });

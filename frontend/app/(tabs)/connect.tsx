@@ -109,7 +109,7 @@ function ConnectScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.connect")} />
+        <AppHeader />
         <View testID="connect-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -120,7 +120,7 @@ function ConnectScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.connect")} />
+        <AppHeader />
         <View testID="connect-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -132,7 +132,7 @@ function ConnectScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={t("nav.connect")} />
+      <AppHeader />
       <ScrollView
         testID="connect-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -320,7 +320,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     paddingHorizontal: 9,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 10.5, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 10, lineHeight: 14, color: colors.text, paddingVertical: 0 },
   filterButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -333,7 +333,7 @@ const baseStyles = StyleSheet.create({
     borderColor: colors.brand,
     backgroundColor: colors.surfaceCard,
   },
-  filterText: { ...type.label, fontFamily: fonts.bold, fontSize: 11, color: colors.brand },
+  filterText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 
   chipRowWrap: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
   chipLead: {
@@ -367,9 +367,9 @@ const baseStyles = StyleSheet.create({
   },
   chipMetaPill: { backgroundColor: "#E8F6E8", borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 },
   chipActive: { backgroundColor: colors.brand },
-  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 10.5, lineHeight: 13, color: colors.text },
+  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.text },
   chipTextActive: { color: colors.onBrand },
-  chipMeta: { ...type.tiny, fontFamily: fonts.medium, fontSize: 10, color: colors.upInk },
+  chipMeta: { ...type.tiny, fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.upInk },
 
   listHead: {
     flexDirection: "row",
@@ -379,8 +379,8 @@ const baseStyles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 8,
   },
-  listTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, flexShrink: 1 },
-  listCount: { ...type.caption, fontSize: 10.5, color: colors.textSecondary },
+  listTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text, flexShrink: 1 },
+  listCount: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
 
   list: { gap: 6 },
   card: {
@@ -392,7 +392,7 @@ const baseStyles = StyleSheet.create({
   },
   featuredBlock: { marginTop: spacing.xl, gap: 6 },
   slider: { gap: 8, paddingRight: 8 },
-  featuredHeading: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
+  featuredHeading: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   featuredNote: { ...type.caption, color: colors.textMuted },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },

@@ -9,6 +9,7 @@ import { AppButton } from "@/src/components/AppButton";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
+import { AppHeader } from "@/src/components/AppHeader";
 
 const CATEGORIES = [
   { key: "all", label: "notif.all", icon: "inbox" },
@@ -90,16 +91,9 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+      <AppHeader onBack={() => router.replace(backTo as any)} backTestID="notif-back" />
+      <View style={styles.header}>
         <View style={styles.headerRow}>
-          <Pressable
-            testID="notif-back"
-            onPress={() => router.replace(backTo as any)}
-            hitSlop={10}
-            style={styles.iconButton}
-          >
-            <Feather name="arrow-left" size={22} color={colors.text} />
-          </Pressable>
           <View style={styles.headerTexts}>
             <Text testID="notif-title" style={styles.headerTitle}>{t("notif.title")}</Text>
             <Text style={styles.headerSub}>{t("notif.subtitle")}</Text>
@@ -216,10 +210,10 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: "row", alignItems: "center" },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTexts: { flex: 1 },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
-  headerSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  headerSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   markAll: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 44 },
-  markAllText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
+  markAllText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
   chipRow: { paddingHorizontal: spacing.sm, gap: spacing.sm },
   chip: {
     flexDirection: "row",
@@ -232,13 +226,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  chipText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   chipTextActive: { color: colors.onBrand },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  muted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   content: { padding: spacing.lg, gap: spacing.lg },
   group: { gap: spacing.sm },
-  groupLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.textSecondary },
+  groupLabel: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   listCard: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, ...shadow.card },
   row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
@@ -246,15 +240,15 @@ const styles = StyleSheet.create({
   dotSpacer: { width: 7 },
   rowIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   rowTexts: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   rowTitleUnread: { fontFamily: fonts.bold },
-  rowBody: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.textSecondary },
+  rowBody: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   rowRight: { alignItems: "flex-end", gap: 4 },
-  rowTime: { fontFamily: fonts.regular, fontSize: 10, color: colors.textMuted },
+  rowTime: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
   pressed: { opacity: 0.9 },
   emptyCard: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, alignItems: "center", gap: spacing.sm, ...shadow.card },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-  emptyBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, textAlign: "center" },
+  emptyTitle: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  emptyBody: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary, textAlign: "center" },
   endRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  endText: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  endText: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
 });

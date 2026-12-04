@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
   brandBlock: { alignItems: "center", paddingHorizontal: spacing.lg },
   taglineBlock: { alignItems: "center", marginTop: spacing.lg },  tagline: {
     fontFamily: fonts.semibold,
-    fontSize: 18,
-    lineHeight: 27,
+    fontSize: 17.5,
+    lineHeight: 24,
     color: colors.brand,
     textAlign: "center",
   },
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   loadingBlock: { alignItems: "center" },
   preparing: {
     fontFamily: fonts.medium,
-    fontSize: 14,
+    fontSize: 13.5, lineHeight: 18,
     color: colors.textSecondary,
     marginBottom: spacing.md,
   },
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   errorBlock: { alignItems: "center", gap: spacing.sm },
   errorText: {
     fontFamily: fonts.medium,
-    fontSize: 14,
+    fontSize: 13.5, lineHeight: 18,
     color: colors.textSecondary,
     textAlign: "center",
   },

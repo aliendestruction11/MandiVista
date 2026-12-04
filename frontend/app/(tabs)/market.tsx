@@ -99,7 +99,7 @@ function MarketScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.market")} />
+        <AppHeader />
         <View testID="market-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -111,7 +111,7 @@ function MarketScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.market")} />
+        <AppHeader />
         <View testID="market-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -128,7 +128,7 @@ function MarketScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={t("nav.market")} />
+      <AppHeader />
       <ScrollView
         testID="market-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -259,8 +259,8 @@ const baseStyles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
-  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, color: colors.text, marginHorizontal: 11 },
-  subtitle: { ...type.body, fontSize: 13, color: colors.text, marginTop: 1, marginHorizontal: 11 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.text, marginHorizontal: 11 },
+  subtitle: { ...type.body, fontSize: 13.5, lineHeight: 18, color: colors.text, marginTop: 1, marginHorizontal: 11 },
 
   freshness: {
     flexDirection: "row",
@@ -270,11 +270,11 @@ const baseStyles = StyleSheet.create({
     marginBottom: 9,
     marginHorizontal: 11,
   },
-  freshnessText: { ...type.caption, fontSize: 11, color: colors.text },
+  freshnessText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text },
   freshnessDivider: { width: 1, height: 14, backgroundColor: colors.borderStrong },
   liveRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
-  liveText: { ...type.caption, fontSize: 11, color: colors.upInk, fontFamily: fonts.bold },
+  liveText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.upInk, fontFamily: fonts.bold },
 
   list: { gap: 6 },
   card: {
@@ -288,7 +288,7 @@ const baseStyles = StyleSheet.create({
   pressed: { backgroundColor: colors.surface },
 
   left: { flex: 1, minWidth: 0, gap: 4 },
-  name: { ...type.h2, fontSize: 14, lineHeight: 18, color: colors.text },
+  name: { ...type.h2, fontSize: 13.5, lineHeight: 18, color: colors.text },
   markets: { flexDirection: "row", gap: 6 },
   marketChip: {
     flex: 1,
@@ -300,14 +300,14 @@ const baseStyles = StyleSheet.create({
     gap: 1,
   },
   marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketName: { ...type.caption, fontSize: 9.5, color: colors.text, flexShrink: 1 },
-  marketPrice: { ...type.numSm, fontSize: 12.5, lineHeight: 16, color: colors.text },
+  marketName: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.text, flexShrink: 1 },
+  marketPrice: { ...type.numSm, fontSize: 11.5, lineHeight: 16, color: colors.text },
   noMarket: { ...type.body, color: colors.textMuted },
 
   rule: { alignSelf: "stretch", width: 1, backgroundColor: colors.divider, marginVertical: 2 },
   rightCol: { width: 108, alignItems: "flex-start", gap: 2 },
-  price: { ...type.numLg, fontSize: 17, lineHeight: 21, color: colors.text },
-  unit: { ...type.caption, fontSize: 10, color: colors.textSecondary },
+  price: { ...type.numLg, fontSize: 17.5, lineHeight: 24, color: colors.text },
+  unit: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
   delta: { borderRadius: 8, alignSelf: "stretch", justifyContent: "center" },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },

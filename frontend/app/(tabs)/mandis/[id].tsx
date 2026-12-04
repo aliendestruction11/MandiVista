@@ -8,6 +8,7 @@ import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { AppHeader } from "@/src/components/AppHeader";
 
 const money = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
@@ -51,15 +52,9 @@ export default function MandiPricesScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="mp-back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace(`/commodity/${id}`))}
-          hitSlop={10}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
+      <AppHeader onBack={() => (router.canGoBack() ? router.back() : router.replace(`/commodity/${id}`))} backTestID="mp-back" />
+      <View style={styles.header}>
+
         <View style={styles.headerTexts}>
           <Text testID="mp-title" style={styles.headerTitle}>{p("Major Mandi Prices")}</Text>
           <Text style={styles.headerSub}>{data?.commodity?.name ?? ""}</Text>
@@ -216,40 +211,40 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTexts: { flex: 1 },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
-  headerSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, color: colors.text },
+  headerSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   tabRow: { flexDirection: "row", backgroundColor: colors.surfaceCard, borderBottomWidth: 1, borderBottomColor: colors.divider },
   tab: { flex: 1, alignItems: "center", paddingVertical: spacing.sm, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: colors.brand },
-  tabText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  tabText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   tabTextActive: { color: colors.brand },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  muted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   content: { padding: spacing.lg, gap: spacing.md },
   card: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm, ...shadow.card },
   summaryRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   summaryItem: { flexGrow: 1, minWidth: 70 },
-  summaryValue: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
-  summaryLabel: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  summaryValue: { fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  summaryLabel: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   chipRow: { gap: spacing.sm },
   chip: { minHeight: 34, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  chipText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   chipTextActive: { color: colors.onBrand },
   listCard: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, ...shadow.card },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   rowMeta: { flex: 1 },
-  rowMarket: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  rowState: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  rowStamp: { fontFamily: fonts.regular, fontSize: 10, color: colors.textMuted },
+  rowMarket: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  rowState: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  rowStamp: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
   rowPrices: { alignItems: "flex-end" },
-  rowPrice: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
-  rowBand: { fontFamily: fonts.regular, fontSize: 10, color: colors.textSecondary },
-  rowChange: { fontFamily: fonts.semibold, fontSize: 11 },
+  rowPrice: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  rowBand: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  rowChange: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16 },
   rowGap: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  exportTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  exportBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.text },
+  exportTitle: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  exportBody: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.text },
   hsnRow: { backgroundColor: colors.surfaceMuted, borderRadius: radius.sm, padding: spacing.md },
-  note: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 17, color: colors.textMuted },
+  note: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
 });

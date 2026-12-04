@@ -20,6 +20,7 @@ import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { AppHeader } from "@/src/components/AppHeader";
 
 type Item = {
   id: string;
@@ -109,16 +110,9 @@ export default function WatchlistScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="watchlist-back"
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-          onPress={() => router.replace("/profile")}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
+      <AppHeader onBack={() => router.replace("/profile")} backTestID="watchlist-back" />
+      <View style={styles.header}>
+
         <View style={styles.headerTitles}>
           <Text testID="watchlist-title" style={styles.title}>
             {t("home.myWatchlist")}
@@ -335,7 +329,7 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTitles: { flex: 1, minWidth: 0 },
-  title: { ...type.h1, fontSize: 26, color: colors.text },
+  title: { ...type.h1, fontSize: 24, lineHeight: 32, color: colors.text },
   subtitle: { ...type.caption, color: colors.textMuted },
 
   searchWrap: { paddingHorizontal: control.screenPadding, paddingTop: spacing.md, backgroundColor: colors.surfaceCard },
@@ -349,7 +343,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 15.5, lineHeight: 21, color: colors.text, paddingVertical: 0 },
 
   content: { padding: control.screenPadding, gap: spacing.md },
   loading: { marginTop: spacing.xxl },
@@ -367,13 +361,13 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minWidth: 0, alignItems: "center", gap: 2 },
   statDivider: { width: 1, height: 34, backgroundColor: colors.divider },
   statTop: { textAlign: "center" },
-  statValue: { ...type.numMd, fontSize: 17 },
-  statLabel: { ...type.h3, fontSize: 13 },
-  statCaption: { ...type.caption, fontSize: 12, color: colors.textMuted },
+  statValue: { ...type.numMd, fontSize: 17.5, lineHeight: 24 },
+  statLabel: { ...type.h3, fontSize: 13.5, lineHeight: 18 },
+  statCaption: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
 
   updatedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  updatedText: { ...type.caption, fontSize: 13, color: colors.textMuted, flex: 1, minWidth: 0 },
-  pullHint: { ...type.caption, fontSize: 13, color: colors.brand },
+  updatedText: { ...type.caption, fontSize: 13.5, lineHeight: 18, color: colors.textMuted, flex: 1, minWidth: 0 },
+  pullHint: { ...type.caption, fontSize: 13.5, lineHeight: 18, color: colors.brand },
 
   card: {
     backgroundColor: colors.surfaceCard,
@@ -387,11 +381,11 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: spacing.md, paddingHorizontal: spacing.md, minHeight: 84 },
   rowBody: { flex: 1, minWidth: 0, gap: 1 },
-  name: { ...type.h3, fontSize: 15, lineHeight: 20, color: colors.text },
-  mandi: { ...type.caption, fontSize: 13, color: colors.textMuted },
+  name: { ...type.h3, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  mandi: { ...type.caption, fontSize: 13.5, lineHeight: 18, color: colors.textMuted },
   priceCol: { alignItems: "flex-end", gap: 1 },
-  price: { ...type.numMd, fontSize: 16, color: colors.text },
-  change: { ...type.caption, fontSize: 12 },
+  price: { ...type.numMd, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  change: { ...type.caption, fontSize: 11.5, lineHeight: 16 },
   starBox: {
     width: 36,
     height: 36,
@@ -425,6 +419,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tipBody: { flex: 1, minWidth: 0, gap: 2 },
-  tipTitle: { ...type.h3, fontSize: 16, color: colors.text },
+  tipTitle: { ...type.h3, fontSize: 15.5, lineHeight: 21, color: colors.text },
   tipText: { ...type.caption, color: colors.textSecondary },
 });

@@ -72,7 +72,7 @@ const baseStyles = StyleSheet.create({
   },
   pillSm: { alignSelf: "center", minWidth: 58, justifyContent: "center", paddingHorizontal: 6, paddingVertical: 1.5 },
   text: { ...type.caption, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14 },
-  textSm: { fontSize: 11, lineHeight: 14 },
+  textSm: { fontSize: 11.5, lineHeight: 16 },
   up: { backgroundColor: "#E3F5E4" },
   down: { backgroundColor: "#FDE8E8" },
   flat: { backgroundColor: colors.surfaceMuted },

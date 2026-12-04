@@ -76,6 +76,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.sm },
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brandTint, alignItems: "center", justifyContent: "center" },
   texts: { flex: 1, gap: 2 },
-  title: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
-  body: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 19, color: colors.textSecondary },
+  title: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  body: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
 });

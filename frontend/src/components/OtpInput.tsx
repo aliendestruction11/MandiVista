@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   cellFilled: { borderColor: colors.borderStrong },
   cellActive: { borderColor: colors.brand, borderWidth: 2 },
   cellError: { borderColor: colors.error, backgroundColor: colors.errorTint },
-  digit: { fontFamily: fonts.bold, fontSize: 22, color: colors.text },
+  digit: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, color: colors.text },
   hiddenInput: {
     position: "absolute",
     top: 0,
@@ -97,6 +97,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     opacity: 0,
-    fontSize: 1,
+    fontSize: 10, lineHeight: 14,
   },
 });

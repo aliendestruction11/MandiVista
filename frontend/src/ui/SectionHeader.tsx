@@ -50,12 +50,12 @@ const baseStyles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: 6,
   },
-  title: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, flexShrink: 1 },
+  title: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text, flexShrink: 1 },
   action: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     paddingLeft: spacing.sm,
   },
-  actionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, color: colors.brand },
+  actionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

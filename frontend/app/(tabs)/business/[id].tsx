@@ -23,6 +23,7 @@ import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { BusinessTile, TILE_WIDTH, type Business } from "@/src/ui/BusinessCard";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
+import { AppHeader } from "@/src/components/AppHeader";
 
 type Contact = {
   label: string | null;
@@ -135,39 +136,7 @@ function BusinessProfileScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="business-back"
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-          onPress={() => router.back()}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {t("business.profileTitle")}
-        </Text>
-        <Pressable
-          testID="business-save"
-          accessibilityRole="button"
-          accessibilityState={{ selected: data.saved }}
-          onPress={toggleSave}
-          style={styles.iconButton}
-        >
-          <Feather name="bookmark" size={22} color={data.saved ? colors.brand : colors.inkFaint} />
-        </Pressable>
-        <Pressable
-          testID="business-share"
-          accessibilityRole="button"
-          accessibilityLabel={t("common.share")}
-          onPress={() => Share.share({ message: data.business_name })}
-          style={styles.iconButton}
-        >
-          <Feather name="share-2" size={20} color={colors.text} />
-        </Pressable>
-      </View>
-
+      <AppHeader onBack={() => router.back()} backTestID="business-back" />
       <ScrollView
         testID="business-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -210,6 +179,29 @@ function BusinessProfileScreen() {
                   {t("business.since")} {data.business_since}
                 </Text>
               ) : null}
+            </View>
+            <View style={styles.smallActions}>
+              <Pressable
+                testID="business-save"
+                accessibilityRole="button"
+                accessibilityLabel="Save"
+                accessibilityState={{ selected: data.saved }}
+                onPress={toggleSave}
+                hitSlop={6}
+                style={[styles.smallAction, data.saved && styles.smallActionOn]}
+              >
+                <Feather name="bookmark" size={15} color={data.saved ? colors.onBrand : colors.brand} />
+              </Pressable>
+              <Pressable
+                testID="business-share"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.share")}
+                onPress={() => Share.share({ message: data.business_name })}
+                hitSlop={6}
+                style={styles.smallAction}
+              >
+                <Feather name="share-2" size={15} color={colors.brand} />
+              </Pressable>
             </View>
           </View>
 
@@ -426,7 +418,7 @@ const baseStyles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { ...type.h3, fontSize: 16, color: colors.text, flex: 1, minWidth: 0 },
+  headerTitle: { ...type.h3, fontSize: 15.5, lineHeight: 21, color: colors.text, flex: 1, minWidth: 0 },
 
   content: { padding: 8, gap: 9 },
   card: {
@@ -438,7 +430,7 @@ const baseStyles = StyleSheet.create({
     gap: spacing.sm,
     ...shadow.card,
   },
-  cardTitle: { ...type.h2, fontSize: 15, color: colors.text },
+  cardTitle: { ...type.h2, fontSize: 15.5, lineHeight: 21, color: colors.text },
   bodyText: { ...type.body, color: colors.text },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md },
 
@@ -463,9 +455,9 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  logoText: { ...type.h2, fontSize: 17, color: colors.brand },
+  logoText: { ...type.h2, fontSize: 17.5, lineHeight: 24, color: colors.brand },
   identityBody: { flex: 1, minWidth: 0, gap: 3 },
-  businessName: { ...type.h2, fontSize: 16.5, color: colors.text },
+  businessName: { ...type.h2, fontSize: 15.5, lineHeight: 21, color: colors.text },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   metaType: { ...type.caption, color: colors.textMuted, flexShrink: 0 },
   metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
@@ -474,7 +466,7 @@ const baseStyles = StyleSheet.create({
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
   tagText: { ...type.tiny, color: colors.brand },
-  overview: { ...type.body, fontSize: 12, color: colors.textSecondary },
+  overview: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
 
   mutualCard: {
     backgroundColor: colors.surfaceCard,
@@ -485,14 +477,17 @@ const baseStyles = StyleSheet.create({
     gap: spacing.sm,
     ...shadow.card,
   },
+  smallActions: { flexDirection: "row", gap: 6, alignSelf: "flex-start" },
+  smallAction: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandTint },
+  smallActionOn: { backgroundColor: colors.brand },
   contactBlock: { gap: 8 },
   contactActions: { flexDirection: "row", gap: 8 },
   mutualStrip: { flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#EAF3EA", borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
-  mutualStripText: { ...type.caption, fontFamily: fonts.semibold, fontSize: 11, color: colors.upInk, flex: 1 },
+  mutualStripText: { ...type.caption, fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.upInk, flex: 1 },
   mutualHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   mutualEmpty: { ...type.caption, color: colors.textMuted },
   mutualLabel: { ...type.caption, color: colors.textMuted },
-  mutualCount: { ...type.numXl, fontSize: 20, color: colors.text },
+  mutualCount: { ...type.numXl, fontSize: 19, lineHeight: 26, color: colors.text },
 
   factsRow: { flexDirection: "row", gap: spacing.md },
   fact: {
@@ -506,12 +501,12 @@ const baseStyles = StyleSheet.create({
     gap: 3,
   },
   factLabel: { ...type.tiny, color: colors.textMuted },
-  factValue: { ...type.h3, fontSize: 13.5, color: colors.brand },
-  factMono: { ...type.numSm, fontSize: 12, color: colors.text },
+  factValue: { ...type.h3, fontSize: 13.5, lineHeight: 18, color: colors.brand },
+  factMono: { ...type.numSm, fontSize: 11.5, lineHeight: 16, color: colors.text },
 
   contactRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   contactBody: { flex: 1, minWidth: 0, gap: 3 },
-  contactName: { ...type.h3, fontSize: 13.5, color: colors.text },
+  contactName: { ...type.h3, fontSize: 13.5, lineHeight: 18, color: colors.text },
   contactLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   contactValue: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
   waButton: {
@@ -526,7 +521,7 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.brand,
   },
-  waText: { ...type.label, fontSize: 12, color: colors.brand },
+  waText: { ...type.label, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 
   upgradeStrip: {
     flexDirection: "row",
@@ -543,13 +538,13 @@ const baseStyles = StyleSheet.create({
   quota: { ...type.caption, color: colors.textMuted, textAlign: "center" },
 
   verificationRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  verificationText: { ...type.body, fontSize: 12, color: colors.text },
+  verificationText: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text },
 
   commodityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   commodityTile: { width: 58, gap: 3, alignItems: "center" },
   commodityName: { ...type.caption, color: colors.text },
   mainTag: { backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start" },
-  mainTagText: { ...type.tiny, fontSize: 10, color: colors.brand },
+  mainTagText: { ...type.tiny, fontSize: 10, lineHeight: 14, color: colors.brand },
 
   mapLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: control.minTouch },
   mapLinkText: { ...type.label, color: colors.brand },

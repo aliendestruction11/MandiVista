@@ -105,11 +105,11 @@ export default function MutualContactsScreen() {
 }
 
 const styles = StyleSheet.create({
-  count: { fontFamily: fonts.extrabold, fontSize: 34, color: colors.brand },
-  countLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
+  count: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.brand },
+  countLabel: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   lockRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  lockTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
-  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+  lockTitle: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -119,9 +119,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.brandTint, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontFamily: fonts.bold, fontSize: 14, color: colors.brand },
+  avatarText: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
   cardTexts: { flex: 1 },
-  cardName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-  cardMeta: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  cardShared: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
+  cardName: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  cardMeta: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  cardShared: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

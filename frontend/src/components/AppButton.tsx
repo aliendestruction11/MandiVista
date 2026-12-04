@@ -107,7 +107,7 @@ const baseStyles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   content: { flexDirection: "row", alignItems: "center", justifyContent: "center", width: "100%" },
-  label: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: -0.1 },
+  label: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, letterSpacing: -0.1 },
   labelWithTrailing: { flex: 1, textAlign: "center" },
   leading: { marginRight: 6 },
   trailing: { marginLeft: 6 },

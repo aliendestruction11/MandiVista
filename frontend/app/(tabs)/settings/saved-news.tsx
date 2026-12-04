@@ -93,12 +93,12 @@ export default function SavedNewsScreen() {
 }
 
 const styles = StyleSheet.create({
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textSecondary },
+  emptyTitle: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   card: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.md, gap: 6 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   tag: { backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingVertical: 3, paddingHorizontal: 8 },
-  tagText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.brand },
-  headline: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.text },
-  meta: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  tagText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, color: colors.brand },
+  headline: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  meta: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
 });

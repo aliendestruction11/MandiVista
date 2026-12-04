@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pressed: { opacity: 0.6 },
-  step: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary },
+  step: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   langButton: {
     minWidth: 52,
     height: 34,
@@ -84,5 +84,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  langText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.brand },
+  langText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

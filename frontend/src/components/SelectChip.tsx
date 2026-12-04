@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   icon: { marginRight: spacing.xs },
   textWrap: { flex: 1 },
-  label: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   labelSelected: { color: colors.brand },
-  sublabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  sublabel: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted, marginTop: 2 },
 });

@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   tileSelected: { borderColor: colors.brand, backgroundColor: colors.brandTint },
-  tileLabel: { ...type.label, fontSize: 14, color: colors.textSecondary },
+  tileLabel: { ...type.label, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   tileLabelSelected: { color: colors.brand },
   check: {
     position: "absolute",

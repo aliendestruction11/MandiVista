@@ -89,8 +89,8 @@ const styles = StyleSheet.create({
   message: {
     flex: 1,
     fontFamily: fonts.medium,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: colors.text,
   },
 });

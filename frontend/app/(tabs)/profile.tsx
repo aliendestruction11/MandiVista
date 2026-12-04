@@ -76,7 +76,7 @@ function ProfileScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={t("nav.profile")} />
+      <AppHeader />
       <ScrollView
         testID="profile-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -280,7 +280,7 @@ const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: 8, paddingTop: 2 },
   loading: { marginTop: spacing.xxl },
-  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, color: colors.text, marginBottom: 8, marginHorizontal: 9 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.text, marginBottom: 8, marginHorizontal: 9 },
   pressed: { backgroundColor: colors.surface },
 
   identityCard: {
@@ -303,7 +303,7 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 25, color: colors.upInk },
+  avatarText: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.upInk },
   avatarEdit: {
     position: "absolute",
     right: 0,
@@ -320,7 +320,7 @@ const baseStyles = StyleSheet.create({
   identityRule: { alignSelf: "stretch", width: 1, backgroundColor: colors.divider, marginVertical: 4 },
   identityBody: { flex: 1, minWidth: 0, gap: 3 },
   identityTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2 },
-  identityName: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, lineHeight: 20, color: colors.text },
+  identityName: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   statusPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -332,11 +332,11 @@ const baseStyles = StyleSheet.create({
   },
   statusVerified: { backgroundColor: "#DDEFDD" },
   statusPending: { backgroundColor: colors.goldTint },
-  statusText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10 },
-  identityBusiness: { ...type.body, fontSize: 12.5, color: colors.textSecondary },
+  statusText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14 },
+  identityBusiness: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   identityMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  identityMetaType: { ...type.caption, fontSize: 11, color: colors.text, flexShrink: 0 },
-  identityMetaText: { ...type.caption, fontSize: 11, color: colors.text, flexShrink: 1 },
+  identityMetaType: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text, flexShrink: 0 },
+  identityMetaText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
   metaDivider: { width: 1, height: 12, backgroundColor: colors.borderStrong, marginHorizontal: 4 },
 
   rows: { gap: 2, marginTop: 10 },
@@ -361,9 +361,9 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   rowBody: { flex: 1, minWidth: 0, gap: 1 },
-  rowTitle: { ...type.h3, fontFamily: fonts.bold, fontSize: 14.5, lineHeight: 19, color: colors.text },
-  rowSubtitle: { ...type.caption, fontSize: 11.5, lineHeight: 15, color: colors.textSecondary },
-  countText: { ...type.numSm, fontSize: 12, color: colors.textSecondary },
+  rowTitle: { ...type.h3, fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  rowSubtitle: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  countText: { ...type.numSm, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   alertBadge: {
     minWidth: 20,
     height: 20,
@@ -373,7 +373,7 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  alertBadgeText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10.5, color: colors.onBrand },
+  alertBadgeText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.onBrand },
 
   upgrade: {
     marginTop: 14,
@@ -394,8 +394,8 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   upgradeBody: { flex: 1, minWidth: 0, gap: 1 },
-  upgradeTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 18, lineHeight: 22, color: colors.upInk },
-  upgradeText: { ...type.caption, fontSize: 11, lineHeight: 14.5, color: colors.text },
+  upgradeTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17.5, lineHeight: 24, color: colors.upInk },
+  upgradeText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.text },
   upgradeButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12, borderRadius: 17 },
 
   logout: {
@@ -410,7 +410,7 @@ const baseStyles = StyleSheet.create({
     borderColor: colors.borderStrong,
     backgroundColor: colors.surfaceCard,
   },
-  logoutText: { ...type.h3, fontFamily: fonts.medium, fontSize: 15, color: "#D91E1E" },
+  logoutText: { ...type.h3, fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: "#D91E1E" },
 });
 
 

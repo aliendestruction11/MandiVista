@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
   wrap: { width: "100%" },
   label: {
     fontFamily: fonts.semibold,
-    fontSize: 13,
+    fontSize: 13.5, lineHeight: 18,
     color: colors.textSecondary,
     marginBottom: spacing.sm,
   },
@@ -51,13 +51,13 @@ const styles = StyleSheet.create({
   fieldError: { borderColor: colors.error },
   input: {
     fontFamily: fonts.medium,
-    fontSize: 16,
+    fontSize: 15.5, lineHeight: 21,
     color: colors.text,
     padding: 0,
   },
   error: {
     fontFamily: fonts.medium,
-    fontSize: 12,
+    fontSize: 11.5, lineHeight: 16,
     color: colors.error,
     marginTop: spacing.xs,
   },

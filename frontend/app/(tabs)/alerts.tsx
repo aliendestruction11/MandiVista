@@ -19,6 +19,7 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { AppHeader } from "@/src/components/AppHeader";
 
 const money = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
@@ -178,15 +179,9 @@ export default function AlertsScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="al-back"
-          onPress={() => router.replace("/profile")}
-          hitSlop={10}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
+      <AppHeader onBack={() => router.replace("/profile")} backTestID="al-back" />
+      <View style={styles.header}>
+
         <View style={styles.headerTexts}>
           <Text testID="al-title" style={styles.headerTitle}>{t("alerts.title")}</Text>
           <Text style={styles.headerSub}>{t("alerts.subtitle")}</Text>
@@ -411,15 +406,15 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerTexts: { flex: 1 },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
-  headerSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  headerSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  muted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   content: { padding: spacing.lg, gap: spacing.md },
   tabRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.divider },
   tab: { flex: 1, alignItems: "center", paddingVertical: spacing.sm, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: colors.brand },
-  tabText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  tabText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   tabTextActive: { color: colors.brand },
   createCard: {
     flexDirection: "row",
@@ -434,33 +429,33 @@ const styles = StyleSheet.create({
   },
   createIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   createTexts: { flex: 1 },
-  createTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.brand },
-  createSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
-  limitNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  createTitle: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
+  createSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  limitNote: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
   card: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, ...shadow.card },
   cardTop: { flexDirection: "row", gap: spacing.sm },
   cardMeta: { flex: 1, gap: 2 },
-  cardName: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  cardMarket: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  cardName: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  cardMarket: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   rowGap: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardTarget: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
+  cardTarget: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   cardTargetValue: { fontFamily: fonts.bold, color: colors.text },
-  cardStamp: { fontFamily: fonts.regular, fontSize: 10, color: colors.textMuted },
+  cardStamp: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
   cardRight: { alignItems: "flex-end" },
-  currentLabel: { fontFamily: fonts.regular, fontSize: 10, color: colors.textSecondary },
-  currentPrice: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
-  currentChange: { fontFamily: fonts.semibold, fontSize: 11 },
+  currentLabel: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  currentPrice: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  currentChange: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16 },
   actionRow: { flexDirection: "row", gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm },
   actionButton: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 32, paddingHorizontal: spacing.sm },
-  actionText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.brand },
+  actionText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
   emptyCard: { backgroundColor: colors.surfaceCard, borderRadius: radius.md, padding: spacing.lg, alignItems: "center", gap: spacing.sm, ...shadow.card },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  emptyTitle: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   howCard: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.brandTint, borderRadius: radius.md, padding: spacing.md },
   howIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surfaceCard, alignItems: "center", justifyContent: "center" },
   howTexts: { flex: 1, gap: 2 },
-  howTitle: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  howBody: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 17, color: colors.textSecondary },
-  howNote: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 15, color: colors.textMuted },
+  howTitle: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  howBody: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  howNote: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
   backdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.35)" },
   sheet: {
     backgroundColor: colors.surfaceCard,
@@ -470,15 +465,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sheetTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  fieldLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary, marginTop: spacing.sm },
-  fixedValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, color: colors.text },
+  fieldLabel: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, marginTop: spacing.sm },
+  fixedValue: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
   chipRow: { gap: spacing.sm, paddingVertical: 2 },
   chip: { height: 34, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  chipText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   chipTextActive: { color: colors.onBrand },
-  helper: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  helper: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
   segmentRow: { flexDirection: "row", gap: spacing.sm },
   segment: {
     flex: 1,
@@ -492,7 +487,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   segmentActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  segmentText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  segmentText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   segmentTextActive: { color: colors.onBrand },
   input: {
     height: 48,
@@ -501,7 +496,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     fontFamily: fonts.semibold,
-    fontSize: 15,
+    fontSize: 15.5, lineHeight: 21,
     color: colors.text,
     outlineStyle: "none",
   } as any,

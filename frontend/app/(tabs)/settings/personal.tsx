@@ -88,7 +88,7 @@ export default function PersonalInformationScreen() {
 
 const styles = StyleSheet.create({
   lockedField: { gap: 4 },
-  lockedLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
-  lockedValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
-  value: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, marginTop: -spacing.sm },
+  lockedLabel: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  lockedValue: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  value: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text, marginTop: -spacing.sm },
 });

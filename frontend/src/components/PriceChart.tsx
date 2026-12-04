@@ -232,14 +232,14 @@ export function PriceChart({
 }
 
 const styles = StyleSheet.create({
-  empty: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
+  empty: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted },
   yLabel: {
     position: "absolute",
     left: 0,
     width: 32,
     textAlign: "left",
     fontFamily: fonts.regular,
-    fontSize: 10,
+    fontSize: 10, lineHeight: 14,
     color: colors.textSecondary,
   },
   xLabel: {
@@ -247,11 +247,11 @@ const styles = StyleSheet.create({
     width: 24,
     textAlign: "center",
     fontFamily: fonts.regular,
-    fontSize: 10,
+    fontSize: 10, lineHeight: 14,
     color: colors.textSecondary,
   },
   badge: { position: "absolute", borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
-  badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.onBrand },
+  badgeText: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.onBrand },
   tooltip: {
     position: "absolute",
     top: 0,
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     gap: 1,
     ...shadow.card,
   },
-  tipDate: { fontFamily: fonts.semibold, fontSize: 10, color: colors.textSecondary },
-  tipValue: { fontFamily: fonts.extrabold, fontSize: 13 },
-  tipMeta: { fontFamily: fonts.regular, fontSize: 9.5, color: colors.textMuted },
+  tipDate: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  tipValue: { fontFamily: fonts.extrabold, fontSize: 13.5, lineHeight: 18 },
+  tipMeta: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
 });

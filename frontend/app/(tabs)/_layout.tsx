@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   tabItem: { alignItems: "center", justifyContent: "center", gap: 1, minWidth: 0, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 14 },
   tabItemActive: { backgroundColor: "#E4F3E4" },
-  label: { fontFamily: fonts.medium, fontSize: 10.5, lineHeight: 13, textAlign: "center" },
+  label: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, textAlign: "center" },
   labelActive: { fontFamily: fonts.bold },
   // React Navigation puts a 5px padding on the tab anchor; zero it so the full word fits.
   item: { height: control.tabBarHeight, padding: 0, justifyContent: "center" },

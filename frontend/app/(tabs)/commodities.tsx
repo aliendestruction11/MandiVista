@@ -157,7 +157,7 @@ function CommoditiesScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.commodities")} />
+        <AppHeader />
         <View testID="commodities-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -169,7 +169,7 @@ function CommoditiesScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader title={t("nav.commodities")} />
+        <AppHeader />
         <View testID="commodities-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -181,7 +181,7 @@ function CommoditiesScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={t("nav.commodities")} />
+      <AppHeader />
       <ScrollView
         testID="commodities-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -369,8 +369,8 @@ const baseStyles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
-  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 25, lineHeight: 31, color: colors.text, marginHorizontal: 11 },
-  subtitle: { ...type.body, fontSize: 13.5, color: colors.text, marginTop: 1, marginHorizontal: 11 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.text, marginHorizontal: 11 },
+  subtitle: { ...type.body, fontSize: 13.5, lineHeight: 18, color: colors.text, marginTop: 1, marginHorizontal: 11 },
 
   search: {
     flexDirection: "row",
@@ -386,7 +386,7 @@ const baseStyles = StyleSheet.create({
     marginHorizontal: 5,
     ...shadow.card,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 12.5, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text, paddingVertical: 0 },
 
   chipRow: { gap: 7, paddingVertical: 10, paddingHorizontal: 5 },
   chip: {
@@ -400,7 +400,7 @@ const baseStyles = StyleSheet.create({
     ...shadow.card,
   },
   chipActive: { borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.surfaceCard },
-  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 12.5, color: colors.text },
+  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.text },
   chipTextActive: { color: colors.brand, fontFamily: fonts.bold },
 
   list: { gap: 6 },
@@ -415,8 +415,8 @@ const baseStyles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, paddingHorizontal: 9 },
   rowLeft: { flex: 1, minWidth: 0, gap: 4 },
   nameLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  name: { ...type.h3, fontFamily: fonts.bold, fontSize: 14, lineHeight: 18, color: colors.text, flexShrink: 1 },
-  categoryTag: { ...type.caption, fontSize: 11, color: colors.textSecondary, flexShrink: 0 },
+  name: { ...type.h3, fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text, flexShrink: 1 },
+  categoryTag: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, flexShrink: 0 },
   rowRight: { width: 88, alignItems: "flex-start", gap: 3 },
   delta: { borderRadius: 8, alignSelf: "stretch", justifyContent: "center" },
   bookmark: { width: 22, alignItems: "center", justifyContent: "center" },
@@ -432,8 +432,8 @@ const baseStyles = StyleSheet.create({
     gap: 0,
   },
   marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketName: { ...type.caption, fontSize: 9.5, color: colors.text, flexShrink: 1 },
-  marketPrice: { ...type.numSm, fontSize: 12.5, lineHeight: 16, color: colors.text },
+  marketName: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.text, flexShrink: 1 },
+  marketPrice: { ...type.numSm, fontSize: 11.5, lineHeight: 16, color: colors.text },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
@@ -458,8 +458,8 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   findBody: { flex: 1, minWidth: 0, gap: 1, paddingLeft: 9, borderLeftWidth: 1, borderLeftColor: colors.divider },
-  findTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 18, lineHeight: 22, color: colors.upInk },
-  findText: { ...type.caption, fontSize: 10.5, lineHeight: 14, color: colors.text },
+  findTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17.5, lineHeight: 24, color: colors.upInk },
+  findText: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.text },
   findButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12 },
 });
 

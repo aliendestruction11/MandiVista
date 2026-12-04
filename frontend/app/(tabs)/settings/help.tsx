@@ -107,11 +107,11 @@ export default function HelpScreen() {
 const styles = StyleSheet.create({
   faq: { gap: 6, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
   faqHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  faqQuestion: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19, color: colors.text },
-  faqAnswer: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 19, color: colors.textSecondary },
+  faqQuestion: { flex: 1, fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  faqAnswer: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   contactRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },
   contactIcon: { width: 38, height: 38, borderRadius: radius.sm, backgroundColor: colors.brandTint, alignItems: "center", justifyContent: "center" },
   contactTexts: { flex: 1 },
-  contactTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-  contactSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  contactTitle: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  contactSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
 });

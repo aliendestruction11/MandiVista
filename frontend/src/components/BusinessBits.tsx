@@ -100,7 +100,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 9,
   },
   trustedPill: { backgroundColor: colors.goldTint },
-  pillText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.brand },
+  pillText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, color: colors.brand },
   trustedText: { color: colors.gold },
   tag: {
     backgroundColor: colors.brandTint,
@@ -109,5 +109,5 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 9,
     flexShrink: 0,
   },
-  tagText: { fontFamily: fonts.medium, fontSize: 11, color: colors.brand },
+  tagText: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

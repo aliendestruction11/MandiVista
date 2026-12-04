@@ -18,10 +18,10 @@ import { Feather } from "@/src/ui/icons";
 export function AppHeader({
   title,
   onBack,
-  showBell = false,
+  showBell = true,
   backTestID = "header-back-button",
 }: {
-  /** The bell lives on Home only; everywhere else Profile > Notifications carries it. */
+  /** The bell sits in the same place on every page. */
   showBell?: boolean;
   /** Page name shown beside the logo. Omit to show the MandiVista wordmark. */
   title?: string;
@@ -135,7 +135,7 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.surfaceCard,
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 9, color: colors.onBrand },
+  badgeText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.onBrand },
   switch: {
     flexDirection: "row",
     backgroundColor: colors.surfaceMuted,
@@ -144,6 +144,6 @@ const baseStyles = StyleSheet.create({
   },
   seg: { minWidth: 28, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   segOn: { backgroundColor: colors.brand },
-  segText: { fontFamily: fonts.bold, fontSize: 10.5, color: colors.textSecondary },
+  segText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
   segTextOn: { color: colors.onBrand },
 });

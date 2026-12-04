@@ -115,7 +115,7 @@ function NewsListScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title={p("Market News")} onBack={() => router.back()} backTestID="news-back" />
+      <AppHeader onBack={() => router.back()} backTestID="news-back" />
 
       <ScrollView
         testID="news-screen"
@@ -279,7 +279,7 @@ const baseStyles = StyleSheet.create({
   heroBrand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 4 },
   heroIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginHorizontal: -spacing.sm },
   heroTitle: { ...type.display, fontFamily: "Inter-800", color: colors.onBrand, marginTop: spacing.sm },
-  heroSubtitle: { ...type.body, fontSize: 11.5, color: "rgba(255,255,255,0.86)", marginTop: 2 },
+  heroSubtitle: { ...type.body, fontSize: 11.5, lineHeight: 16, color: "rgba(255,255,255,0.86)", marginTop: 2 },
 
   content: { padding: control.screenPadding },
   loading: { marginTop: spacing.xxl },
@@ -296,7 +296,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 12, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text, paddingVertical: 0 },
 
   chipRow: { gap: 7, paddingVertical: 10, paddingRight: spacing.xs },
   chip: {
@@ -327,13 +327,13 @@ const baseStyles = StyleSheet.create({
   newsTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   spacer: { flex: 1 },
   categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  categoryTagText: { ...type.tiny, fontFamily: "Inter-600", fontSize: 10.5, color: colors.brand },
+  categoryTagText: { ...type.tiny, fontFamily: "Inter-600", fontSize: 10, lineHeight: 14, color: colors.brand },
   topTag: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  topTagText: { ...type.tiny, fontSize: 10.5, color: colors.goldInk },
+  topTagText: { ...type.tiny, fontSize: 10, lineHeight: 14, color: colors.goldInk },
   newsHeadline: { ...type.h3, fontSize: 13.5, lineHeight: 18, color: colors.text },
-  newsSummary: { ...type.caption, fontSize: 11, lineHeight: 15, color: colors.textSecondary },
+  newsSummary: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   newsMeta: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
-  newsMetaText: { ...type.caption, fontSize: 11, color: colors.textMuted, marginRight: spacing.sm },
+  newsMetaText: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textMuted, marginRight: spacing.sm },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },

@@ -8,6 +8,7 @@ import { api } from "@/src/api/client";
 import { BusinessCard, type Business } from "@/src/ui/BusinessCard";
 import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
+import { AppHeader } from "@/src/components/AppHeader";
 
 export default function SavedTradersScreen() {
   const router = useRouter();
@@ -35,10 +36,9 @@ export default function SavedTradersScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable testID="saved-back" onPress={() => router.back()} hitSlop={10} style={styles.iconButton}>
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
+      <AppHeader onBack={() => router.back()} backTestID="saved-back" />
+      <View style={styles.header}>
+
         <Text style={styles.headerTitle}>{t("saved.title")}</Text>
       </View>
 
@@ -85,9 +85,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  headerTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, color: colors.text },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  muted: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  muted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   content: { paddingVertical: spacing.lg },
   list: { gap: spacing.md },
   listCard: {

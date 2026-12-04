@@ -91,7 +91,7 @@ export default function PreferencesScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
-  rowLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  rowLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text },
   segmentRow: { flexDirection: "row", gap: spacing.sm },
   segment: {
     flex: 1,
@@ -103,6 +103,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   segmentActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  segmentText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary },
+  segmentText: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
   segmentTextActive: { color: colors.onBrand },
 });

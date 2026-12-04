@@ -134,7 +134,7 @@ function HomeScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader showBell />
+        <AppHeader />
         <View testID="home-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -146,7 +146,7 @@ function HomeScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader showBell />
+        <AppHeader />
         <View testID="home-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -160,7 +160,7 @@ function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader showBell />
+      <AppHeader />
       <ScrollView
         testID="home-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -517,7 +517,7 @@ const baseStyles = StyleSheet.create({
   moverIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
   moverRuleUp: { borderTopWidth: 1, borderTopColor: "rgba(14,122,71,0.14)" },
   moverRuleDown: { borderTopWidth: 1, borderTopColor: "rgba(198,40,40,0.14)" },
-  moverTitle: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 12.5, lineHeight: 17, flexShrink: 1 },
+  moverTitle: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 11.5, lineHeight: 16, flexShrink: 1 },
   moverRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -525,10 +525,10 @@ const baseStyles = StyleSheet.create({
     gap: 4,
     paddingVertical: 3,
   },
-  moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 15, color: colors.text, flexShrink: 1 },
+  moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
   // The number is the data: it never shrinks or truncates. A long commodity
   // name gives way instead.
-  moverPct: { ...type.numSm, fontSize: 11, lineHeight: 15, flexShrink: 0 },
+  moverPct: { ...type.numSm, fontSize: 11.5, lineHeight: 16, flexShrink: 0 },
   moverEmpty: { ...type.body, color: colors.textMuted },
 
   // watchlist rows (mockup: ~34pt rows, 32pt photo, price + fixed-width pill + chevron)
@@ -541,13 +541,13 @@ const baseStyles = StyleSheet.create({
     minHeight: 44,
   },
   watchNames: { flex: 1, minWidth: 0, gap: 0 },
-  watchName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text },
+  watchName: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text },
   marketRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketText: { ...type.caption, fontSize: 9, lineHeight: 12, color: colors.textSecondary, flexShrink: 1 },
+  marketText: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 1 },
   watchPrice: { alignItems: "flex-end", gap: 3, flexShrink: 0 },
   watchPill: { alignSelf: "flex-end", minWidth: 54 },
-  priceText: { ...type.numMd, fontSize: 12.8, lineHeight: 17, color: colors.text },
-  unit: { ...type.caption, fontSize: 9.5, color: colors.textSecondary },
+  priceText: { ...type.numMd, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  unit: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
 
   // empty
   empty: { alignItems: "center", gap: spacing.sm, padding: spacing.xxl },
@@ -563,7 +563,7 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
   },
   newsBody: { flex: 1, minWidth: 0, gap: 3 },
-  newsHeadline: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 14.5, color: colors.text },
+  newsHeadline: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text },
   newsMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   newsSave: { alignSelf: "center", paddingHorizontal: 4 },
   tag: {
@@ -572,8 +572,8 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  tagText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 9, color: colors.upInk },
-  newsSource: { ...type.caption, fontSize: 9, color: colors.textSecondary, flexShrink: 1 },
+  tagText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.upInk },
+  newsSource: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 1 },
 
   // explore
   exploreCard: {
@@ -588,10 +588,10 @@ const baseStyles = StyleSheet.create({
   },
   exploreHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   exploreIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
-  exploreTitle: { ...type.h2, fontSize: 14, lineHeight: 18, color: colors.text, flex: 1, minWidth: 0 },
-  exploreSub: { ...type.caption, fontSize: 9.5, color: colors.textSecondary, marginTop: -1, marginLeft: 30 },
+  exploreTitle: { ...type.h2, fontSize: 13.5, lineHeight: 18, color: colors.text, flex: 1, minWidth: 0 },
+  exploreSub: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, marginTop: -1, marginLeft: 30 },
   exploreAction: { flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 6 },
-  exploreActionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, color: colors.brand },
+  exploreActionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
   exploreScroll: { gap: 7, paddingTop: 8, paddingRight: 4 },
   exploreItem: {
     width: 78,
@@ -604,13 +604,13 @@ const baseStyles = StyleSheet.create({
     alignItems: "flex-start",
   },
   exploreStar: { position: "absolute", top: 4, right: 4, padding: 2, zIndex: 2 },
-  exploreName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text, marginTop: 3 },
-  exploreMarket: { ...type.caption, fontSize: 9.5, lineHeight: 12, color: colors.textSecondary },
-  explorePrice: { ...type.numMd, fontSize: 11.5, lineHeight: 15, color: colors.text, marginTop: 1 },
+  exploreName: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text, marginTop: 3 },
+  exploreMarket: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  explorePrice: { ...type.numMd, fontSize: 11.5, lineHeight: 16, color: colors.text, marginTop: 1 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 7 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#D5DBD5" },
   dotActive: { backgroundColor: colors.brand },
-  exploreDelta: { ...type.numSm, fontSize: 11, lineHeight: 14 },
+  exploreDelta: { ...type.numSm, fontSize: 11.5, lineHeight: 16 },
 });
 
 

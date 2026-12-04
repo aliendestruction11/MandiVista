@@ -82,6 +82,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   rowActive: { borderColor: colors.brand, backgroundColor: colors.brandTint },
-  rowLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  rowLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   rowLabelActive: { color: colors.brand },
 });
