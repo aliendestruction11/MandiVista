@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
-import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
+import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
@@ -115,36 +115,7 @@ function NewsListScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.hero, { paddingTop: insets.top + spacing.md }]}>
-        <View style={styles.heroTop}>
-          <Pressable
-            testID="news-back"
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.heroIcon}
-          >
-            <Feather name="arrow-left" size={22} color={colors.onBrand} />
-          </Pressable>
-          <View style={styles.heroBrand}>
-            <BrandMark size={26} />
-            <BrandWordmark size={20} light />
-          </View>
-          <Pressable
-            testID="news-notifications"
-            accessibilityRole="button"
-            onPress={() => router.push("/notifications?from=news")}
-            style={styles.heroIcon}
-          >
-            <Feather name="bell" size={22} color={colors.onBrand} />
-          </Pressable>
-        </View>
-        <Text testID="news-title" style={styles.heroTitle}>
-          {p("Market News")}
-        </Text>
-        <Text style={styles.heroSubtitle}>
-          {p("Latest updates on commodities, trade, policy and global markets.")}
-        </Text>
-      </View>
+      <AppHeader title={p("Market News")} onBack={() => router.back()} backTestID="news-back" />
 
       <ScrollView
         testID="news-screen"
@@ -155,6 +126,10 @@ function NewsListScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.brand} />
         }
       >
+        <Text style={styles.pageSubtitle}>
+          {p("Latest updates on commodities, trade, policy and global markets.")}
+        </Text>
+
         <View style={styles.search}>
           <Feather name="search" size={17} color={colors.textMuted} />
           <TextInput
@@ -230,7 +205,8 @@ function NewsListScreen() {
                   photoUrl={item.image_url}
                   category="news"
                   name={item.headline}
-                  size={96}
+                  size={84}
+                  rounded="card"
                 />
                 <View style={styles.newsBody}>
                   <View style={styles.newsTop}>
@@ -308,6 +284,7 @@ const baseStyles = StyleSheet.create({
   content: { padding: control.screenPadding },
   loading: { marginTop: spacing.xxl },
 
+  pageSubtitle: { ...type.body, color: colors.textSecondary, marginBottom: 8 },
   search: {
     flexDirection: "row",
     alignItems: "center",
@@ -345,7 +322,7 @@ const baseStyles = StyleSheet.create({
     ...shadow.card,
   },
   pressed: { backgroundColor: colors.surface },
-  newsCard: { flexDirection: "row", gap: 10, padding: 9 },
+  newsCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 9, minHeight: 112 },
   newsBody: { flex: 1, minWidth: 0, gap: 3 },
   newsTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   spacer: { flex: 1 },
@@ -365,7 +342,7 @@ const baseStyles = StyleSheet.create({
 
 export default function NewsListScreenPage() {
   return (
-    <ScalePage page="home">
+    <ScalePage page="news">
       <NewsListScreen />
     </ScalePage>
   );

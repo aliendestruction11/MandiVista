@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
+import { AppHeader } from "@/src/components/AppHeader";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
@@ -128,40 +129,7 @@ function NewsDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.hero, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="news-detail-back"
-          accessibilityRole="button"
-          accessibilityLabel={p("Back")}
-          onPress={() => router.back()}
-          style={styles.heroIcon}
-        >
-          <Feather name="arrow-left" size={22} color={colors.onBrand} />
-        </Pressable>
-        <View style={styles.spacer} />
-        <Pressable
-          testID="news-detail-share"
-          accessibilityRole="button"
-          accessibilityLabel={p("Share")}
-          onPress={() => Share.share({ message: data.headline })}
-          style={styles.heroIcon}
-        >
-          <Feather name="share-2" size={20} color={colors.onBrand} />
-        </Pressable>
-        <Pressable
-          testID="news-detail-bookmark"
-          accessibilityRole="button"
-          accessibilityState={{ selected: data.bookmarked }}
-          onPress={toggleBookmark}
-          style={styles.heroIcon}
-        >
-          <Feather
-            name="bookmark"
-            size={22}
-            color={data.bookmarked ? colors.gold : colors.onBrand}
-          />
-        </Pressable>
-      </View>
+      <AppHeader title={p("Market News")} onBack={() => router.back()} backTestID="news-detail-back" />
 
       <ScrollView
         testID="news-detail-screen"
@@ -180,6 +148,25 @@ function NewsDetailScreen() {
               <Text style={styles.topTagText}>{p("Top News")}</Text>
             </View>
           ) : null}
+          <View style={styles.spacer} />
+          <Pressable
+            testID="news-detail-share"
+            accessibilityRole="button"
+            accessibilityLabel={p("Share")}
+            onPress={() => Share.share({ message: data.headline })}
+            hitSlop={8}
+          >
+            <Feather name="share-2" size={18} color={colors.text} />
+          </Pressable>
+          <Pressable
+            testID="news-detail-bookmark"
+            accessibilityRole="button"
+            accessibilityState={{ selected: data.bookmarked }}
+            onPress={toggleBookmark}
+            hitSlop={8}
+          >
+            <Feather name="bookmark" size={19} color={data.bookmarked ? colors.brand : colors.text} />
+          </Pressable>
         </View>
 
         <Text testID="news-detail-headline" style={styles.headline}>
@@ -343,7 +330,7 @@ const baseStyles = StyleSheet.create({
   heroIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 
   content: { padding: control.screenPadding },
-  tagRow: { flexDirection: "row", gap: spacing.sm },
+  tagRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
   categoryTagText: { ...type.tiny, fontSize: 10.5, color: colors.brand },
   topTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
@@ -353,7 +340,7 @@ const baseStyles = StyleSheet.create({
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: spacing.sm },
   metaText: { ...type.caption, color: colors.textMuted, marginRight: spacing.sm },
 
-  heroImage: { width: "100%", height: 190, marginTop: spacing.md, borderRadius: radius.lg },
+  heroImage: { width: "100%", height: 170, marginTop: spacing.md, borderRadius: radius.lg },
 
   body: { gap: spacing.md, marginTop: spacing.lg },
   paragraph: { ...type.body, color: colors.text },
@@ -398,7 +385,7 @@ const baseStyles = StyleSheet.create({
 
 export default function NewsDetailScreenPage() {
   return (
-    <ScalePage page="home">
+    <ScalePage page="news">
       <NewsDetailScreen />
     </ScalePage>
   );

@@ -15,13 +15,15 @@
 
 export const colors = {
   // surfaces
-  surface: "#F4F8F5", // app canvas: a faint green tint of the brand
+  surface: "#F8FAFC", // app canvas
   surfaceCard: "#FFFFFF",
   surfaceMuted: "#F1F5F9", // sunk: chip tracks, segmented controls, skeletons
   surfaceInverse: "#0B1F3A",
 
   // brand
   brand: "#0F6B3A",
+  logoGreen: "#073F27", // the logo wordmark's deep green
+  logoGold: "#E39B00", // the logo wordmark's gold
   brandDeep: "#0B4E2A",
   brandLight: "#22A06B",
   brandTint: "#EAF2ED",

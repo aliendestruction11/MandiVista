@@ -18,7 +18,7 @@ from app.services.directory import (
     mutual_count,
     relevance_score,
 )
-from app.services.mutual import mutual_names
+from app.services.mutual import my_contact_map, mutual_names, mutual_with_user
 from app.services.entitlements import (
     FEATURES,
     effective_plan,
@@ -51,6 +51,26 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
     contacts = await db.business_contacts.find(
         {"business_id": business_id, "status": "active"}
     ).to_list(20)
+
+    # Mutual contacts per contact person: a person who is a MandiVista user is compared by
+    # their own phonebook; the first listed contact falls back to the business owner's.
+    my_map = await my_contact_map(db, user.id)
+    contact_mutuals: list[dict[str, Any]] = []
+    for index, c in enumerate(contacts):
+        person = await db.users.find_one({"mobile": c.get("mobile")}) if c.get("mobile") else None
+        if person is not None:
+            overlap = await mutual_with_user(db, user.id, str(person["_id"]), my_map)
+        elif index == 0:
+            overlap = await mutual_names(db, user.id, business_id) if mutual_total else []
+        else:
+            overlap = []
+        contact_mutuals.append(
+            {
+                "count": len(overlap),
+                "identities_visible": identities_visible,
+                "items": overlap if identities_visible else [],
+            }
+        )
 
     saved = await db.saved_traders.find_one({"user_id": user.id, "business_id": business_id})
     remaining = await remaining_daily_contacts(db, user.id, sub)
@@ -127,6 +147,7 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
             }
             for c in contacts
         ],
+        "contact_mutuals": contact_mutuals,
         "mutual_contacts": {
             "count": mutual_total,
             "identities_visible": identities_visible,

@@ -80,3 +80,22 @@ async def businesses_with_mutuals(db: AsyncIOMotorDatabase, user_id: str) -> dic
     async for business in db.business_profiles.find({"owner_user_id": {"$in": list(counts_by_owner)}}):
         result[str(business["_id"])] = counts_by_owner[business["owner_user_id"]]
     return result
+
+
+async def mutual_with_user(
+    db: AsyncIOMotorDatabase,
+    viewer_id: str,
+    other_user_id: str,
+    my_map: dict[str, str | None],
+    limit: int = 50,
+) -> list[dict]:
+    """Viewer's phonebook entries that also sit in `other_user_id`'s phonebook (names are the viewer's own)."""
+    if not my_map or not other_user_id or other_user_id == viewer_id:
+        return []
+    theirs = await db.user_contacts.find(
+        {"user_id": other_user_id, "mobile_hash": {"$in": list(my_map.keys())}}
+    ).to_list(20000)
+    return [
+        {"name": my_map.get(d["mobile_hash"]) or "Saved contact", "source": "your phone contacts"}
+        for d in theirs[:limit]
+    ]

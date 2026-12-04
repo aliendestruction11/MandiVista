@@ -242,13 +242,12 @@ function HomeScreen() {
                     </View>
                   </View>
                   <View style={styles.watchPrice}>
-                    <Text style={styles.priceText}>
+                    <Text style={styles.priceText} numberOfLines={1}>
                       {money(item.price)}
                       <Text style={styles.unit}> /qtl</Text>
                     </Text>
+                    <DeltaPill changePct={item.change_pct} size="sm" style={styles.watchPill} />
                   </View>
-                  <DeltaPill changePct={item.change_pct} size="sm" />
-                  <Feather name="chevron-right" size={15} color={colors.text} />
                 </Pressable>
               ))}
             </View>
@@ -537,15 +536,16 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 10,
-    minHeight: 38,
+    minHeight: 44,
   },
   watchNames: { flex: 1, minWidth: 0, gap: 0 },
   watchName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text },
   marketRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   marketText: { ...type.caption, fontSize: 9, lineHeight: 12, color: colors.textSecondary, flexShrink: 1 },
-  watchPrice: { alignItems: "flex-end", minWidth: 66 },
+  watchPrice: { alignItems: "flex-end", gap: 3, flexShrink: 0 },
+  watchPill: { alignSelf: "flex-end", minWidth: 54 },
   priceText: { ...type.numMd, fontSize: 12.8, lineHeight: 17, color: colors.text },
   unit: { ...type.caption, fontSize: 9.5, color: colors.textSecondary },
 

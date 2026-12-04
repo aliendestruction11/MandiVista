@@ -20,7 +20,7 @@ import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { BusinessTile, TILE_WIDTH, type Business } from "@/src/ui/BusinessCard";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
 
@@ -54,6 +54,7 @@ type Payload = {
   commodities: { id: string; slug: string; name: string; name_hi: string | null; photo_url: string | null }[];
   contacts: Contact[];
   mutual_contacts: { count: number; identities_visible: boolean; items: { name: string | null }[] };
+  contact_mutuals?: { count: number; identities_visible: boolean; items: { name: string | null }[] }[];
   related: Business[];
   saved: boolean;
   contact_access: { plan: string; remaining_today: number | null; unlimited: boolean };
@@ -225,66 +226,72 @@ function BusinessProfileScreen() {
           {data.overview ? <Text style={styles.overview}>{data.overview}</Text> : null}
         </View>
 
-        <View testID="business-mutual" style={styles.mutualCard}>
-          <View style={styles.mutualHead}>
-            <Text style={styles.mutualLabel}>{t("connect.mutualConnections")}</Text>
-            <Text style={styles.mutualCount}>{data.mutual_contacts.count}</Text>
-          </View>
-          {data.mutual_contacts.count > 0 ? (
-            <MutualAvatars
-              count={data.mutual_contacts.count}
-              initials={data.mutual_contacts.items
-                .map((item) => (item.name ?? "").slice(0, 2).toUpperCase())
-                .filter(Boolean)}
-              size={28}
-            />
-          ) : (
-            <Text style={styles.mutualEmpty}>{t("business.noMutual")}</Text>
-          )}
-        </View>
-
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t("business.contact")}</Text>
-          {data.contacts.map((entry, index) => (
-            <View key={index} style={[styles.contactRow, index > 0 && styles.divided]}>
-              <View style={styles.contactBody}>
-                <Text style={styles.contactName}>{entry.label ?? "—"}</Text>
-                <View style={styles.contactLine}>
-                  <Feather name="phone" size={14} color={colors.textMuted} />
-                  <Text style={styles.contactValue}>
-                    {entry.mobile ? `+91 ${entry.mobile}` : entry.masked_mobile}
-                  </Text>
-                </View>
-                {entry.email ? (
+          {data.contacts.map((entry, index) => {
+            const mutual =
+              data.contact_mutuals?.[index] ?? (index === 0 ? data.mutual_contacts : null);
+            return (
+              <View key={index} style={[styles.contactBlock, index > 0 && styles.divided]}>
+                <View style={styles.contactBody}>
+                  <Text style={styles.contactName}>{entry.label ?? "—"}</Text>
                   <View style={styles.contactLine}>
-                    <Feather name="mail" size={14} color={colors.textMuted} />
-                    <Text style={styles.contactValue}>{entry.email}</Text>
+                    <Feather name="phone" size={13} color={colors.textMuted} />
+                    <Text style={styles.contactValue}>
+                      {entry.mobile ? `+91 ${entry.mobile}` : entry.masked_mobile}
+                    </Text>
                   </View>
-                ) : null}
-              </View>
-              {entry.whatsapp_enabled ? (
-                <Pressable
-                  testID={`business-whatsapp-${index}`}
-                  accessibilityRole="button"
-                  onPress={() => contact("whatsapp")}
-                  style={styles.waButton}
-                >
-                  <Feather name="message-circle" size={16} color={colors.brand} />
-                  <Text style={styles.waText}>WhatsApp</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
+                  {entry.email ? (
+                    <View style={styles.contactLine}>
+                      <Feather name="mail" size={13} color={colors.textMuted} />
+                      <Text style={styles.contactValue}>{entry.email}</Text>
+                    </View>
+                  ) : null}
+                </View>
 
-          <View style={styles.callRow}>
-            <AppButton
-              testID="business-call"
-              label={t("bp.call")}
-              leadingIcon="phone"
-              onPress={() => contact("call")}
-              style={styles.flexButton}
-            />
-          </View>
+                <View style={styles.contactActions}>
+                  <Pressable
+                    testID={index === 0 ? "business-call" : `business-call-${index}`}
+                    accessibilityRole="button"
+                    onPress={() => contact("call")}
+                    style={styles.waButton}
+                  >
+                    <Feather name="phone" size={15} color={colors.brand} />
+                    <Text style={styles.waText}>{t("bp.call")}</Text>
+                  </Pressable>
+                  {entry.whatsapp_enabled ? (
+                    <Pressable
+                      testID={`business-whatsapp-${index}`}
+                      accessibilityRole="button"
+                      onPress={() => contact("whatsapp")}
+                      style={styles.waButton}
+                    >
+                      <Feather name="message-circle" size={15} color={colors.brand} />
+                      <Text style={styles.waText}>WhatsApp</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                <View testID={`business-mutual-${index}`} style={styles.mutualStrip}>
+                  <Feather name="users" size={14} color={colors.upInk} />
+                  <Text style={styles.mutualStripText} numberOfLines={1}>
+                    {mutual && mutual.count > 0
+                      ? `${mutual.count} ${t("connect.mutualConnections")}`
+                      : t("business.noMutual")}
+                  </Text>
+                  {mutual && mutual.count > 0 ? (
+                    <MutualAvatars
+                      count={mutual.count}
+                      initials={mutual.items
+                        .map((item) => (item.name ?? "").slice(0, 2).toUpperCase())
+                        .filter(Boolean)}
+                      size={22}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
         </View>
 
         {data.commodities.length > 0 ? (
@@ -478,6 +485,10 @@ const baseStyles = StyleSheet.create({
     gap: spacing.sm,
     ...shadow.card,
   },
+  contactBlock: { gap: 8 },
+  contactActions: { flexDirection: "row", gap: 8 },
+  mutualStrip: { flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#EAF3EA", borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
+  mutualStripText: { ...type.caption, fontFamily: fonts.semibold, fontSize: 11, color: colors.upInk, flex: 1 },
   mutualHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   mutualEmpty: { ...type.caption, color: colors.textMuted },
   mutualLabel: { ...type.caption, color: colors.textMuted },
@@ -504,6 +515,8 @@ const baseStyles = StyleSheet.create({
   contactLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   contactValue: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
   waButton: {
+    flex: 1,
+    justifyContent: "center",
     flexDirection: "row",
     alignItems: "center",
     gap: 5,

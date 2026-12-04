@@ -47,7 +47,7 @@ export function AppHeader({
             hitSlop={10}
             style={styles.iconButton}
           >
-            <Feather name="arrow-left" size={22} color={colors.text} />
+            <Feather name="arrow-left" size={20} color={colors.text} />
           </Pressable>
         ) : null}
 
@@ -72,7 +72,7 @@ export function AppHeader({
             hitSlop={10}
             style={styles.iconButton}
           >
-            <Feather name="bell" size={22} color={colors.text} />
+            <Feather name="bell" size={18} color={colors.text} />
             {unreadNotifications > 0 ? (
               <View testID="notification-dot" style={styles.badge}>
                 <Text style={styles.badgeText}>{unreadNotifications > 9 ? "9+" : unreadNotifications}</Text>
@@ -115,38 +115,35 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     paddingBottom: 6,
     paddingHorizontal: spacing.lg,
-    // Gold hairline under the bar: the logo's second colour, used sparingly.
-    borderBottomWidth: 2,
-    borderBottomColor: colors.gold,
   },
   row: { flexDirection: "row", alignItems: "center" },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 0 },
-  title: { ...type.h1, fontFamily: fonts.extrabold, color: colors.brand, flexShrink: 1 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, color: colors.logoGreen, flexShrink: 1 },
   actions: { flexDirection: "row", alignItems: "center", gap: 4 },
-  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  iconButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   badge: {
     position: "absolute",
-    top: 3,
-    right: 3,
-    minWidth: 17,
-    height: 17,
-    paddingHorizontal: 4,
-    borderRadius: 9,
+    top: 0,
+    right: 0,
+    minWidth: 14,
+    height: 14,
+    paddingHorizontal: 3,
+    borderRadius: 7,
     backgroundColor: colors.error,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: colors.surfaceCard,
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 10, color: colors.onBrand },
+  badgeText: { fontFamily: fonts.bold, fontSize: 9, color: colors.onBrand },
   switch: {
     flexDirection: "row",
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 16,
+    borderRadius: 13,
     padding: 2,
   },
-  seg: { minWidth: 32, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  seg: { minWidth: 28, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   segOn: { backgroundColor: colors.brand },
-  segText: { fontFamily: fonts.bold, fontSize: 12, color: colors.textSecondary },
+  segText: { fontFamily: fonts.bold, fontSize: 10.5, color: colors.textSecondary },
   segTextOn: { color: colors.onBrand },
 });

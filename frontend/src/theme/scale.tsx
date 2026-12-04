@@ -14,6 +14,7 @@ export const PAGE_SCALES = {
   market: { text: 120, space: 110, size: 110 },
   commodities: { text: 120, space: 110, size: 110 },
   profile: { text: 110, space: 100, size: 110 },
+  news: { text: 120, space: 100, size: 100 },
   default: { text: 100, space: 100, size: 100 },
 } as const satisfies Record<string, Scale>;
 

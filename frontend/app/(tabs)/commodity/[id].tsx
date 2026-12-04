@@ -1,3 +1,5 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { placeName } from "@/src/utils/places";
 import { Feather, Ionicons } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -378,7 +380,11 @@ function CommodityDetailScreen() {
                         <Text style={[styles.chgText, { color: tone }]} numberOfLines={1}>
                           {mandi.change_pct === null
                             ? "—"
-                            : `${up ? "+" : down ? "−" : ""}${Math.abs(mandi.change_pct).toFixed(2)}%${up ? " ↗" : down ? " ↘" : ""}`}
+                            : `${up ? "+" : down ? "−" : ""}${
+                                mandi.price !== null && mandi.yesterday_price !== null
+                                  ? `₹${Math.abs(Math.round(mandi.price - mandi.yesterday_price)).toLocaleString("en-IN")} (`
+                                  : "("
+                              }${Math.abs(mandi.change_pct).toFixed(2)}%)${up ? " ↗" : down ? " ↘" : ""}`}
                         </Text>
                       </View>
                     </View>
@@ -448,7 +454,7 @@ function CommodityDetailScreen() {
               </View>
             </View>
 
-            <BrokerageBanner commodity={name} />
+            <BrokerageBanner commodity={name} photoUrl={market.photo_url} slug={market.slug} category={market.category} />
           </>
         ) : null}
 
@@ -544,7 +550,7 @@ function CommodityDetailScreen() {
                 <Text style={styles.disclaimer}>{analysis.disclaimer}</Text>
               ) : null}
 
-              <BrokerageBanner commodity={name} />
+              <BrokerageBanner commodity={name} photoUrl={market.photo_url} slug={market.slug} category={market.category} />
             </>
           )
         ) : null}
@@ -710,7 +716,17 @@ function SignalPill({ signal, t }: { signal: Factor["signal"]; t: (key: any) => 
   );
 }
 
-function BrokerageBanner({ commodity }: { commodity: string }) {
+function BrokerageBanner({
+  commodity,
+  photoUrl,
+  slug,
+  category,
+}: {
+  commodity: string;
+  photoUrl: string | null;
+  slug: string;
+  category: string;
+}) {
   const styles = useScaledStyles(baseStyles);
   const { t } = useI18n();
   const { business } = useAuth();
@@ -720,23 +736,33 @@ function BrokerageBanner({ commodity }: { commodity: string }) {
         (business?.business_name ? `\n\n${business.business_name}` : ""),
     );
   return (
-    <Pressable
-      testID="brokerage-banner"
-      accessibilityRole="button"
-      onPress={send}
-      style={styles.brokerage}
-    >
+    <Pressable testID="brokerage-banner" accessibilityRole="button" onPress={send} style={styles.brokerage}>
+      <LinearGradient
+        colors={["#E3F4E6", "#F3F8E8", "#FFF1CC"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.brokeragePhoto} pointerEvents="none">
+        <CommodityThumb photoUrl={photoUrl} slug={slug} category={category} name={commodity} size={118} />
+      </View>
+      <LinearGradient
+        colors={["rgba(243,248,232,1)", "rgba(243,248,232,0.85)", "rgba(243,248,232,0)"]}
+        start={{ x: 0.35, y: 0 }}
+        end={{ x: 0.8, y: 0 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <View style={styles.brokerageIcon}>
-        <Ionicons name="people-outline" size={26} color={colors.upInk} />
+        <MaterialCommunityIcons name="handshake-outline" size={30} color={colors.upInk} />
       </View>
       <View style={styles.brokerageBody}>
         <Text style={styles.brokerageKicker}>{t("detail.brokerageKicker")}</Text>
         <Text style={styles.brokerageTitle}>{t("detail.brokerageTitle")}</Text>
-        <Text style={styles.brokerageText} numberOfLines={2}>
+        <Text style={styles.brokerageText} numberOfLines={3}>
           {t("detail.brokerageBody")}
         </Text>
       </View>
-      <Feather name="chevron-right" size={16} color={colors.text} />
     </Pressable>
   );
 }
@@ -887,15 +913,19 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#EEF7EE",
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#EBDDB0",
+    overflow: "hidden",
+    minHeight: 104,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
-  brokerageIcon: { width: 58, height: 48, alignItems: "center", justifyContent: "center", paddingRight: 8, borderRightWidth: 1, borderRightColor: colors.divider },
-  brokerageBody: { flex: 1, minWidth: 0, gap: 1 },
-  brokerageKicker: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, color: colors.upInk, letterSpacing: 0.8 },
-  brokerageTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 22, color: colors.upInk },
+  brokeragePhoto: { position: "absolute", right: -22, top: -6 },
+  brokerageIcon: { width: 50, alignItems: "center", justifyContent: "center", paddingRight: 8, borderRightWidth: 1, borderRightColor: "rgba(7,63,39,0.18)" },
+  brokerageBody: { flex: 1, minWidth: 0, gap: 1, paddingRight: 56 },
+  brokerageKicker: { ...type.tiny, fontFamily: fonts.extrabold, fontSize: 10, color: "#B07A00", letterSpacing: 0.8 },
+  brokerageTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 22, color: colors.logoGreen },
   brokerageText: { ...type.caption, fontSize: 11.5, lineHeight: 15, color: colors.text },
 });
 
