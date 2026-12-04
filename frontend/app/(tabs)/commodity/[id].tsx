@@ -1,3 +1,4 @@
+import { placeName } from "@/src/utils/places";
 import { Feather, Ionicons } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
@@ -14,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
-import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
@@ -233,9 +233,17 @@ function CommodityDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader onBack={() => router.back()} backTestID="commodity-back" />
-
-      <View style={styles.titleBlock}>
+      <View style={[styles.titleBlock, { paddingTop: insets.top + 8 }]}>
+        <Pressable
+          testID="commodity-back"
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
+          onPress={() => router.back()}
+          hitSlop={10}
+          style={styles.backButton}
+        >
+          <Feather name="arrow-left" size={22} color={colors.text} />
+        </Pressable>
         <CommodityThumb
           photoUrl={market.photo_url}
           slug={market.slug}
@@ -288,9 +296,9 @@ function CommodityDetailScreen() {
       <View style={styles.tabStrip}>
         {(
           [
-            ["overview", t("detail.overview"), "refresh-circle-outline"],
-            ["intelligence", t("detail.intelligence"), "analytics-outline"],
-            ["guide", t("detail.guide"), "book-outline"],
+            ["overview", t("detail.tabOverview"), "grid-outline"],
+            ["intelligence", t("detail.tabIntelligence"), "analytics-outline"],
+            ["guide", t("detail.tabGuide"), "book-outline"],
           ] as [Tab, string, React.ComponentProps<typeof Ionicons>["name"]][]
         ).map(([key, title, icon]) => {
           const on = active === key;
@@ -301,14 +309,13 @@ function CommodityDetailScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               onPress={() => setActive(key)}
-              style={[styles.tab, key === "intelligence" && { flex: 1.35 }, key === "guide" && { flex: 1.2 }, on && styles.tabActive]}
+              style={[styles.tab, on && styles.tabActive]}
             >
-              <Ionicons name={icon} size={16} color={on ? colors.onBrand : colors.upInk} />
+              <Ionicons name={icon} size={20} color={on ? colors.onBrand : colors.upInk} />
               <Text style={[styles.tabText, on && styles.tabTextActive]} numberOfLines={1}>
                 {title}
               </Text>
-              {on ? <View style={styles.tabNotch} /> : null}
-            </Pressable>
+                          </Pressable>
           );
         })}
       </View>
@@ -330,45 +337,48 @@ function CommodityDetailScreen() {
               </View>
 
               <View style={styles.tableHead}>
-                <Text style={[styles.th, styles.colMarket]}>{t("detail.market")}</Text>
-                <Text style={[styles.th, styles.colYest]}>{t("detail.yesterday")}</Text>
-                <Text style={[styles.th, styles.colToday]}>{t("detail.today")}</Text>
-                <Text style={[styles.th, styles.colChange]}>{t("detail.change")}</Text>
-                <Text style={[styles.th, styles.colArr]}>{t("detail.arrivalsToday")}</Text>
+                <Text style={styles.th}>{t("detail.market")}</Text>
+                <Text style={styles.th}>{t("detail.today")}</Text>
               </View>
               {market.mandis.map((mandi) => {
                 const up = (mandi.change_pct ?? 0) > 0;
                 const down = (mandi.change_pct ?? 0) < 0;
                 const tone = up ? colors.upInk : down ? colors.downInk : colors.textMuted;
                 return (
-                  <View key={mandi.market_name} testID={`mandi-${mandi.market_name}`} style={styles.tr}>
-                    <View style={[styles.colMarket, styles.marketCell]}>
-                      <Ionicons name="location-outline" size={13} color={colors.text} />
-                      <Text style={styles.tdMarket} numberOfLines={2}>
-                        {mandi.market_name}
-                        {mandi.state ? ` (${shortState(mandi.state)})` : ""}
-                      </Text>
-                    </View>
-                    <Text style={[styles.td, styles.colYest, styles.tdMuted]} numberOfLines={1}>
-                      {money(mandi.yesterday_price, unit)}
-                    </Text>
-                    <View style={[styles.colToday, styles.todayCell]}>
-                      <Text style={styles.tdStrong} numberOfLines={1}>
+                  <View key={mandi.market_name} testID={`mandi-${mandi.market_name}`} style={styles.mrow}>
+                    <View style={styles.mtop}>
+                      <View style={styles.marketCell}>
+                        <Ionicons name="location-outline" size={15} color={colors.upInk} />
+                        <Text style={styles.mName} numberOfLines={1}>
+                          {placeName(mandi.market_name, lang)}
+                        </Text>
+                        {mandi.state && mandi.state !== mandi.market_name ? (
+                          <Text style={styles.mState} numberOfLines={1}>
+                            {placeName(mandi.state, lang)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text style={styles.mPrice} numberOfLines={1}>
                         {money(mandi.price, unit)}
                       </Text>
                     </View>
-                    <Text style={[styles.td, styles.colChange, { color: tone }]} numberOfLines={1}>
-                      {mandi.change_pct === null
-                        ? "—"
-                        : `${up ? "+" : down ? "−" : ""}${Math.abs(mandi.change_pct).toFixed(2)}%${up ? " ↗" : down ? " ↘" : ""}`}
-                    </Text>
-                    <View style={styles.colArr}>
+                    <View style={styles.mbottom}>
                       <View style={styles.arrPill}>
-                        <Ionicons name="bus-outline" size={11} color={colors.upInk} />
+                        <Ionicons name="cube-outline" size={13} color={colors.upInk} />
                         <Text style={styles.arrText} numberOfLines={1}>
                           {mandi.arrivals === null
                             ? "—"
-                            : `${Math.round(mandi.arrivals).toLocaleString("en-IN")} Qtl`}
+                            : `${Math.round(mandi.arrivals).toLocaleString("en-IN")} ${t("detail.bags")}`}
+                        </Text>
+                      </View>
+                      <Text style={styles.mYest} numberOfLines={1}>
+                        {t("detail.yesterday")} {money(mandi.yesterday_price, unit)}
+                      </Text>
+                      <View style={[styles.chg, { backgroundColor: up ? colors.upTint : down ? colors.downTint : colors.surfaceMuted }]}>
+                        <Text style={[styles.chgText, { color: tone }]} numberOfLines={1}>
+                          {mandi.change_pct === null
+                            ? "—"
+                            : `${up ? "+" : down ? "−" : ""}${Math.abs(mandi.change_pct).toFixed(2)}%${up ? " ↗" : down ? " ↘" : ""}`}
                         </Text>
                       </View>
                     </View>
@@ -732,6 +742,16 @@ function BrokerageBanner({ commodity }: { commodity: string }) {
 }
 
 const baseStyles = StyleSheet.create({
+  backButton: { width: 32, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -4 },
+  mrow: { paddingVertical: 9, gap: 6, borderTopWidth: 1, borderTopColor: colors.divider },
+  mtop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  mbottom: { flexDirection: "row", alignItems: "center", gap: 8 },
+  mName: { ...type.h3, fontFamily: fonts.bold, fontSize: 13.5, color: colors.text, flexShrink: 1 },
+  mState: { ...type.caption, fontSize: 10.5, color: colors.textSecondary, flexShrink: 1 },
+  mPrice: { ...type.numMd, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, flexShrink: 0 },
+  mYest: { ...type.caption, fontSize: 10.5, color: colors.textSecondary, flex: 1, textAlign: "right" },
+  chg: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
+  chgText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10.5 },
   root: { flex: 1, backgroundColor: colors.surface },
   center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { ...type.body, color: colors.textMuted },
@@ -748,16 +768,15 @@ const baseStyles = StyleSheet.create({
   tab: {
     flex: 1,
     minWidth: 0,
-    height: 34,
-    flexDirection: "row",
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    borderRadius: 17,
-    backgroundColor: "#EEF1EF",
+    gap: 3,
+    borderRadius: 14,
+    backgroundColor: "#E9F1EB",
   },
   tabActive: { backgroundColor: colors.upInk },
-  tabText: { ...type.label, fontFamily: fonts.bold, fontSize: 10.5, color: colors.text, flexShrink: 1 },
+  tabText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, color: colors.text, flexShrink: 1 },
   tabTextActive: { color: colors.onBrand },
   tabNotch: {
     position: "absolute",
@@ -798,7 +817,7 @@ const baseStyles = StyleSheet.create({
   unitText: { ...type.tiny, fontFamily: fonts.semibold, fontSize: 10.5, color: colors.textSecondary },
   unitTextActive: { color: colors.onBrand },
 
-  tableHead: { flexDirection: "row", alignItems: "center", paddingBottom: 6, marginTop: 4 },
+  tableHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 6, marginTop: 4 },
   th: { ...type.tiny, fontFamily: fonts.medium, fontSize: 9.5, color: colors.text },
   tr: { flexDirection: "row", alignItems: "center", minHeight: 33, borderTopWidth: 1, borderTopColor: colors.divider },
   colMarket: { flex: 1.45, minWidth: 0 },

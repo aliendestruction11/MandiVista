@@ -22,6 +22,7 @@ import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
 import { openWhatsApp } from "@/src/utils/whatsapp";
 import { useI18n } from "@/src/i18n";
+import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
@@ -292,7 +293,7 @@ function CommoditiesScreen() {
                           <View style={styles.marketNameRow}>
                             <Feather name="map-pin" size={9} color={colors.textSecondary} />
                             <Text style={styles.marketName} numberOfLines={1}>
-                              {market.market_name}
+                              {placeName(market.market_name, lang)}
                             </Text>
                           </View>
                           <Text style={styles.marketPrice}>{money(market.price)}</Text>

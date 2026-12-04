@@ -71,7 +71,7 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 3,
   },
   pillSm: { alignSelf: "center", minWidth: 58, justifyContent: "center", paddingHorizontal: 6, paddingVertical: 1.5 },
-  text: { ...type.caption, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, fontVariant: ["tabular-nums"] },
+  text: { ...type.caption, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14 },
   textSm: { fontSize: 11, lineHeight: 14 },
   up: { backgroundColor: "#E3F5E4" },
   down: { backgroundColor: "#FDE8E8" },

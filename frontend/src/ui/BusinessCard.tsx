@@ -2,6 +2,8 @@ import { Feather } from "@/src/ui/icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useI18n } from "@/src/i18n";
+import { placeName } from "@/src/utils/places";
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, type } from "@/src/theme/tokens";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
@@ -40,6 +42,7 @@ export function BusinessCard({
   featured?: boolean;
 }) {
   const styles = useScaledStyles(baseStyles);
+  const { lang } = useI18n();
   return (
     <Pressable
       testID={`business-${business.id}`}
@@ -77,7 +80,7 @@ export function BusinessCard({
           <Text style={styles.metaDot}>•</Text>
           <Feather name="map-pin" size={9} color={colors.textSecondary} />
           <Text style={styles.metaText} numberOfLines={1}>
-            {[business.city, business.state].filter(Boolean).join(", ")}
+            {[placeName(business.city, lang), placeName(business.state, lang)].filter(Boolean).join(", ")}
           </Text>
         </View>
         <View style={styles.tagRow}>
@@ -120,6 +123,7 @@ export function BusinessTile({
   featured?: boolean;
 }) {
   const styles = useScaledStyles(baseStyles);
+  const { lang } = useI18n();
   return (
     <Pressable
       testID={`business-tile-${business.id}`}
@@ -156,7 +160,7 @@ export function BusinessTile({
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={10} color={colors.textSecondary} />
         <Text style={styles.metaText} numberOfLines={1}>
-          {[business.city, business.state].filter(Boolean).join(", ")}
+          {[placeName(business.city, lang), placeName(business.state, lang)].filter(Boolean).join(", ")}
         </Text>
       </View>
       <View style={styles.tagRow}>

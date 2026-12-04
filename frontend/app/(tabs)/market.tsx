@@ -18,6 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useI18n } from "@/src/i18n";
+import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
@@ -203,10 +204,19 @@ function MarketScreen() {
                           <View style={styles.marketNameRow}>
                             <Feather name="map-pin" size={9} color={colors.textSecondary} />
                             <Text style={styles.marketName} numberOfLines={1}>
-                              {market.market_name}
+                              {placeName(market.market_name, lang)}
                             </Text>
                           </View>
-                          <Text style={styles.marketPrice}>{money(market.price)}</Text>
+                          <Text
+                            style={[
+                              styles.marketPrice,
+                              { color: (item.change ?? 0) < 0 ? colors.downInk : colors.upInk },
+                            ]}
+                          >
+                            {item.change === null || item.change === undefined
+                              ? "—"
+                              : `${item.change < 0 ? "−" : "+"}₹${Math.abs(Math.round(item.change)).toLocaleString("en-IN")}`}
+                          </Text>
                         </View>
                       ))
                     )}

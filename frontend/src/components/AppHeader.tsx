@@ -18,8 +18,11 @@ import { Feather } from "@/src/ui/icons";
 export function AppHeader({
   title,
   onBack,
+  showBell = false,
   backTestID = "header-back-button",
 }: {
+  /** The bell lives on Home only; everywhere else Profile > Notifications carries it. */
+  showBell?: boolean;
   /** Page name shown beside the logo. Omit to show the MandiVista wordmark. */
   title?: string;
   /** When given, a back arrow is shown before the logo. */
@@ -60,6 +63,7 @@ export function AppHeader({
         </View>
 
         <View style={styles.actions}>
+          {showBell ? (
           <Pressable
             testID="header-notifications-button"
             accessibilityRole="button"
@@ -75,6 +79,7 @@ export function AppHeader({
               </View>
             ) : null}
           </Pressable>
+          ) : null}
 
           <View testID="header-language-switch" style={styles.switch} accessibilityRole="radiogroup">
             {(
@@ -110,10 +115,13 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     paddingBottom: 6,
     paddingHorizontal: spacing.lg,
+    // Gold hairline under the bar: the logo's second colour, used sparingly.
+    borderBottomWidth: 2,
+    borderBottomColor: colors.gold,
   },
   row: { flexDirection: "row", alignItems: "center" },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 0 },
-  title: { ...type.h1, fontFamily: fonts.extrabold, color: colors.text, flexShrink: 1 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, color: colors.brand, flexShrink: 1 },
   actions: { flexDirection: "row", alignItems: "center", gap: 4 },
   iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   badge: {

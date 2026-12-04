@@ -15,7 +15,7 @@
 
 export const colors = {
   // surfaces
-  surface: "#F8FAFC", // app canvas
+  surface: "#F4F8F5", // app canvas: a faint green tint of the brand
   surfaceCard: "#FFFFFF",
   surfaceMuted: "#F1F5F9", // sunk: chip tracks, segmented controls, skeletons
   surfaceInverse: "#0B1F3A",
@@ -88,8 +88,10 @@ export const fonts = {
   extrabold: "Inter-800",
 } as const;
 
-/** Tabular figures keep price columns aligned and stop digits jittering on refresh. */
-const TABULAR = { fontVariant: ["tabular-nums" as const] };
+/** Proportional figures read evenly in running text and standalone prices. */
+const TABULAR = {};
+/** Only for figures stacked in a column (tables); elsewhere tabular digits look unevenly spaced. */
+export const tabularNums = { fontVariant: ["tabular-nums" as const] };
 
 export const type = {
   display: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 },

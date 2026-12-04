@@ -18,6 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type, fonts } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
@@ -133,7 +134,7 @@ function HomeScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader showBell />
         <View testID="home-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -145,7 +146,7 @@ function HomeScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader showBell />
         <View testID="home-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -159,7 +160,7 @@ function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader />
+      <AppHeader showBell />
       <ScrollView
         testID="home-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -236,7 +237,7 @@ function HomeScreen() {
                     <View style={styles.marketRow}>
                       <Feather name="map-pin" size={9} color={colors.textSecondary} />
                       <Text style={styles.marketText} numberOfLines={1}>
-                        {item.market_name ?? item.reference_market ?? "—"}
+                        {placeName(item.market_name ?? item.reference_market, lang) || "—"}
                       </Text>
                     </View>
                   </View>
@@ -393,7 +394,7 @@ function HomeScreen() {
                       {label(item)}
                     </Text>
                     <Text style={styles.exploreMarket} numberOfLines={1}>
-                      {item.market_name ?? item.reference_market ?? "—"}
+                      {placeName(item.market_name ?? item.reference_market, lang) || "—"}
                     </Text>
                     <Text style={styles.explorePrice}>{money(item.price)}</Text>
                     <Text
@@ -510,11 +511,11 @@ const baseStyles = StyleSheet.create({
 
   // movers
   moversRow: { flexDirection: "row", gap: 7 },
-  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, paddingHorizontal: 11, paddingTop: 10, paddingBottom: 4 },
+  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, paddingHorizontal: 11, paddingTop: 6, paddingBottom: 2 },
   moverUp: { backgroundColor: "#E8F6E8" },
   moverDown: { backgroundColor: "#FDEBEB" },
-  moverHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 },
-  moverIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
+  moverHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  moverIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
   moverRuleUp: { borderTopWidth: 1, borderTopColor: "rgba(14,122,71,0.14)" },
   moverRuleDown: { borderTopWidth: 1, borderTopColor: "rgba(198,40,40,0.14)" },
   moverTitle: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 12.5, lineHeight: 17, flexShrink: 1 },
@@ -523,7 +524,7 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 4,
-    paddingVertical: 6,
+    paddingVertical: 3,
   },
   moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 15, color: colors.text, flexShrink: 1 },
   // The number is the data: it never shrinks or truncates. A long commodity
@@ -536,9 +537,9 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingVertical: 1,
+    paddingVertical: 5,
     paddingHorizontal: 10,
-    minHeight: 32,
+    minHeight: 38,
   },
   watchNames: { flex: 1, minWidth: 0, gap: 0 },
   watchName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text },

@@ -18,6 +18,7 @@ import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { BusinessTile, TILE_WIDTH, type Business } from "@/src/ui/BusinessCard";
@@ -200,7 +201,7 @@ function BusinessProfileScreen() {
                 <Text style={styles.metaType}>{data.business_type_labels[0] ?? ""}</Text>
                 <Feather name="map-pin" size={13} color={colors.textMuted} />
                 <Text style={styles.metaText} numberOfLines={1}>
-                  {[data.city, data.state].filter(Boolean).join(", ")}
+                  {[placeName(data.city, lang), placeName(data.state, lang)].filter(Boolean).join(", ")}
                 </Text>
               </View>
               {data.business_since ? (
@@ -224,31 +225,26 @@ function BusinessProfileScreen() {
           {data.overview ? <Text style={styles.overview}>{data.overview}</Text> : null}
         </View>
 
-        {data.mutual_contacts.count > 0 ? (
-          <View style={styles.mutualCard}>
+        <View testID="business-mutual" style={styles.mutualCard}>
+          <View style={styles.mutualHead}>
             <Text style={styles.mutualLabel}>{t("connect.mutualConnections")}</Text>
             <Text style={styles.mutualCount}>{data.mutual_contacts.count}</Text>
+          </View>
+          {data.mutual_contacts.count > 0 ? (
             <MutualAvatars
               count={data.mutual_contacts.count}
               initials={data.mutual_contacts.items
                 .map((item) => (item.name ?? "").slice(0, 2).toUpperCase())
                 .filter(Boolean)}
-              size={32}
+              size={28}
             />
-          </View>
-        ) : null}
-
-        <View style={styles.factsRow}>
-          <Fact label={t("business.businessType")} value={data.business_type_labels[0] ?? "—"} />
-          <Fact
-            label={t("business.gstin")}
-            value={data.gst_number ?? data.gst_masked ?? "—"}
-            mono
-          />
+          ) : (
+            <Text style={styles.mutualEmpty}>{t("business.noMutual")}</Text>
+          )}
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t("business.keyContacts")}</Text>
+          <Text style={styles.cardTitle}>{t("business.contact")}</Text>
           {data.contacts.map((entry, index) => (
             <View key={index} style={[styles.contactRow, index > 0 && styles.divided]}>
               <View style={styles.contactBody}>
@@ -280,19 +276,6 @@ function BusinessProfileScreen() {
             </View>
           ))}
 
-          {!data.contacts_visible ? (
-            <Pressable
-              testID="business-upgrade"
-              accessibilityRole="button"
-              onPress={() => router.push("/settings/plans")}
-              style={styles.upgradeStrip}
-            >
-              <Feather name="lock" size={16} color={colors.goldInk} />
-              <Text style={styles.upgradeText}>{t("business.upgradeToSee")}</Text>
-              <Feather name="chevron-right" size={18} color={colors.goldInk} />
-            </Pressable>
-          ) : null}
-
           <View style={styles.callRow}>
             <AppButton
               testID="business-call"
@@ -302,18 +285,6 @@ function BusinessProfileScreen() {
               style={styles.flexButton}
             />
           </View>
-          {!data.contact_access.unlimited && data.contact_access.remaining_today !== null ? (
-            <Text style={styles.quota}>
-              {data.contact_access.remaining_today} {t("bp.contactsLeft")}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t("business.verifications")}</Text>
-          <Verification ok={data.is_verified} label={t("business.businessVerified")} />
-          <Verification ok={data.gst_verified} label={t("business.gstVerified")} />
-          {data.iec_number ? <Verification ok label={t("business.iecVerified")} /> : null}
         </View>
 
         {data.commodities.length > 0 ? (
@@ -369,6 +340,13 @@ function BusinessProfileScreen() {
             </Pressable>
           </View>
         ) : null}
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t("business.verifications")}</Text>
+          <Verification ok={data.is_verified} label={t("business.businessVerified")} />
+          <Verification ok={data.gst_verified} label={t("business.gstVerified")} />
+          {data.iec_number ? <Verification ok label={t("business.iecVerified")} /> : null}
+        </View>
 
         {data.related.length > 0 ? (
           <View style={styles.relatedBlock}>
@@ -500,6 +478,8 @@ const baseStyles = StyleSheet.create({
     gap: spacing.sm,
     ...shadow.card,
   },
+  mutualHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  mutualEmpty: { ...type.caption, color: colors.textMuted },
   mutualLabel: { ...type.caption, color: colors.textMuted },
   mutualCount: { ...type.numXl, fontSize: 20, color: colors.text },
 

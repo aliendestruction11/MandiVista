@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   mandi: { ...type.caption, fontSize: 13, color: colors.textMuted },
   priceCol: { alignItems: "flex-end", gap: 1 },
   price: { ...type.numMd, fontSize: 16, color: colors.text },
-  change: { ...type.caption, fontSize: 12, fontVariant: ["tabular-nums"] },
+  change: { ...type.caption, fontSize: 12 },
   starBox: {
     width: 36,
     height: 36,
