@@ -326,22 +326,7 @@ function CommodityDetailScreen() {
                   <Text style={styles.cardTitle}>{t("detail.pricesArrivals")}</Text>
                   <Feather name="info" size={14} color={colors.textSecondary} />
                 </View>
-                <View style={styles.unitToggle}>
-                  {(["quintal", "ton"] as Unit[]).map((option) => (
-                    <Pressable
-                      key={option}
-                      testID={`unit-${option}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: unit === option }}
-                      onPress={() => setUnit(option)}
-                      style={[styles.unitChip, unit === option && styles.unitChipActive]}
-                    >
-                      <Text style={[styles.unitText, unit === option && styles.unitTextActive]}>
-                        {option === "ton" ? "₹/Ton" : "₹/Quintal"}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <Text style={styles.cardUnit}>₹ / Quintal</Text>
               </View>
 
               <View style={styles.tableHead}>
