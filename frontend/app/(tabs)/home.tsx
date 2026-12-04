@@ -156,7 +156,7 @@ function HomeScreen() {
     );
   }
 
-  const watchlist = data.snapshot;
+  const watchlist = data.snapshot.slice(0, 4);
 
   return (
     <View style={styles.root}>
@@ -198,7 +198,7 @@ function HomeScreen() {
           <SectionHeader
             testID="snapshot-header"
             title={t("home.myWatchlist")}
-            count={watchlist.length}
+            count={data.snapshot.length}
             actionLabel={t("home.viewAll")}
             onAction={() => router.push("/watchlist")}
           />

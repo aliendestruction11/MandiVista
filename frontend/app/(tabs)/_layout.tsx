@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { Redirect, Tabs } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -17,6 +18,8 @@ const TAB_ICONS: Record<string, [React.ComponentProps<typeof Ionicons>["name"], 
   profile: ["person", "person-outline"],
 };
 
+const BRAND_M = require("../../assets/images/brand-lockup.png");
+
 function TabItem({
   name,
   label,
@@ -31,7 +34,16 @@ function TabItem({
   const [filled, outline] = TAB_ICONS[name];
   return (
     <View style={[styles.tabItem, focused && styles.tabItemActive]}>
-      <Ionicons name={focused ? filled : outline} size={22} color={color} />
+      {name === "market" ? (
+        // The M from the MandiVista logo: full colour when active, muted when not.
+        <Image
+          source={BRAND_M}
+          style={{ width: 25, height: 25, opacity: focused ? 1 : 0.5 }}
+          contentFit="contain"
+        />
+      ) : (
+        <Ionicons name={focused ? filled : outline} size={22} color={color} />
+      )}
       <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive, { color }]}>
         {label}
       </Text>

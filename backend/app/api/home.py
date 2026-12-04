@@ -38,7 +38,7 @@ async def home(user: User = Depends(get_current_user)):
     )
 
     updates_count = await db.market_news.count_documents({"is_market_wide": True})
-    news = await news_rows(db, limit=2)
+    news = await news_rows(db, limit=3)
     saved = {d["news_id"] for d in await db.saved_news.find({"user_id": user.id}).to_list(500)}
     news = [{**row, "bookmarked": row["id"] in saved} for row in news]
 
