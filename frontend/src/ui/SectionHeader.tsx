@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, control, spacing, type } from "@/src/theme/tokens";
+import { colors, spacing, type, fonts } from "@/src/theme/tokens";
 
 /** Section title with an optional action. The action keeps a 48px tap target. */
 export function SectionHeader({
@@ -33,7 +33,7 @@ export function SectionHeader({
           style={styles.action}
         >
           <Text style={styles.actionText}>{actionLabel}</Text>
-          <Feather name="arrow-right" size={16} color={colors.brand} />
+          <Feather name="arrow-right" size={15} color={colors.brand} />
         </Pressable>
       ) : null}
     </View>
@@ -46,16 +46,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
-    marginBottom: spacing.md,
+    marginBottom: 6,
   },
-  title: { ...type.h2, color: colors.text, flexShrink: 1 },
+  title: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, flexShrink: 1 },
   action: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    minHeight: control.minTouch,
-    marginVertical: -spacing.md,
     paddingLeft: spacing.sm,
   },
-  actionText: { ...type.label, color: colors.brand },
+  actionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, color: colors.brand },
 });

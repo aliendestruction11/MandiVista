@@ -12,7 +12,14 @@ import { useI18n } from "@/src/i18n";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 /** Sticky app header used on Home and Connect: menu, brand, notifications, identity. */
-export function AppHeader() {
+export function AppHeader({
+  onBack,
+  backTestID = "header-back-button",
+}: {
+  /** When given, the leading control becomes a back arrow instead of the menu. */
+  onBack?: () => void;
+  backTestID?: string;
+} = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
@@ -23,21 +30,34 @@ export function AppHeader() {
   const close = () => setMenuOpen(false);
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
       <View style={styles.row}>
-        <Pressable
-          testID="header-menu-button"
-          accessibilityRole="button"
-          onPress={() => setMenuOpen(true)}
-          hitSlop={10}
-          style={styles.iconButton}
-        >
-          <Feather name="menu" size={22} color={colors.text} />
-        </Pressable>
+        {onBack ? (
+          <Pressable
+            testID={backTestID}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+            onPress={onBack}
+            hitSlop={10}
+            style={styles.iconButton}
+          >
+            <Feather name="arrow-left" size={22} color={colors.text} />
+          </Pressable>
+        ) : (
+          <Pressable
+            testID="header-menu-button"
+            accessibilityRole="button"
+            onPress={() => setMenuOpen(true)}
+            hitSlop={10}
+            style={styles.iconButton}
+          >
+            <Feather name="menu" size={22} color={colors.text} />
+          </Pressable>
+        )}
 
         <View style={styles.brand}>
-          <BrandMark size={30} />
-          <BrandWordmark size={19} />
+          <BrandMark size={28} />
+          <BrandWordmark size={22} />
         </View>
 
         <View style={styles.actions}>
@@ -48,7 +68,7 @@ export function AppHeader() {
             hitSlop={10}
             style={styles.iconButton}
           >
-            <Feather name="bell" size={23} color={colors.text} />
+            <Feather name="bell" size={22} color={colors.text} />
             {unreadNotifications > 0 ? (
               <View testID="notification-dot" style={styles.badge}>
                 <Text style={styles.badgeText}>
@@ -63,7 +83,7 @@ export function AppHeader() {
             onPress={() => router.push("/profile")}
             hitSlop={8}
           >
-            <BusinessAvatar initials={business?.initials} size={42} />
+            <BusinessAvatar initials={business?.initials} size={34} />
           </Pressable>
         </View>
       </View>
@@ -161,30 +181,28 @@ function MenuRow({
 const styles = StyleSheet.create({
   header: {
     backgroundColor: colors.surfaceCard,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    paddingBottom: spacing.md,
+    paddingBottom: 6,
     paddingHorizontal: spacing.lg,
   },
   row: { flexDirection: "row", alignItems: "center" },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   badge: {
     position: "absolute",
-    top: 2,
-    right: 2,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
+    top: 3,
+    right: 3,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
     backgroundColor: colors.error,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.surfaceCard,
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.onBrand },
+  badgeText: { fontFamily: fonts.bold, fontSize: 10, color: colors.onBrand },
   backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
   sheet: {
     backgroundColor: colors.surfaceCard,
@@ -203,7 +221,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: fonts.bold,
-    fontSize: 17,
+    fontSize: 16,
     color: colors.text,
     marginBottom: spacing.sm,
   },
@@ -211,12 +229,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: 52,
+    minHeight: 46,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
   pressed: { opacity: 0.7 },
-  menuLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  menuLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   menuLabelDanger: { color: colors.error },
-  menuValue: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary },
+  menuValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
 });

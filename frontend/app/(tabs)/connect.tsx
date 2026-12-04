@@ -17,7 +17,7 @@ import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { BusinessCard, type Business, type BusinessCommodity } from "@/src/ui/BusinessCard";
 
 type BusinessType = { key: string; label: string; label_hi: string; count: number };
@@ -142,7 +142,7 @@ export default function ConnectScreen() {
       >
         <View style={styles.searchRow}>
           <View style={styles.search}>
-            <Feather name="search" size={20} color={colors.textMuted} />
+            <Feather name="search" size={15} color={colors.text} />
             <TextInput
               testID="connect-search-input"
               value={query}
@@ -159,7 +159,7 @@ export default function ConnectScreen() {
             onPress={() => router.push("/connect/filters" as any)}
             style={styles.filterButton}
           >
-            <Feather name="sliders" size={18} color={colors.brand} />
+            <Feather name="sliders" size={14} color={colors.brand} />
             <Text style={styles.filterText}>{t("connect.filters")}</Text>
           </Pressable>
         </View>
@@ -272,13 +272,15 @@ function ChipRow({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onSelect(item.key)}
-              style={[styles.chip, selected && styles.chipActive]}
+              style={[item.meta ? styles.chip : styles.chipPill, selected && styles.chipActive]}
             >
               <Text style={[styles.chipText, selected && styles.chipTextActive]} numberOfLines={1}>
                 {item.label}
               </Text>
               {item.meta ? (
-                <Text style={[styles.chipMeta, selected && styles.chipTextActive]}>{item.meta}</Text>
+                <View style={selected ? undefined : styles.chipMetaPill}>
+                  <Text style={[styles.chipMeta, selected && styles.chipTextActive]}>{item.meta}</Text>
+                </View>
               ) : null}
             </Pressable>
           );
@@ -290,111 +292,96 @@ function ChipRow({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: control.screenPadding },
+  content: { paddingHorizontal: control.screenPadding, paddingTop: 6 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted },
 
-  searchRow: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
+  searchRow: { flexDirection: "row", gap: 7, alignItems: "center" },
   search: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    height: 52,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    gap: 7,
+    height: 30,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surfaceCard,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 9,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 10.5, color: colors.text, paddingVertical: 0 },
   filterButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 52,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    justifyContent: "center",
+    gap: 5,
+    height: 30,
+    width: 70,
+    borderRadius: 6,
+    borderWidth: 1,
     borderColor: colors.brand,
     backgroundColor: colors.surfaceCard,
   },
-  filterText: { ...type.label, color: colors.brand },
+  filterText: { ...type.label, fontFamily: fonts.bold, fontSize: 11, color: colors.brand },
 
-  chipRowWrap: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md },
+  chipRowWrap: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
   chipLead: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
+    width: 35,
+    height: 35,
+    borderRadius: 8,
     backgroundColor: colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
+    ...shadow.card,
   },
-  chipRow: { gap: spacing.sm, paddingRight: spacing.xs },
+  chipRow: { gap: 6, paddingRight: 4, paddingVertical: 2 },
   chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 35,
+    paddingHorizontal: 11,
+    borderRadius: 8,
     backgroundColor: colors.surfaceCard,
     alignItems: "center",
     justifyContent: "center",
     gap: 1,
+    ...shadow.card,
   },
-  chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { ...type.label, fontSize: 14, color: colors.text },
+  chipPill: {
+    height: 26,
+    paddingHorizontal: 12,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceCard,
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadow.card,
+  },
+  chipMetaPill: { backgroundColor: "#E8F6E8", borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 },
+  chipActive: { backgroundColor: colors.brand },
+  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 10.5, lineHeight: 13, color: colors.text },
   chipTextActive: { color: colors.onBrand },
-  chipMeta: { ...type.tiny, color: colors.brand },
+  chipMeta: { ...type.tiny, fontFamily: fonts.medium, fontSize: 10, color: colors.upInk },
 
   listHead: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
     gap: spacing.sm,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
+    marginTop: 16,
+    marginBottom: 8,
   },
-  listTitle: { ...type.h2, color: colors.text, flexShrink: 1 },
-  listCount: { ...type.caption, color: colors.textMuted },
+  listTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, flexShrink: 1 },
+  listCount: { ...type.caption, fontSize: 10.5, color: colors.textSecondary },
 
-  list: { gap: spacing.md },
+  list: { gap: 6 },
   card: {
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     ...shadow.card,
   },
-  pressed: { backgroundColor: colors.surface },
-  logo: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.brandTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoFeatured: { backgroundColor: colors.goldTint },
-  logoText: { ...type.h3, fontSize: 17, color: colors.brand },
-  logoTextFeatured: { color: colors.goldInk },
-
-  businessBody: { flex: 1, minWidth: 0, gap: 4 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  businessName: { ...type.h3, fontSize: 17, color: colors.text, flexShrink: 1 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
-  tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  tagText: { ...type.tiny, color: colors.brand },
-  mutualRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 4 },
-  mutualText: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
-
-  featuredBlock: { marginTop: spacing.xl, gap: spacing.md },
-  featuredHeading: { ...type.h2, color: colors.text },
+  featuredBlock: { marginTop: spacing.xl, gap: 6 },
+  featuredHeading: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   featuredNote: { ...type.caption, color: colors.textMuted },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },

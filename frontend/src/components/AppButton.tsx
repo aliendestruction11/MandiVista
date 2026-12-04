@@ -70,7 +70,7 @@ export function AppButton({
       ) : (
         <View style={styles.content}>
           {leadingIcon ? (
-            <Feather name={leadingIcon} size={18} color={textColor} style={styles.leading} />
+            <Feather name={leadingIcon} size={15} color={textColor} style={styles.leading} />
           ) : null}
           <Text
             style={[styles.label, { color: textColor }, trailingIcon ? styles.labelWithTrailing : null]}
@@ -79,7 +79,7 @@ export function AppButton({
             {label}
           </Text>
           {trailingIcon ? (
-            <Feather name={trailingIcon} size={20} color={textColor} style={styles.trailing} />
+            <Feather name={trailingIcon} size={15} color={textColor} style={styles.trailing} />
           ) : null}
         </View>
       )}
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   primary: { backgroundColor: colors.brand },
   outline: {
@@ -105,8 +105,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   content: { flexDirection: "row", alignItems: "center", justifyContent: "center", width: "100%" },
-  label: { fontFamily: fonts.bold, fontSize: 17 },
+  label: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: -0.1 },
   labelWithTrailing: { flex: 1, textAlign: "center" },
-  leading: { marginRight: spacing.sm },
-  trailing: { marginLeft: spacing.sm },
+  leading: { marginRight: 6 },
+  trailing: { marginLeft: 6 },
 });

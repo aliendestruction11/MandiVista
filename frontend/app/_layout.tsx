@@ -24,11 +24,13 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [iconsLoaded, iconsError] = useIconFonts();
   const [brandFontsLoaded, brandFontsError] = useFonts({
-    "PJS-400": require("../assets/fonts/PlusJakartaSans-400.ttf"),
-    "PJS-500": require("../assets/fonts/PlusJakartaSans-500.ttf"),
-    "PJS-600": require("../assets/fonts/PlusJakartaSans-600.ttf"),
-    "PJS-700": require("../assets/fonts/PlusJakartaSans-700.ttf"),
-    "PJS-800": require("../assets/fonts/PlusJakartaSans-800.ttf"),
+    // Inter matches the letterforms in the approved mockups (narrower and tighter than
+    // Plus Jakarta Sans). Plus Jakarta Sans stays in assets/fonts for reference.
+    "Inter-400": require("../assets/fonts/Inter-400.ttf"),
+    "Inter-500": require("../assets/fonts/Inter-500.ttf"),
+    "Inter-600": require("../assets/fonts/Inter-600.ttf"),
+    "Inter-700": require("../assets/fonts/Inter-700.ttf"),
+    "Inter-800": require("../assets/fonts/Inter-800.ttf"),
   });
 
   const iconsReady = iconsLoaded || iconsError;

@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View, ViewStyle } from "react-native";
 
-import { colors, radius, spacing, type } from "@/src/theme/tokens";
+import { colors, radius, spacing, type, fonts } from "@/src/theme/tokens";
 
 /**
  * Price change as a pill: arrow glyph + sign + value.
@@ -44,14 +44,13 @@ export function DeltaPill({
 
   return (
     <View testID={testID} style={[styles.pill, tone, size === "sm" && styles.pillSm, style]}>
-      <Text style={[styles.text, toneText, size === "sm" && styles.textSm]}>
-        {rupees}
-        {`${sign}${magnitude}%`}
+      <Text numberOfLines={1} style={[styles.text, toneText, size === "sm" && styles.textSm]}>
+        {rupees ? `${rupees}(${sign}${magnitude}%)` : `${sign}${magnitude}%`}
       </Text>
-      {up || down ? (
+      {(up || down) && size !== "sm" ? (
         <Feather
           name={up ? "arrow-up-right" : "arrow-down-right"}
-          size={size === "sm" ? 12 : 14}
+          size={11}
           color={up ? colors.upInk : colors.downInk}
         />
       ) : null}
@@ -66,14 +65,14 @@ const styles = StyleSheet.create({
     gap: 2,
     alignSelf: "flex-start",
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  pillSm: { paddingHorizontal: 6, paddingVertical: 3 },
-  text: { ...type.caption, fontSize: 14, fontVariant: ["tabular-nums"] },
-  textSm: { fontSize: 12 },
-  up: { backgroundColor: colors.upTint },
-  down: { backgroundColor: colors.downTint },
+  pillSm: { alignSelf: "center", minWidth: 58, justifyContent: "center", paddingHorizontal: 6, paddingVertical: 1.5 },
+  text: { ...type.caption, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, fontVariant: ["tabular-nums"] },
+  textSm: { fontSize: 11, lineHeight: 14 },
+  up: { backgroundColor: "#E3F5E4" },
+  down: { backgroundColor: "#FDE8E8" },
   flat: { backgroundColor: colors.surfaceMuted },
   upText: { color: colors.upInk },
   downText: { color: colors.downInk },

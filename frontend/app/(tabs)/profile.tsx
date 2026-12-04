@@ -16,7 +16,7 @@ import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 
 type ProfilePayload = {
   user: { id: string; name: string | null; initials: string | null; mobile_masked: string };
@@ -101,16 +101,18 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
+              <View style={styles.identityRule} />
+
               <View style={styles.identityBody}>
-                <Text style={styles.identityName} numberOfLines={1}>
-                  {data?.user.name ?? "—"}
-                </Text>
                 <View style={styles.identityTop}>
+                  <Text style={styles.identityName} numberOfLines={1}>
+                    {data?.user.name ?? "—"}
+                  </Text>
                   <View style={[styles.statusPill, verified ? styles.statusVerified : styles.statusPending]}>
                     <Feather
                       name={verified ? "check-circle" : "clock"}
-                      size={12}
-                      color={verified ? colors.brand : colors.goldInk}
+                      size={10}
+                      color={verified ? colors.upInk : colors.goldInk}
                     />
                     <Text style={[styles.statusText, { color: verified ? colors.brand : colors.goldInk }]}>
                       {verified ? t("profile.verified") : t("profile.pendingVerification")}
@@ -121,20 +123,20 @@ export default function ProfileScreen() {
                   {business?.business_name ?? "—"}
                 </Text>
                 <View style={styles.identityMeta}>
-                  <Feather name="briefcase" size={13} color={colors.textMuted} />
+                  <Feather name="briefcase" size={12} color={colors.text} />
                   {/* The business type is short and identifying: the city truncates first. */}
                   <Text style={styles.identityMetaType} numberOfLines={1}>
                     {TYPE_LABEL[business?.business_types?.[0] ?? ""] ?? "—"}
                   </Text>
                   <View style={styles.metaDivider} />
-                  <Feather name="map-pin" size={13} color={colors.textMuted} />
+                  <Feather name="map-pin" size={12} color={colors.text} />
                   <Text style={styles.identityMetaText} numberOfLines={1}>
                     {[business?.city, business?.state].filter(Boolean).join(", ") || "—"}
                   </Text>
                 </View>
               </View>
 
-              <Feather name="chevron-right" size={20} color={colors.inkFaint} />
+              <Feather name="chevron-right" size={16} color={colors.text} />
             </Pressable>
 
             <View style={styles.rows}>
@@ -190,7 +192,7 @@ export default function ProfileScreen() {
             {!isPro ? (
               <View testID="profile-upgrade" style={styles.upgrade}>
                 <View style={styles.upgradeIcon}>
-                  <Feather name="award" size={22} color={colors.goldInk} />
+                  <Feather name="award" size={20} color={colors.goldInk} />
                 </View>
                 <View style={styles.upgradeBody}>
                   <Text style={styles.upgradeTitle}>{t("profile.upgradeTitle")}</Text>
@@ -215,7 +217,7 @@ export default function ProfileScreen() {
               }}
               style={({ pressed }) => [styles.logout, pressed && styles.pressed]}
             >
-              <Feather name="log-out" size={20} color={colors.error} />
+              <Feather name="log-out" size={17} color={colors.error} />
               <Text style={styles.logoutText}>{t("profile.logOut")}</Text>
             </Pressable>
           </>
@@ -250,7 +252,7 @@ function Row({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.rowIcon}>
-        <Feather name={icon} size={20} color={colors.brand} />
+        <Feather name={icon} size={19} color={colors.upInk} />
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -267,137 +269,144 @@ function Row({
       ) : badgeCount ? (
         <Text style={styles.countText}>{badgeCount}</Text>
       ) : null}
-      <Feather name="chevron-right" size={20} color={colors.inkFaint} />
+      <Feather name="chevron-right" size={16} color={colors.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: control.screenPadding },
+  content: { paddingHorizontal: 8, paddingTop: 2 },
   loading: { marginTop: spacing.xxl },
-  title: { ...type.h1, color: colors.text, marginBottom: spacing.lg },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, color: colors.text, marginBottom: 8, marginHorizontal: 9 },
   pressed: { backgroundColor: colors.surface },
 
   identityCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
+    gap: 9,
+    backgroundColor: "#EEF6EE",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
-  avatarWrap: { width: 64, height: 64 },
+  avatarWrap: { width: 68, height: 68 },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.surfaceCard,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#DDEFDD",
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { ...type.h2, fontSize: 22, color: colors.brand },
+  avatarText: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 25, color: colors.upInk },
   avatarEdit: {
     position: "absolute",
-    right: -2,
-    bottom: -2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.brand,
+    right: 0,
+    bottom: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.upInk,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: colors.brandTint,
+    borderColor: "#EEF6EE",
   },
+  identityRule: { alignSelf: "stretch", width: 1, backgroundColor: colors.divider, marginVertical: 4 },
   identityBody: { flex: 1, minWidth: 0, gap: 3 },
-  identityTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm, alignSelf: "flex-start" },
-  identityName: { ...type.h2, fontSize: 19, color: colors.text, flexShrink: 1 },
+  identityTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2 },
+  identityName: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, lineHeight: 20, color: colors.text },
   statusPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     flexShrink: 0,
   },
-  statusVerified: { backgroundColor: colors.surfaceCard },
+  statusVerified: { backgroundColor: "#DDEFDD" },
   statusPending: { backgroundColor: colors.goldTint },
-  statusText: { ...type.tiny, fontSize: 11 },
-  identityBusiness: { ...type.body, fontSize: 15, color: colors.textSecondary },
+  statusText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10 },
+  identityBusiness: { ...type.body, fontSize: 12.5, color: colors.textSecondary },
   identityMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  identityMetaType: { ...type.caption, color: colors.textMuted, flexShrink: 0 },
-  identityMetaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
-  metaDivider: { width: 1, height: 12, backgroundColor: colors.borderStrong, marginHorizontal: 2 },
+  identityMetaType: { ...type.caption, fontSize: 11, color: colors.text, flexShrink: 0 },
+  identityMetaText: { ...type.caption, fontSize: 11, color: colors.text, flexShrink: 1 },
+  metaDivider: { width: 1, height: 12, backgroundColor: colors.borderStrong, marginHorizontal: 4 },
 
-  rows: { gap: spacing.md, marginTop: spacing.lg },
+  rows: { gap: 2, marginTop: 10 },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: 9,
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.lg,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    minHeight: 76,
+    borderColor: colors.divider,
+    paddingHorizontal: 10,
+    minHeight: 57,
     ...shadow.card,
   },
   rowIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.brandTint,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    backgroundColor: "#E8F4E8",
     alignItems: "center",
     justifyContent: "center",
   },
-  rowBody: { flex: 1, minWidth: 0, gap: 2 },
-  rowTitle: { ...type.h3, fontSize: 17, color: colors.text },
-  rowSubtitle: { ...type.caption, color: colors.textMuted },
-  countText: { ...type.numSm, color: colors.textMuted },
+  rowBody: { flex: 1, minWidth: 0, gap: 1 },
+  rowTitle: { ...type.h3, fontFamily: fonts.bold, fontSize: 14.5, lineHeight: 19, color: colors.text },
+  rowSubtitle: { ...type.caption, fontSize: 11.5, lineHeight: 15, color: colors.textSecondary },
+  countText: { ...type.numSm, fontSize: 12, color: colors.textSecondary },
   alertBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 6,
-    backgroundColor: colors.error,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: "#D91E1E",
     alignItems: "center",
     justifyContent: "center",
   },
-  alertBadgeText: { ...type.tiny, color: colors.onBrand },
+  alertBadgeText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10.5, color: colors.onBrand },
 
   upgrade: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    backgroundColor: "#EAF6EA",
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   upgradeIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.goldTint,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    backgroundColor: "#FBF0C8",
     alignItems: "center",
     justifyContent: "center",
   },
-  upgradeBody: { gap: 2 },
-  upgradeTitle: { ...type.h2, fontSize: 19, color: colors.brand },
-  upgradeText: { ...type.caption, color: colors.textSecondary },
-  upgradeButton: { alignSelf: "flex-start" },
+  upgradeBody: { flex: 1, minWidth: 0, gap: 1 },
+  upgradeTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 18, lineHeight: 22, color: colors.upInk },
+  upgradeText: { ...type.caption, fontSize: 11, lineHeight: 14.5, color: colors.text },
+  upgradeButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12, borderRadius: 17 },
 
   logout: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-    height: control.primaryButtonHeight,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    gap: 7,
+    marginTop: 14,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surfaceCard,
   },
-  logoutText: { ...type.h3, fontSize: 17, color: colors.error },
+  logoutText: { ...type.h3, fontFamily: fonts.medium, fontSize: 15, color: "#D91E1E" },
 });

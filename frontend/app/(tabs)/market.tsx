@@ -18,7 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
 type TopMarket = { market_name: string; state: string | null; price: number | null };
@@ -146,7 +146,7 @@ export default function MarketScreen() {
         </Text>
 
         <View style={styles.freshness}>
-          <Feather name="calendar" size={15} color={colors.textMuted} />
+          <Feather name="calendar" size={15} color={colors.text} />
           <Text style={styles.freshnessText}>{longDate(data.last_updated)}</Text>
           <View style={styles.freshnessDivider} />
           {isLive ? (
@@ -183,21 +183,18 @@ export default function MarketScreen() {
                 onPress={() => router.push(`/commodity/${item.id}`)}
                 style={({ pressed }) => [styles.card, styles.commodityCard, pressed && styles.pressed]}
               >
-                <View style={styles.cardTop}>
-                  <CommodityThumb
-                    photoUrl={item.photo_url}
-                    slug={item.slug}
-                    category={item.category}
-                    name={item.name}
-                    size={56}
-                  />
+                <CommodityThumb
+                  photoUrl={item.photo_url}
+                  slug={item.slug}
+                  category={item.category}
+                  name={item.name}
+                  size={50}
+                />
+
+                <View style={styles.left}>
                   <Text style={styles.name} numberOfLines={1}>
                     {label(item)}
                   </Text>
-                  <Feather name="chevron-right" size={20} color={colors.inkFaint} />
-                </View>
-
-                <View style={styles.cardBody}>
                   <View style={styles.markets}>
                     {item.top_markets.length === 0 ? (
                       <Text style={styles.noMarket}>—</Text>
@@ -205,7 +202,7 @@ export default function MarketScreen() {
                       item.top_markets.map((market) => (
                         <View key={market.market_name} style={styles.marketChip}>
                           <View style={styles.marketNameRow}>
-                            <Feather name="map-pin" size={12} color={colors.textMuted} />
+                            <Feather name="map-pin" size={9} color={colors.textSecondary} />
                             <Text style={styles.marketName} numberOfLines={1}>
                               {market.market_name}
                             </Text>
@@ -215,21 +212,29 @@ export default function MarketScreen() {
                       ))
                     )}
                   </View>
-
-                  <View style={styles.rightCol}>
-                    <Text style={styles.price}>
-                      {money(item.price)}
-                      <Text style={styles.unit}> /qtl</Text>
-                    </Text>
-                    <DeltaPill changePct={item.change_pct} change={item.change} size="sm" />
-                    <Sparkline
-                      values={item.sparkline}
-                      width={116}
-                      height={34}
-                      positive={(item.change_pct ?? 0) >= 0}
-                    />
-                  </View>
                 </View>
+
+                <View style={styles.rule} />
+
+                <View style={styles.rightCol}>
+                  <Text style={styles.price} numberOfLines={1}>
+                    {money(item.price)}
+                    <Text style={styles.unit}> /qtl</Text>
+                  </Text>
+                  <DeltaPill
+                    changePct={item.change_pct}
+                    change={item.change}
+                    style={styles.delta}
+                  />
+                  <Sparkline
+                    values={item.sparkline}
+                    width={104}
+                    height={20}
+                    positive={(item.change_pct ?? 0) >= 0}
+                  />
+                </View>
+
+                <Feather name="chevron-right" size={15} color={colors.text} />
               </Pressable>
             ))}
           </View>
@@ -241,56 +246,61 @@ export default function MarketScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: control.screenPadding },
+  // The mockup runs cards nearly edge to edge on this screen; headings sit further in.
+  content: { paddingHorizontal: 6, paddingTop: 4 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
-  title: { ...type.h1, color: colors.text },
-  subtitle: { ...type.body, color: colors.textSecondary, marginTop: 2 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, color: colors.text, marginHorizontal: 11 },
+  subtitle: { ...type.body, fontSize: 13, color: colors.text, marginTop: 1, marginHorizontal: 11 },
 
   freshness: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    marginBottom: spacing.lg,
+    gap: 7,
+    marginTop: 9,
+    marginBottom: 9,
+    marginHorizontal: 11,
   },
-  freshnessText: { ...type.caption, color: colors.textMuted },
+  freshnessText: { ...type.caption, fontSize: 11, color: colors.text },
   freshnessDivider: { width: 1, height: 14, backgroundColor: colors.borderStrong },
   liveRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brandLight },
-  liveText: { ...type.caption, color: colors.brand, fontFamily: type.label.fontFamily },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
+  liveText: { ...type.caption, fontSize: 11, color: colors.upInk, fontFamily: fonts.bold },
 
-  list: { gap: spacing.md },
+  list: { gap: 6 },
   card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.lg,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     ...shadow.card,
   },
-  commodityCard: { padding: spacing.lg, gap: spacing.md },
+  commodityCard: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingHorizontal: 9 },
   pressed: { backgroundColor: colors.surface },
-  cardTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  name: { ...type.h2, fontSize: 20, color: colors.text, flex: 1, minWidth: 0 },
 
-  cardBody: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  markets: { flex: 1, minWidth: 0, gap: spacing.sm },
+  left: { flex: 1, minWidth: 0, gap: 4 },
+  name: { ...type.h2, fontSize: 14, lineHeight: 18, color: colors.text },
+  markets: { flexDirection: "row", gap: 6 },
   marketChip: {
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    gap: 2,
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: "#EAF3EA",
+    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 7,
+    gap: 1,
   },
   marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketName: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
-  marketPrice: { ...type.numSm, color: colors.text },
+  marketName: { ...type.caption, fontSize: 9.5, color: colors.text, flexShrink: 1 },
+  marketPrice: { ...type.numSm, fontSize: 12.5, lineHeight: 16, color: colors.text },
   noMarket: { ...type.body, color: colors.textMuted },
 
-  rightCol: { alignItems: "flex-end", gap: 6 },
-  price: { ...type.numLg, fontSize: 22, color: colors.text },
-  unit: { ...type.caption, color: colors.textMuted },
+  rule: { alignSelf: "stretch", width: 1, backgroundColor: colors.divider, marginVertical: 2 },
+  rightCol: { width: 108, alignItems: "flex-start", gap: 2 },
+  price: { ...type.numLg, fontSize: 17, lineHeight: 21, color: colors.text },
+  unit: { ...type.caption, fontSize: 10, color: colors.textSecondary },
+  delta: { borderRadius: 8, alignSelf: "stretch", justifyContent: "center" },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyTitle: { ...type.h3, color: colors.text },

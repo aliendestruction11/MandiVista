@@ -343,15 +343,15 @@ const styles = StyleSheet.create({
   content: { padding: control.screenPadding },
   tagRow: { flexDirection: "row", gap: spacing.sm },
   categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
-  categoryTagText: { ...type.tiny, color: colors.brand },
+  categoryTagText: { ...type.tiny, fontSize: 10.5, color: colors.brand },
   topTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
-  topTagText: { ...type.tiny, color: colors.goldInk },
+  topTagText: { ...type.tiny, fontSize: 10.5, color: colors.goldInk },
 
-  headline: { ...type.h1, fontSize: 25, lineHeight: 32, color: colors.text, marginTop: spacing.md },
+  headline: { ...type.h1, fontSize: 19, lineHeight: 25, color: colors.text, marginTop: spacing.md },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: spacing.sm },
   metaText: { ...type.caption, color: colors.textMuted, marginRight: spacing.sm },
 
-  heroImage: { width: "100%", height: 200, marginTop: spacing.lg, borderRadius: radius.lg },
+  heroImage: { width: "100%", height: 190, marginTop: spacing.md, borderRadius: radius.lg },
 
   body: { gap: spacing.md, marginTop: spacing.lg },
   paragraph: { ...type.body, color: colors.text },
@@ -364,9 +364,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   takeawayHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  takeawayTitle: { ...type.h2, fontSize: 19, color: colors.text },
+  takeawayTitle: { ...type.h2, fontSize: 14.5, color: colors.text },
   takeawayRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  takeawayText: { ...type.body, fontSize: 15, color: colors.text, flex: 1 },
+  takeawayText: { ...type.body, fontSize: 12, color: colors.text, flex: 1 },
 
   source: { ...type.caption, color: colors.textMuted, marginTop: spacing.lg },
 
@@ -385,10 +385,10 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: colors.surface },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
-  relatedRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  relatedRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   relatedBody: { flex: 1, minWidth: 0, gap: 2 },
-  relatedName: { ...type.h3, fontSize: 16, color: colors.text },
-  relatedPrice: { ...type.numMd, fontSize: 17, color: colors.text },
-  relatedHeadline: { ...type.h3, fontSize: 15, lineHeight: 21, color: colors.text },
+  relatedName: { ...type.h3, fontSize: 13, color: colors.text },
+  relatedPrice: { ...type.numMd, fontSize: 13, color: colors.text },
+  relatedHeadline: { ...type.h3, fontSize: 12.5, lineHeight: 17, color: colors.text },
   unit: { ...type.caption, color: colors.textMuted },
 });

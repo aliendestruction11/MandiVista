@@ -4,9 +4,10 @@
  * Palette is the approved brand sheet (`design-references/15-brand-logo-sheet.png`):
  * #0F6B3A, #22A06B, #D4A017, #0B1F3A, #94A3B8, #F8FAFC.
  *
- * Sizing follows the approved mockups in `design-references/`: the audience is
- * traders aged roughly 45-60, so body text is 17px, nothing readable sits below
- * 14px, and every tap target clears 48px.
+ * Sizing is measured from the approved mockups in `design-references/` (887px-wide
+ * renders read as a 390pt screen): body 13, row titles 12.5-13.5 bold, section
+ * titles 18, prices 14-15 bold, list rows about 34pt tall, a 33pt avatar and a
+ * 50pt tab bar. The previous larger scale (body 17, rows 80pt) is in git history.
  *
  * Every text colour here clears WCAG AA (4.5:1) on both white and the canvas.
  * `inkFaint` is the one exception and is therefore decorative only.
@@ -62,50 +63,50 @@ export const colors = {
 
 export const spacing = {
   xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-  xxxl: 32,
-  huge: 48,
+  sm: 7,
+  md: 10,
+  lg: 14,
+  xl: 16,
+  xxl: 20,
+  xxxl: 28,
+  huge: 44,
 } as const;
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 20, // standard card
-  xl: 24, // hero card, bottom sheet
+  sm: 8,
+  md: 10,
+  lg: 12, // standard card
+  xl: 16, // hero card, bottom sheet
   pill: 999,
 } as const;
 
 export const fonts = {
-  regular: "PJS-400",
-  medium: "PJS-500",
-  semibold: "PJS-600",
-  bold: "PJS-700",
-  extrabold: "PJS-800",
+  regular: "Inter-400",
+  medium: "Inter-500",
+  semibold: "Inter-600",
+  bold: "Inter-700",
+  extrabold: "Inter-800",
 } as const;
 
 /** Tabular figures keep price columns aligned and stop digits jittering on refresh. */
 const TABULAR = { fontVariant: ["tabular-nums" as const] };
 
 export const type = {
-  display: { fontFamily: fonts.extrabold, fontSize: 32, lineHeight: 38 },
-  h1: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34 }, // screen titles
-  h2: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 28 }, // section titles
-  h3: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 }, // card titles, commodity names
-  body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 25 },
-  bodyMedium: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 25 },
-  label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 }, // chips, field labels
-  caption: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 19 }, // meta, timestamps
-  tiny: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 }, // smallest permitted
+  display: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 },
+  h1: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 }, // screen titles
+  h2: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2 }, // section titles
+  h3: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, letterSpacing: -0.15 }, // card titles
+  body: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, letterSpacing: -0.1 },
+  bodyMedium: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, letterSpacing: -0.1 },
+  label: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, letterSpacing: -0.1 }, // chips, field labels
+  caption: { fontFamily: fonts.regular, fontSize: 9.5, lineHeight: 13, letterSpacing: -0.05 }, // meta, timestamps
+  tiny: { fontFamily: fonts.semibold, fontSize: 9, lineHeight: 12 }, // smallest
 
   // Numbers. Always tabular.
-  numXl: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, ...TABULAR },
-  numLg: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, ...TABULAR },
-  numMd: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, ...TABULAR },
-  numSm: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, ...TABULAR },
+  numXl: { fontFamily: fonts.extrabold, fontSize: 21, lineHeight: 27, ...TABULAR },
+  numLg: { fontFamily: fonts.bold, fontSize: 16.5, lineHeight: 21, ...TABULAR },
+  numMd: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, ...TABULAR },
+  numSm: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 15, ...TABULAR },
 } as const;
 
 /** Navy-tinted, layered. Never pure black. */
@@ -133,13 +134,13 @@ export const shadow = {
   },
 } as const;
 
-/** Control sizing. minTouch is 48 (not 44): the audience skews older. */
+/** Control sizing, measured from the mockups. */
 export const control = {
-  inputHeight: 56,
-  primaryButtonHeight: 56,
-  secondaryButtonHeight: 50,
-  minTouch: 48,
-  tabBarHeight: 64,
-  headerHeight: 60,
-  screenPadding: 16,
+  inputHeight: 44,
+  primaryButtonHeight: 46,
+  secondaryButtonHeight: 40,
+  minTouch: 40,
+  tabBarHeight: 54,
+  headerHeight: 52,
+  screenPadding: 14,
 } as const;

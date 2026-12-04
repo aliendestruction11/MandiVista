@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
+import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
@@ -122,6 +123,10 @@ export default function NewsListScreen() {
           >
             <Feather name="arrow-left" size={22} color={colors.onBrand} />
           </Pressable>
+          <View style={styles.heroBrand}>
+            <BrandMark size={26} />
+            <BrandWordmark size={20} light />
+          </View>
           <Pressable
             testID="news-notifications"
             accessibilityRole="button"
@@ -149,7 +154,7 @@ export default function NewsListScreen() {
         }
       >
         <View style={styles.search}>
-          <Feather name="search" size={20} color={colors.textMuted} />
+          <Feather name="search" size={17} color={colors.textMuted} />
           <TextInput
             testID="news-search-input"
             value={query}
@@ -223,7 +228,7 @@ export default function NewsListScreen() {
                   photoUrl={item.image_url}
                   category="news"
                   name={item.headline}
-                  size={84}
+                  size={96}
                 />
                 <View style={styles.newsBody}>
                   <View style={styles.newsTop}>
@@ -248,7 +253,7 @@ export default function NewsListScreen() {
                     >
                       <Feather
                         name="bookmark"
-                        size={20}
+                        size={18}
                         color={item.bookmarked ? colors.brand : colors.inkFaint}
                       />
                     </Pressable>
@@ -262,13 +267,13 @@ export default function NewsListScreen() {
                     </Text>
                   ) : null}
                   <View style={styles.newsMeta}>
-                    <Feather name="clock" size={13} color={colors.textMuted} />
+                    <Feather name="clock" size={12} color={colors.textMuted} />
                     <Text style={styles.newsMetaText}>
                       {item.published_at ? timeAgo(item.published_at) : ""}
                     </Text>
                     {item.views > 0 ? (
                       <>
-                        <Feather name="eye" size={13} color={colors.textMuted} />
+                        <Feather name="eye" size={12} color={colors.textMuted} />
                         <Text style={styles.newsMetaText}>{item.views}</Text>
                       </>
                     ) : null}
@@ -288,14 +293,15 @@ const styles = StyleSheet.create({
   hero: {
     backgroundColor: colors.brand,
     paddingHorizontal: control.screenPadding,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xxl,
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
   },
   heroTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  heroIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginHorizontal: -spacing.sm },
-  heroTitle: { ...type.h1, color: colors.onBrand, marginTop: spacing.sm },
-  heroSubtitle: { ...type.body, fontSize: 15, color: "rgba(255,255,255,0.86)", marginTop: 2 },
+  heroBrand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 4 },
+  heroIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginHorizontal: -spacing.sm },
+  heroTitle: { ...type.display, fontFamily: "Inter-800", color: colors.onBrand, marginTop: spacing.sm },
+  heroSubtitle: { ...type.body, fontSize: 11.5, color: "rgba(255,255,255,0.86)", marginTop: 2 },
 
   content: { padding: control.screenPadding },
   loading: { marginTop: spacing.xxl },
@@ -304,31 +310,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    height: control.inputHeight,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceCard,
     paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, ...type.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 12, color: colors.text, paddingVertical: 0 },
 
-  chipRow: { gap: spacing.sm, paddingVertical: spacing.lg, paddingRight: spacing.xs },
+  chipRow: { gap: 7, paddingVertical: 10, paddingRight: spacing.xs },
   chip: {
-    height: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceCard,
     alignItems: "center",
     justifyContent: "center",
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { ...type.label, color: colors.text },
+  chipText: { ...type.label, fontFamily: "Inter-600", color: colors.text },
   chipTextActive: { color: colors.onBrand },
 
-  list: { gap: spacing.md },
+  list: { gap: 9 },
   card: {
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.lg,
@@ -337,18 +343,18 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   pressed: { backgroundColor: colors.surface },
-  newsCard: { flexDirection: "row", gap: spacing.md, padding: spacing.md },
-  newsBody: { flex: 1, minWidth: 0, gap: 4 },
+  newsCard: { flexDirection: "row", gap: 10, padding: 9 },
+  newsBody: { flex: 1, minWidth: 0, gap: 3 },
   newsTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   spacer: { flex: 1 },
   categoryTag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  categoryTagText: { ...type.tiny, color: colors.brand },
+  categoryTagText: { ...type.tiny, fontFamily: "Inter-600", fontSize: 10.5, color: colors.brand },
   topTag: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  topTagText: { ...type.tiny, fontSize: 11, color: colors.goldInk },
-  newsHeadline: { ...type.h3, fontSize: 17, color: colors.text },
-  newsSummary: { ...type.caption, color: colors.textSecondary },
+  topTagText: { ...type.tiny, fontSize: 10.5, color: colors.goldInk },
+  newsHeadline: { ...type.h3, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  newsSummary: { ...type.caption, fontSize: 11, lineHeight: 15, color: colors.textSecondary },
   newsMeta: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
-  newsMetaText: { ...type.caption, fontSize: 13, color: colors.textMuted, marginRight: spacing.sm },
+  newsMetaText: { ...type.caption, fontSize: 11, color: colors.textMuted, marginRight: spacing.sm },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },

@@ -181,7 +181,7 @@ const dictionary = {
     "common.clear": "Clear",
     "common.back": "Back",
     "common.share": "Share",
-    "commodities.searchPlaceholder": "Search commodity...",
+    "commodities.searchPlaceholder": "Search commodity (e.g. Coriander, Soybean...)",
     "commodities.findForMe": "Find for Me",
     "commodities.findForMeBody": "Looking for a specific business? Tell us what you need and we will help you find the right connections.",
     "commodities.sendRequest": "Send Request",

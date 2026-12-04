@@ -25,7 +25,7 @@ export function BusinessAvatar({
         style,
       ]}
     >
-      <Text style={[styles.initials, { fontSize: size * 0.34 }]}>{initials || "MV"}</Text>
+      <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials || "MV"}</Text>
     </View>
   );
 }
@@ -76,9 +76,9 @@ const styles = StyleSheet.create({
   },
   initials: { fontFamily: fonts.extrabold, color: colors.brand, letterSpacing: 0.4 },
   tick: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: colors.brandLight,
     alignItems: "center",
     justifyContent: "center",
@@ -90,17 +90,17 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     backgroundColor: colors.brandTint,
     borderRadius: radius.pill,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
   },
   trustedPill: { backgroundColor: colors.goldTint },
-  pillText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.brand },
+  pillText: { fontFamily: fonts.semibold, fontSize: 10, color: colors.brand },
   trustedText: { color: colors.gold },
   tag: {
     backgroundColor: colors.brandTint,
     borderRadius: radius.sm,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
     flexShrink: 0,
   },
   tagText: { fontFamily: fonts.medium, fontSize: 11, color: colors.brand },

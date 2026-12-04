@@ -18,7 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, control, radius, shadow, spacing, type, fonts } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 import { SectionHeader } from "@/src/ui/SectionHeader";
 import { timeAgo } from "@/src/utils/time";
@@ -49,6 +49,7 @@ type NewsRow = {
   source_name: string | null;
   image_url: string | null;
   published_at: string | null;
+  bookmarked?: boolean;
 };
 
 type HomePayload = {
@@ -75,6 +76,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [explorePage, setExplorePage] = useState(0);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -104,6 +106,25 @@ export default function HomeScreen() {
       load(true);
     } catch (e: any) {
       toast.show(e?.message ?? t("common.error"), "error");
+    }
+  };
+
+  const toggleNews = async (item: NewsRow) => {
+    const next = !item.bookmarked;
+    setData((prev) =>
+      prev
+        ? { ...prev, news: prev.news.map((n) => (n.id === item.id ? { ...n, bookmarked: next } : n)) }
+        : prev,
+    );
+    try {
+      await api(`/news/${item.id}/bookmark`, { method: next ? "POST" : "DELETE", auth: true });
+    } catch {
+      setData((prev) =>
+        prev
+          ? { ...prev, news: prev.news.map((n) => (n.id === item.id ? { ...n, bookmarked: !next } : n)) }
+          : prev,
+      );
+      toast.show(t("common.error"), "error");
     }
   };
 
@@ -203,7 +224,7 @@ export default function HomeScreen() {
                     slug={item.slug}
                     category={item.category}
                     name={item.name}
-                    size={48}
+                    size={31}
                     rounded="circle"
                   />
                   <View style={styles.watchNames}>
@@ -211,7 +232,7 @@ export default function HomeScreen() {
                       {label(item)}
                     </Text>
                     <View style={styles.marketRow}>
-                      <Feather name="map-pin" size={13} color={colors.textMuted} />
+                      <Feather name="map-pin" size={9} color={colors.textSecondary} />
                       <Text style={styles.marketText} numberOfLines={1}>
                         {item.market_name ?? item.reference_market ?? "—"}
                       </Text>
@@ -222,9 +243,9 @@ export default function HomeScreen() {
                       {money(item.price)}
                       <Text style={styles.unit}> /qtl</Text>
                     </Text>
-                    <DeltaPill changePct={item.change_pct} size="sm" />
                   </View>
-                  <Feather name="chevron-right" size={18} color={colors.inkFaint} />
+                  <DeltaPill changePct={item.change_pct} size="sm" />
+                  <Feather name="chevron-right" size={15} color={colors.text} />
                 </Pressable>
               ))}
             </View>
@@ -257,7 +278,9 @@ export default function HomeScreen() {
                     photoUrl={item.image_url}
                     category="news"
                     name={item.headline}
-                    size={64}
+                    size={40}
+                    rounded="card"
+                    style={{ width: 75, borderRadius: 6 }}
                   />
                   <View style={styles.newsBody}>
                     <Text style={styles.newsHeadline} numberOfLines={2}>
@@ -275,6 +298,21 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
+                  <Pressable
+                    testID={`home-news-bookmark-${item.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save article"
+                    accessibilityState={{ selected: !!item.bookmarked }}
+                    onPress={() => toggleNews(item)}
+                    hitSlop={10}
+                    style={styles.newsSave}
+                  >
+                    <Feather
+                      name="bookmark"
+                      size={18}
+                      color={item.bookmarked ? colors.brand : colors.text}
+                    />
+                  </Pressable>
                 </Pressable>
               ))}
             </View>
@@ -286,7 +324,7 @@ export default function HomeScreen() {
           <View style={styles.exploreCard}>
             <View style={styles.exploreHead}>
               <View style={styles.exploreIcon}>
-                <Feather name="feather" size={18} color={colors.brand} />
+                <Feather name="feather" size={20} color={colors.brand} />
               </View>
               <Text style={styles.exploreTitle} numberOfLines={1}>
                 {t("home.explore")}
@@ -299,7 +337,7 @@ export default function HomeScreen() {
                 style={styles.exploreAction}
               >
                 <Text style={styles.exploreActionText}>{t("home.viewAll")}</Text>
-                <Feather name="arrow-right" size={16} color={colors.brand} />
+                <Feather name="arrow-right" size={14} color={colors.brand} />
               </Pressable>
             </View>
             <Text style={styles.exploreSub}>{t("home.exploreSub")}</Text>
@@ -314,6 +352,13 @@ export default function HomeScreen() {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.exploreScroll}
+                scrollEventThrottle={32}
+                onScroll={(e) => {
+                  const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                  const span = Math.max(1, contentSize.width - layoutMeasurement.width);
+                  const pages = Math.min(3, Math.max(1, Math.ceil(data.explore.length / 4)));
+                  setExplorePage(Math.min(pages - 1, Math.round((contentOffset.x / span) * (pages - 1))));
+                }}
               >
                 {data.explore.map((item) => (
                   <Pressable
@@ -331,15 +376,16 @@ export default function HomeScreen() {
                       hitSlop={10}
                       style={styles.exploreStar}
                     >
-                      <Feather name="bookmark" size={18} color={colors.inkFaint} />
+                      <Feather name="star" size={13} color={colors.textSecondary} />
                     </Pressable>
                     <CommodityThumb
                       photoUrl={item.photo_url}
                       slug={item.slug}
                       category={item.category}
                       name={item.name}
-                      size={56}
+                      size={38}
                       rounded="circle"
+                      style={{ alignSelf: "center" }}
                     />
                     <Text style={styles.exploreName} numberOfLines={1}>
                       {label(item)}
@@ -348,11 +394,34 @@ export default function HomeScreen() {
                       {item.market_name ?? item.reference_market ?? "—"}
                     </Text>
                     <Text style={styles.explorePrice}>{money(item.price)}</Text>
-                    <DeltaPill changePct={item.change_pct} size="sm" />
+                    <Text
+                      style={[
+                        styles.exploreDelta,
+                        {
+                          color:
+                            item.change_pct === null || item.change_pct === 0
+                              ? colors.textMuted
+                              : item.change_pct > 0
+                                ? colors.upInk
+                                : colors.downInk,
+                        },
+                      ]}
+                    >
+                      {item.change_pct === null
+                        ? "—"
+                        : `${item.change_pct > 0 ? "+" : item.change_pct < 0 ? "−" : ""}${Math.abs(item.change_pct).toFixed(2)}%`}
+                    </Text>
                   </Pressable>
                 ))}
               </ScrollView>
             )}
+            {data.explore.length > 4 ? (
+              <View testID="explore-dots" style={styles.dots}>
+                {Array.from({ length: Math.min(3, Math.ceil(data.explore.length / 4)) }).map((_, i) => (
+                  <View key={i} style={[styles.dot, i === explorePage && styles.dotActive]} />
+                ))}
+              </View>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -381,7 +450,7 @@ function MoversCard({
       <View style={styles.moverHead}>
         <Feather
           name={up ? "trending-up" : "trending-down"}
-          size={16}
+          size={17}
           color={up ? colors.upInk : colors.downInk}
         />
         <Text style={[styles.moverTitle, { color: up ? colors.upInk : colors.downInk }]}>
@@ -419,15 +488,15 @@ function MoversCard({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: control.screenPadding, gap: 0 },
+  content: { paddingHorizontal: control.screenPadding, paddingTop: 4, gap: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
-  section: { marginTop: spacing.xxl },
+  section: { marginTop: 9 },
   card: {
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     overflow: "hidden",
     ...shadow.card,
   },
@@ -435,100 +504,102 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
 
   // movers
-  moversRow: { flexDirection: "row", gap: spacing.md },
-  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, padding: spacing.md, gap: 2 },
-  moverUp: { backgroundColor: colors.upTint },
-  moverDown: { backgroundColor: colors.downTint },
-  moverHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: spacing.sm },
-  moverTitle: { ...type.h3, fontSize: 16, flexShrink: 1 },
+  moversRow: { flexDirection: "row", gap: 7 },
+  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, paddingHorizontal: 12, paddingTop: 5, paddingBottom: 6 },
+  moverUp: { backgroundColor: "#E8F6E8" },
+  moverDown: { backgroundColor: "#FDEBEB" },
+  moverHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 1 },
+  moverTitle: { ...type.h3, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, flexShrink: 1 },
   moverRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
-    paddingVertical: 5,
+    gap: 4,
+    paddingVertical: 0,
   },
-  moverName: { ...type.bodyMedium, fontSize: 14, color: colors.text, flexShrink: 1 },
+  moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 12, lineHeight: 17, color: colors.text, flexShrink: 1 },
   // The number is the data: it never shrinks or truncates. A long commodity
   // name gives way instead.
-  moverPct: { ...type.numSm, fontSize: 14, flexShrink: 0 },
+  moverPct: { ...type.numSm, fontSize: 12.3, lineHeight: 17, flexShrink: 0 },
   moverEmpty: { ...type.body, color: colors.textMuted },
 
-  // watchlist rows
-  // Price sits above the change pill rather than beside it: at 390px with type this
-  // size, a single row cannot fit the commodity name, price, pill and chevron, and the
-  // name is what the trader reads first.
+  // watchlist rows (mockup: ~34pt rows, 32pt photo, price + fixed-width pill + chevron)
   watchRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    minHeight: 76,
+    gap: 6,
+    paddingVertical: 1,
+    paddingHorizontal: 10,
+    minHeight: 32,
   },
-  watchNames: { flex: 1, minWidth: 0, gap: 2 },
-  watchName: { ...type.h3, fontSize: 17, color: colors.text },
+  watchNames: { flex: 1, minWidth: 0, gap: 0 },
+  watchName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text },
   marketRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
-  watchPrice: { alignItems: "flex-end", gap: 4 },
-  priceText: { ...type.numMd, fontSize: 18, color: colors.text },
-  unit: { ...type.caption, color: colors.textMuted },
+  marketText: { ...type.caption, fontSize: 9, lineHeight: 12, color: colors.textSecondary, flexShrink: 1 },
+  watchPrice: { alignItems: "flex-end", minWidth: 66 },
+  priceText: { ...type.numMd, fontSize: 12.8, lineHeight: 17, color: colors.text },
+  unit: { ...type.caption, fontSize: 9.5, color: colors.textSecondary },
 
   // empty
   empty: { alignItems: "center", gap: spacing.sm, padding: spacing.xxl },
   emptyTitle: { ...type.h3, color: colors.text },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
-  // news
+  // news (mockup: wide 76x42 thumbnail, bold two-line headline, tag + source, bookmark)
   newsRow: {
     flexDirection: "row",
-    gap: spacing.md,
-    padding: spacing.lg,
-    alignItems: "flex-start",
+    gap: 9,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    alignItems: "center",
   },
-  newsBody: { flex: 1, minWidth: 0, gap: spacing.sm },
-  newsHeadline: { ...type.h3, color: colors.text },
-  newsMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
+  newsBody: { flex: 1, minWidth: 0, gap: 3 },
+  newsHeadline: { ...type.body, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 14.5, color: colors.text },
+  newsMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  newsSave: { alignSelf: "center", paddingHorizontal: 4 },
   tag: {
-    backgroundColor: colors.brandTint,
+    backgroundColor: "#E8F6E8",
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
-  tagText: { ...type.tiny, color: colors.brand },
-  newsSource: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
+  tagText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 9, color: colors.upInk },
+  newsSource: { ...type.caption, fontSize: 9, color: colors.textSecondary, flexShrink: 1 },
 
   // explore
   exploreCard: {
-    backgroundColor: colors.brandTint,
+    marginTop: 5,
+    backgroundColor: "#F1F6F1",
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.divider,
   },
-  exploreHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  exploreIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceCard,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // 17px: at 19px "Explore Commodities" does not fit beside the View All action.
-  exploreTitle: { ...type.h2, fontSize: 17, color: colors.text, flex: 1, minWidth: 0 },
-  exploreSub: { ...type.caption, color: colors.textSecondary, marginTop: 2 },
-  exploreAction: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: control.minTouch, paddingLeft: spacing.sm },
-  exploreActionText: { ...type.label, color: colors.brand },
-  exploreScroll: { gap: spacing.md, paddingTop: spacing.lg, paddingRight: spacing.xs },
+  exploreHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  exploreIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  exploreTitle: { ...type.h2, fontSize: 14, lineHeight: 18, color: colors.text, flex: 1, minWidth: 0 },
+  exploreSub: { ...type.caption, fontSize: 9.5, color: colors.textSecondary, marginTop: -1, marginLeft: 30 },
+  exploreAction: { flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 6 },
+  exploreActionText: { ...type.label, fontFamily: fonts.bold, fontSize: 11.5, color: colors.brand },
+  exploreScroll: { gap: 7, paddingTop: 8, paddingRight: 4 },
   exploreItem: {
-    width: 148,
+    width: 78,
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingTop: 7,
+    paddingBottom: 6,
+    gap: 0,
     alignItems: "flex-start",
   },
-  exploreStar: { position: "absolute", top: 6, right: 6, padding: 6, zIndex: 2 },
-  exploreName: { ...type.h3, fontSize: 16, color: colors.text, marginTop: spacing.sm },
-  exploreMarket: { ...type.caption, color: colors.textMuted },
-  explorePrice: { ...type.numMd, color: colors.text, marginTop: 2 },
+  exploreStar: { position: "absolute", top: 4, right: 4, padding: 2, zIndex: 2 },
+  exploreName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.text, marginTop: 3 },
+  exploreMarket: { ...type.caption, fontSize: 9.5, lineHeight: 12, color: colors.textSecondary },
+  explorePrice: { ...type.numMd, fontSize: 11.5, lineHeight: 15, color: colors.text, marginTop: 1 },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 7 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#D5DBD5" },
+  dotActive: { backgroundColor: colors.brand },
+  exploreDelta: { ...type.numSm, fontSize: 11, lineHeight: 14 },
 });

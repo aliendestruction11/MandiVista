@@ -24,7 +24,7 @@ export function BrandMark({ size = 84 }: { size?: number }) {
   );
 }
 
-export function BrandWordmark({ size = 40 }: { size?: number }) {
+export function BrandWordmark({ size = 40, light = false }: { size?: number; light?: boolean }) {
   // Source artwork aspect ratio is 552 x 132.
   const width = size * 4.18;
   return (
@@ -33,6 +33,7 @@ export function BrandWordmark({ size = 40 }: { size?: number }) {
       source={WORDMARK}
       style={{ width, height: size, marginTop: spacing.sm }}
       contentFit="contain"
+      tintColor={light ? "#FFFFFF" : undefined}
       transition={160}
     />
   );

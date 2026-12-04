@@ -331,7 +331,7 @@ export default function BusinessProfileScreen() {
                     slug={commodity.slug}
                     category="spices"
                     name={commodity.name}
-                    size={72}
+                    size={58}
                   />
                   <Text style={styles.commodityName} numberOfLines={1}>
                     {lang === "hi" && commodity.name_hi ? commodity.name_hi : commodity.name}
@@ -428,19 +428,19 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { ...type.h3, fontSize: 18, color: colors.text, flex: 1, minWidth: 0 },
+  headerTitle: { ...type.h3, fontSize: 16, color: colors.text, flex: 1, minWidth: 0 },
 
-  content: { padding: control.screenPadding, gap: spacing.md },
+  content: { padding: 8, gap: 9 },
   card: {
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
+    padding: spacing.md,
+    gap: spacing.sm,
     ...shadow.card,
   },
-  cardTitle: { ...type.h2, fontSize: 19, color: colors.text },
+  cardTitle: { ...type.h2, fontSize: 15, color: colors.text },
   bodyText: { ...type.body, color: colors.text },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md },
 
@@ -458,16 +458,16 @@ const styles = StyleSheet.create({
 
   identityRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   logo: {
-    width: 64,
-    height: 64,
+    width: 58,
+    height: 58,
     borderRadius: radius.md,
     backgroundColor: colors.brandTint,
     alignItems: "center",
     justifyContent: "center",
   },
-  logoText: { ...type.h2, fontSize: 20, color: colors.brand },
+  logoText: { ...type.h2, fontSize: 17, color: colors.brand },
   identityBody: { flex: 1, minWidth: 0, gap: 3 },
-  businessName: { ...type.h2, fontSize: 20, color: colors.text },
+  businessName: { ...type.h2, fontSize: 16.5, color: colors.text },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   metaType: { ...type.caption, color: colors.textMuted, flexShrink: 0 },
   metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 4 },
   tagText: { ...type.tiny, color: colors.brand },
-  overview: { ...type.body, fontSize: 15, color: colors.textSecondary },
+  overview: { ...type.body, fontSize: 12, color: colors.textSecondary },
 
   mutualCard: {
     backgroundColor: colors.surfaceCard,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   mutualLabel: { ...type.caption, color: colors.textMuted },
-  mutualCount: { ...type.numXl, fontSize: 26, color: colors.text },
+  mutualCount: { ...type.numXl, fontSize: 20, color: colors.text },
 
   factsRow: { flexDirection: "row", gap: spacing.md },
   fact: {
@@ -502,12 +502,12 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   factLabel: { ...type.tiny, color: colors.textMuted },
-  factValue: { ...type.h3, fontSize: 16, color: colors.brand },
-  factMono: { ...type.numSm, fontSize: 14, color: colors.text },
+  factValue: { ...type.h3, fontSize: 13.5, color: colors.brand },
+  factMono: { ...type.numSm, fontSize: 12, color: colors.text },
 
   contactRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   contactBody: { flex: 1, minWidth: 0, gap: 3 },
-  contactName: { ...type.h3, fontSize: 16, color: colors.text },
+  contactName: { ...type.h3, fontSize: 13.5, color: colors.text },
   contactLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   contactValue: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
   waButton: {
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.brand,
   },
-  waText: { ...type.label, fontSize: 14, color: colors.brand },
+  waText: { ...type.label, fontSize: 12, color: colors.brand },
 
   upgradeStrip: {
     flexDirection: "row",
@@ -537,10 +537,10 @@ const styles = StyleSheet.create({
   quota: { ...type.caption, color: colors.textMuted, textAlign: "center" },
 
   verificationRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  verificationText: { ...type.body, fontSize: 15, color: colors.text },
+  verificationText: { ...type.body, fontSize: 12, color: colors.text },
 
-  commodityGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-  commodityTile: { width: 96, gap: 4 },
+  commodityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  commodityTile: { width: 58, gap: 3, alignItems: "center" },
   commodityName: { ...type.caption, color: colors.text },
   mainTag: { backgroundColor: colors.brandTint, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start" },
   mainTagText: { ...type.tiny, fontSize: 10, color: colors.brand },

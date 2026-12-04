@@ -39,7 +39,7 @@ export function MutualAvatars({
               height: size,
               borderRadius: size / 2,
               backgroundColor: TINTS[index % TINTS.length],
-              marginLeft: index === 0 ? 0 : -size / 3,
+              marginLeft: index === 0 ? 0 : -size / 4,
               zIndex: shown.length - index,
             },
           ]}
@@ -71,10 +71,10 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.surfaceCard,
     borderRadius: radius.pill,
   },
   overflow: { backgroundColor: colors.surfaceMuted },
-  initials: { ...type.tiny },
+  initials: { ...type.tiny, fontSize: 8 },
 });

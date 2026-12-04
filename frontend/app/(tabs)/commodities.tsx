@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -20,7 +20,7 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
 type TopMarket = { market_name: string; state: string | null; price: number | null };
@@ -46,6 +46,15 @@ type Payload = {
   items: Item[];
   categories: Category[];
   total: number;
+};
+
+const CATEGORY_TINT: Record<string, string> = {
+  all: colors.brand,
+  spices: colors.brandLight,
+  oilseeds: "#E08A1E",
+  pulses: "#B5651D",
+  grains: colors.gold,
+  cotton: "#7C8794",
 };
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Feather>["name"]> = {
@@ -186,7 +195,7 @@ export default function CommoditiesScreen() {
         <Text style={styles.subtitle}>{t("commodities.subtitle")}</Text>
 
         <View style={styles.search}>
-          <Feather name="search" size={20} color={colors.textMuted} />
+          <Feather name="search" size={16} color={colors.text} />
           <TextInput
             testID="commodities-search-input"
             value={query}
@@ -204,7 +213,7 @@ export default function CommoditiesScreen() {
               onPress={() => setQuery("")}
               hitSlop={10}
             >
-              <Feather name="x" size={20} color={colors.textMuted} />
+              <Feather name="x" size={16} color={colors.textMuted} />
             </Pressable>
           ) : null}
         </View>
@@ -226,11 +235,13 @@ export default function CommoditiesScreen() {
                 onPress={() => setCategory(entry.key)}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Feather
-                  name={CATEGORY_ICON[entry.key] ?? "circle"}
-                  size={15}
-                  color={active ? colors.onBrand : colors.brand}
-                />
+                {entry.key === "all" ? null : (
+                  <Feather
+                    name={CATEGORY_ICON[entry.key] ?? "circle"}
+                    size={15}
+                    color={CATEGORY_TINT[entry.key] ?? colors.brand}
+                  />
+                )}
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
                   {entry.label}
                 </Text>
@@ -256,49 +267,28 @@ export default function CommoditiesScreen() {
                   onPress={() => router.push(`/commodity/${item.id}`)}
                   style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}
                 >
-                  <View style={styles.rowTop}>
-                    <CommodityThumb
-                      photoUrl={item.photo_url}
-                      slug={item.slug}
-                      category={item.category}
-                      name={item.name}
-                      size={52}
-                    />
-                    <View style={styles.rowNames}>
+                  <CommodityThumb
+                    photoUrl={item.photo_url}
+                    slug={item.slug}
+                    category={item.category}
+                    name={item.name}
+                    size={52}
+                  />
+
+                  <View style={styles.rowLeft}>
+                    <View style={styles.nameLine}>
                       <Text style={styles.name} numberOfLines={1}>
                         {label(item)}
                       </Text>
-                      <Text style={styles.categoryTag}>
-                        {categories.find((c) => c.key === item.category)?.label ??
-                          item.category}
+                      <Text style={styles.categoryTag} numberOfLines={1}>
+                        {categories.find((c) => c.key === item.category)?.label ?? item.category}
                       </Text>
                     </View>
-                    <DeltaPill changePct={item.change_pct} size="sm" />
-                    <Pressable
-                      testID={`commodity-bookmark-${item.slug}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: watched }}
-                      accessibilityLabel={`${
-                        watched ? t("commodities.removed") : t("home.addToWatchlist")
-                      } ${label(item)}`}
-                      onPress={() => toggleWatch(item)}
-                      hitSlop={10}
-                      style={styles.bookmark}
-                    >
-                      <Feather
-                        name="bookmark"
-                        size={22}
-                        color={watched ? colors.brand : colors.inkFaint}
-                      />
-                    </Pressable>
-                  </View>
-
-                  <View style={styles.rowBody}>
                     <View style={styles.markets}>
                       {item.top_markets.slice(0, 2).map((market) => (
                         <View key={market.market_name} style={styles.marketChip}>
                           <View style={styles.marketNameRow}>
-                            <Feather name="map-pin" size={12} color={colors.textMuted} />
+                            <Feather name="map-pin" size={9} color={colors.textSecondary} />
                             <Text style={styles.marketName} numberOfLines={1}>
                               {market.market_name}
                             </Text>
@@ -307,13 +297,35 @@ export default function CommoditiesScreen() {
                         </View>
                       ))}
                     </View>
+                  </View>
+
+                  <View style={styles.rowRight}>
+                    <DeltaPill changePct={item.change_pct} style={styles.delta} />
                     <Sparkline
                       values={item.sparkline}
-                      width={120}
-                      height={44}
+                      width={86}
+                      height={24}
                       positive={(item.change_pct ?? 0) >= 0}
                     />
                   </View>
+
+                  <Pressable
+                    testID={`commodity-bookmark-${item.slug}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: watched }}
+                    accessibilityLabel={`${
+                      watched ? t("commodities.removed") : t("home.addToWatchlist")
+                    } ${label(item)}`}
+                    onPress={() => toggleWatch(item)}
+                    hitSlop={10}
+                    style={styles.bookmark}
+                  >
+                    <Ionicons
+                      name={watched ? "bookmark" : "bookmark-outline"}
+                      size={20}
+                      color={watched ? colors.brand : colors.text}
+                    />
+                  </Pressable>
                 </Pressable>
               );
             })}
@@ -322,7 +334,7 @@ export default function CommoditiesScreen() {
 
         <View testID="commodities-plans-card" style={styles.findCard}>
           <View style={styles.findIcon}>
-            <Feather name="users" size={20} color={colors.brand} />
+            <Feather name="users" size={22} color={colors.brand} />
           </View>
           <View style={styles.findBody}>
             <Text style={styles.findTitle}>{t("commodities.findForMe")}</Text>
@@ -343,92 +355,101 @@ export default function CommoditiesScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: control.screenPadding },
+  // The mockup runs cards nearly edge to edge on this screen; headings sit further in.
+  content: { paddingHorizontal: 6, paddingTop: 4 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   muted: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
-  title: { ...type.h1, color: colors.text },
-  subtitle: { ...type.body, color: colors.textSecondary, marginTop: 2 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 25, lineHeight: 31, color: colors.text, marginHorizontal: 11 },
+  subtitle: { ...type.body, fontSize: 13.5, color: colors.text, marginTop: 1, marginHorizontal: 11 },
 
   search: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    height: control.inputHeight,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    gap: 8,
+    height: 33,
+    borderRadius: 17,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceCard,
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.lg,
+    paddingHorizontal: 13,
+    marginTop: 10,
+    marginHorizontal: 5,
+    ...shadow.card,
   },
-  searchInput: { flex: 1, ...type.body, color: colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, ...type.body, fontSize: 12.5, color: colors.text, paddingVertical: 0 },
 
-  chipRow: { gap: spacing.sm, paddingVertical: spacing.lg, paddingRight: spacing.xs },
+  chipRow: { gap: 7, paddingVertical: 10, paddingHorizontal: 5 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    height: 33,
+    paddingHorizontal: 13,
+    borderRadius: 17,
     backgroundColor: colors.surfaceCard,
+    ...shadow.card,
   },
-  chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { ...type.label, color: colors.text },
-  chipTextActive: { color: colors.onBrand },
+  chipActive: { borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.surfaceCard },
+  chipText: { ...type.label, fontFamily: fonts.medium, fontSize: 12.5, color: colors.text },
+  chipTextActive: { color: colors.brand, fontFamily: fonts.bold },
 
-  list: { gap: spacing.md },
+  list: { gap: 6 },
   card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.lg,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     ...shadow.card,
   },
   pressed: { backgroundColor: colors.surface },
-  row: { padding: spacing.lg, gap: spacing.md },
-  rowTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  rowNames: { flex: 1, minWidth: 0 },
-  name: { ...type.h3, fontSize: 17, color: colors.text },
-  categoryTag: { ...type.caption, color: colors.textMuted },
-  bookmark: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, paddingHorizontal: 9 },
+  rowLeft: { flex: 1, minWidth: 0, gap: 4 },
+  nameLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  name: { ...type.h3, fontFamily: fonts.bold, fontSize: 14, lineHeight: 18, color: colors.text, flexShrink: 1 },
+  categoryTag: { ...type.caption, fontSize: 11, color: colors.textSecondary, flexShrink: 0 },
+  rowRight: { width: 88, alignItems: "flex-start", gap: 3 },
+  delta: { borderRadius: 8, alignSelf: "stretch", justifyContent: "center" },
+  bookmark: { width: 22, alignItems: "center", justifyContent: "center" },
 
-  rowBody: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  markets: { flex: 1, minWidth: 0, gap: spacing.sm },
+  markets: { flexDirection: "row", gap: 6 },
   marketChip: {
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.md,
-    paddingVertical: 6,
-    paddingHorizontal: spacing.md,
-    gap: 1,
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: "#EAF3EA",
+    borderRadius: 8,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    gap: 0,
   },
   marketNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  marketName: { ...type.caption, fontSize: 13, color: colors.textSecondary, flexShrink: 1 },
-  marketPrice: { ...type.numSm, color: colors.text },
+  marketName: { ...type.caption, fontSize: 9.5, color: colors.text, flexShrink: 1 },
+  marketPrice: { ...type.numSm, fontSize: 12.5, lineHeight: 16, color: colors.text },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 
+  // "Find for Me": icon tile | text | button, on a pale green wash.
   findCard: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    backgroundColor: "#EAF6EA",
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   findIcon: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
+    borderRadius: 12,
     backgroundColor: colors.surfaceCard,
     alignItems: "center",
     justifyContent: "center",
   },
-  findBody: { gap: 2 },
-  findTitle: { ...type.h2, fontSize: 19, color: colors.brand },
-  findText: { ...type.caption, color: colors.textSecondary },
-  findButton: { alignSelf: "flex-start" },
+  findBody: { flex: 1, minWidth: 0, gap: 1, paddingLeft: 9, borderLeftWidth: 1, borderLeftColor: colors.divider },
+  findTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 18, lineHeight: 22, color: colors.upInk },
+  findText: { ...type.caption, fontSize: 10.5, lineHeight: 14, color: colors.text },
+  findButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12 },
 });

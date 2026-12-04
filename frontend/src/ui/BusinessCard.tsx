@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, fonts, radius, shadow, type } from "@/src/theme/tokens";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
 
 export type BusinessCommodity = {
@@ -57,9 +57,13 @@ export function BusinessCard({
             {business.business_name}
           </Text>
           {business.trusted_by_mandivista ? (
-            <Feather name="shield" size={16} color={colors.gold} />
+            <View style={[styles.tick, styles.tickGold]}>
+              <Feather name="award" size={9} color={colors.onBrand} />
+            </View>
           ) : business.is_verified ? (
-            <Feather name="check-circle" size={16} color={colors.brand} />
+            <View style={styles.tick}>
+              <Feather name="check" size={9} color={colors.onBrand} />
+            </View>
           ) : null}
         </View>
         <View style={styles.metaRow}>
@@ -68,7 +72,8 @@ export function BusinessCard({
           <Text style={styles.metaType} numberOfLines={1}>
             {business.business_type_labels[0] ?? ""}
           </Text>
-          <Feather name="map-pin" size={12} color={colors.textMuted} />
+          <Text style={styles.metaDot}>•</Text>
+          <Feather name="map-pin" size={9} color={colors.textSecondary} />
           <Text style={styles.metaText} numberOfLines={1}>
             {[business.city, business.state].filter(Boolean).join(", ")}
           </Text>
@@ -77,22 +82,23 @@ export function BusinessCard({
           {business.commodities.slice(0, 3).map((commodity) => (
             <View key={commodity.id} style={styles.tag}>
               <Text style={styles.tagText} numberOfLines={1}>
-                {commodity.name}
+                {commodity.name.split(" (")[0]}
               </Text>
             </View>
           ))}
         </View>
-        {business.mutual_contacts > 0 ? (
-          <View style={styles.mutualRow}>
-            <MutualAvatars count={business.mutual_contacts} size={26} />
-            <Text style={styles.mutualText}>
-              {business.mutual_contacts} {mutualLabel}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
-      <Feather name="chevron-right" size={20} color={colors.inkFaint} />
+      {business.mutual_contacts > 0 ? (
+        <View style={styles.mutualCol}>
+          <Text style={styles.mutualText} numberOfLines={2}>
+            {business.mutual_contacts} {mutualLabel}
+          </Text>
+          <MutualAvatars count={business.mutual_contacts} size={19} />
+        </View>
+      ) : null}
+
+      <Feather name="chevron-right" size={16} color={colors.text} />
     </Pressable>
   );
 }
@@ -102,31 +108,50 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     ...shadow.card,
   },
   pressed: { backgroundColor: colors.surface },
-  businessCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  businessCard: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 10 },
   logo: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.brandTint,
     alignItems: "center",
     justifyContent: "center",
   },
   logoFeatured: { backgroundColor: colors.goldTint },
-  logoText: { ...type.h3, fontSize: 17, color: colors.brand },
+  logoText: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 16, color: colors.brand },
   logoTextFeatured: { color: colors.goldInk },
-  businessBody: { flex: 1, minWidth: 0, gap: 4 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  businessName: { ...type.h3, fontSize: 17, color: colors.text, flexShrink: 1 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaType: { ...type.caption, color: colors.textMuted, flexShrink: 0 },
-  metaText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
-  tag: { backgroundColor: colors.brandTint, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  tagText: { ...type.tiny, color: colors.brand },
-  mutualRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 4 },
-  mutualText: { ...type.caption, color: colors.textSecondary, flexShrink: 1 },
+  businessBody: { flex: 1, minWidth: 0, gap: 3 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  businessName: { ...type.h3, fontSize: 12.5, lineHeight: 16, color: colors.text, flexShrink: 1 },
+  tick: {
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: colors.brandLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tickGold: { backgroundColor: colors.gold },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  metaType: { ...type.caption, fontSize: 10, color: colors.textSecondary, flexShrink: 0 },
+  metaDot: { ...type.caption, fontSize: 10, color: colors.textSecondary },
+  metaText: { ...type.caption, fontSize: 10, color: colors.textSecondary, flexShrink: 1 },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
+  tag: { backgroundColor: "#E8F6E8", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
+  tagText: { ...type.tiny, fontFamily: fonts.medium, fontSize: 9.5, color: colors.upInk },
+  // Right-hand column: hairline divider, mutual count over the avatar stack.
+  mutualCol: {
+    width: 84,
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: 5,
+    paddingLeft: 8,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.divider,
+  },
+  mutualText: { ...type.caption, fontSize: 9.5, lineHeight: 12, color: colors.textSecondary },
 });

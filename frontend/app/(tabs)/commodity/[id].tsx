@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -14,11 +14,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
+import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
 type Tab = "overview" | "intelligence" | "guide";
@@ -103,6 +104,40 @@ const money = (value: number | null | undefined, unit: Unit = "quintal") => {
   if (value === null || value === undefined) return "—";
   const scaled = unit === "ton" ? value * 10 : value;
   return `₹${Math.round(scaled).toLocaleString("en-IN")}`;
+};
+
+const STATE_SHORT: Record<string, string> = {
+  Rajasthan: "Raj.",
+  Gujarat: "Guj.",
+  "Madhya Pradesh": "MP",
+  Maharashtra: "Mah.",
+  Karnataka: "Kar.",
+  "Tamil Nadu": "TN",
+  "Uttar Pradesh": "UP",
+  "Andhra Pradesh": "AP",
+  Telangana: "Tel.",
+  Punjab: "Pun.",
+  Haryana: "Har.",
+  Bihar: "Bih.",
+  "West Bengal": "WB",
+  Odisha: "Odi.",
+  Kerala: "Ker.",
+  Assam: "Ass.",
+  Delhi: "Del.",
+};
+const shortState = (state: string | null) =>
+  state ? STATE_SHORT[state] ?? `${state.slice(0, 3)}.` : "";
+
+const FACTOR_ICON: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
+  price: "trending-up-outline",
+  position: "swap-vertical-outline",
+  arrivals: "cube-outline",
+  supply: "cube-outline",
+  demand: "cart-outline",
+  weather: "cloud-outline",
+  export: "boat-outline",
+  global: "globe-outline",
+  policy: "business-outline",
 };
 
 const titleCase = (key: string) =>
@@ -194,32 +229,32 @@ export default function CommodityDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          testID="commodity-back"
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-          onPress={() => router.back()}
-          style={styles.iconButton}
-        >
-          <Feather name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
-        <View style={styles.headerHead}>
-          <CommodityThumb
-            photoUrl={market.photo_url}
-            slug={market.slug}
-            category={market.category}
-            name={market.name}
-            size={44}
-          />
-          <View style={styles.headerNames}>
-            <Text style={styles.headerName} numberOfLines={1}>
-              {name}
-            </Text>
+      <AppHeader onBack={() => router.back()} backTestID="commodity-back" />
+
+      <View style={styles.titleBlock}>
+        <CommodityThumb
+          photoUrl={market.photo_url}
+          slug={market.slug}
+          category={market.category}
+          name={market.name}
+          size={56}
+        />
+        <View style={styles.headerNames}>
+          <Text style={styles.headerName} numberOfLines={1}>
+            {name}
+          </Text>
+          <View style={styles.headerSubRow}>
             <Text style={styles.headerSub} numberOfLines={1}>
               {market.category}
-              {market.name_hi ? ` · ${market.name_hi}` : ""}
             </Text>
+            {market.name_hi ? (
+              <>
+                <Text style={styles.headerDot}>•</Text>
+                <Text style={styles.headerSub} numberOfLines={1}>
+                  {market.name_hi}
+                </Text>
+              </>
+            ) : null}
           </View>
         </View>
         <Pressable
@@ -229,10 +264,10 @@ export default function CommodityDetailScreen() {
           onPress={toggleWatch}
           style={styles.iconButton}
         >
-          <Feather
-            name="bookmark"
+          <Ionicons
+            name={market.in_watchlist ? "bookmark" : "bookmark-outline"}
             size={22}
-            color={market.in_watchlist ? colors.brand : colors.inkFaint}
+            color={colors.upInk}
           />
         </Pressable>
         <Pressable
@@ -246,31 +281,33 @@ export default function CommodityDetailScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabStrip}
-        contentContainerStyle={styles.tabStripContent}
-      >
+      <View style={styles.tabStrip}>
         {(
           [
-            ["overview", t("detail.overview")],
-            ["intelligence", t("detail.intelligence")],
-            ["guide", t("detail.guide")],
-          ] as [Tab, string][]
-        ).map(([key, title]) => (
-          <Pressable
-            key={key}
-            testID={`commodity-tab-${key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active === key }}
-            onPress={() => setActive(key)}
-            style={[styles.tab, active === key && styles.tabActive]}
-          >
-            <Text style={[styles.tabText, active === key && styles.tabTextActive]}>{title}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+            ["overview", t("detail.overview"), "refresh-circle-outline"],
+            ["intelligence", t("detail.intelligence"), "analytics-outline"],
+            ["guide", t("detail.guide"), "book-outline"],
+          ] as [Tab, string, React.ComponentProps<typeof Ionicons>["name"]][]
+        ).map(([key, title, icon]) => {
+          const on = active === key;
+          return (
+            <Pressable
+              key={key}
+              testID={`commodity-tab-${key}`}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => setActive(key)}
+              style={[styles.tab, key === "intelligence" && { flex: 1.35 }, key === "guide" && { flex: 1.2 }, on && styles.tabActive]}
+            >
+              <Ionicons name={icon} size={16} color={on ? colors.onBrand : colors.upInk} />
+              <Text style={[styles.tabText, on && styles.tabTextActive]} numberOfLines={1}>
+                {title}
+              </Text>
+              {on ? <View style={styles.tabNotch} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
 
       <ScrollView
         testID="commodity-screen"
@@ -281,7 +318,10 @@ export default function CommodityDetailScreen() {
           <>
             <View style={styles.card}>
               <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>{t("detail.pricesArrivals")}</Text>
+                <View style={styles.titleWithIcon}>
+                  <Text style={styles.cardTitle}>{t("detail.pricesArrivals")}</Text>
+                  <Feather name="info" size={14} color={colors.textSecondary} />
+                </View>
                 <View style={styles.unitToggle}>
                   {(["quintal", "ton"] as Unit[]).map((option) => (
                     <Pressable
@@ -292,9 +332,7 @@ export default function CommodityDetailScreen() {
                       onPress={() => setUnit(option)}
                       style={[styles.unitChip, unit === option && styles.unitChipActive]}
                     >
-                      <Text
-                        style={[styles.unitText, unit === option && styles.unitTextActive]}
-                      >
+                      <Text style={[styles.unitText, unit === option && styles.unitTextActive]}>
                         {option === "ton" ? "₹/Ton" : "₹/Quintal"}
                       </Text>
                     </Pressable>
@@ -304,40 +342,61 @@ export default function CommodityDetailScreen() {
 
               <View style={styles.tableHead}>
                 <Text style={[styles.th, styles.colMarket]}>{t("detail.market")}</Text>
-                <Text style={[styles.th, styles.colNum]}>{t("detail.yesterday")}</Text>
-                <Text style={[styles.th, styles.colNum]}>{t("detail.today")}</Text>
-                <Text style={[styles.th, styles.colNum]}>{t("detail.arrivalsToday")}</Text>
+                <Text style={[styles.th, styles.colYest]}>{t("detail.yesterday")}</Text>
+                <Text style={[styles.th, styles.colToday]}>{t("detail.today")}</Text>
+                <Text style={[styles.th, styles.colChange]}>{t("detail.change")}</Text>
+                <Text style={[styles.th, styles.colArr]}>{t("detail.arrivalsToday")}</Text>
               </View>
-              {market.mandis.map((mandi) => (
-                <View key={mandi.market_name} testID={`mandi-${mandi.market_name}`} style={styles.tr}>
-                  <View style={styles.colMarket}>
-                    <Text style={styles.tdMarket} numberOfLines={1}>
-                      {mandi.market_name}
-                    </Text>
-                    {mandi.state ? (
-                      <Text style={styles.tdState} numberOfLines={1}>
-                        {mandi.state}
+              {market.mandis.map((mandi) => {
+                const up = (mandi.change_pct ?? 0) > 0;
+                const down = (mandi.change_pct ?? 0) < 0;
+                const tone = up ? colors.upInk : down ? colors.downInk : colors.textMuted;
+                return (
+                  <View key={mandi.market_name} testID={`mandi-${mandi.market_name}`} style={styles.tr}>
+                    <View style={[styles.colMarket, styles.marketCell]}>
+                      <Ionicons name="location-outline" size={13} color={colors.text} />
+                      <Text style={styles.tdMarket} numberOfLines={2}>
+                        {mandi.market_name}
+                        {mandi.state ? ` (${shortState(mandi.state)})` : ""}
                       </Text>
-                    ) : null}
+                    </View>
+                    <Text style={[styles.td, styles.colYest, styles.tdMuted]} numberOfLines={1}>
+                      {money(mandi.yesterday_price, unit)}
+                    </Text>
+                    <View style={[styles.colToday, styles.todayCell]}>
+                      <Text style={styles.tdStrong} numberOfLines={1}>
+                        {money(mandi.price, unit)}
+                      </Text>
+                    </View>
+                    <Text style={[styles.td, styles.colChange, { color: tone }]} numberOfLines={1}>
+                      {mandi.change_pct === null
+                        ? "—"
+                        : `${up ? "+" : down ? "−" : ""}${Math.abs(mandi.change_pct).toFixed(2)}%${up ? " ↗" : down ? " ↘" : ""}`}
+                    </Text>
+                    <View style={styles.colArr}>
+                      <View style={styles.arrPill}>
+                        <Ionicons name="bus-outline" size={11} color={colors.upInk} />
+                        <Text style={styles.arrText} numberOfLines={1}>
+                          {mandi.arrivals === null
+                            ? "—"
+                            : `${Math.round(mandi.arrivals).toLocaleString("en-IN")} Qtl`}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
-                  <Text style={[styles.td, styles.colNum, styles.tdMuted]}>
-                    {money(mandi.yesterday_price, unit)}
-                  </Text>
-                  <View style={styles.colNum}>
-                    <Text style={styles.tdStrong}>{money(mandi.price, unit)}</Text>
-                    <DeltaPill changePct={mandi.change_pct} size="sm" />
-                  </View>
-                  <Text style={[styles.td, styles.colNum]}>
-                    {mandi.arrivals === null ? "—" : `${Math.round(mandi.arrivals).toLocaleString("en-IN")}`}
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
 
             <View style={styles.card}>
               <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>{t("detail.priceHistory")}</Text>
-                <Text style={styles.cardUnit}>{unitLabel}</Text>
+                <View style={styles.titleWithIcon}>
+                  <Ionicons name="stats-chart" size={17} color={colors.upInk} />
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {t("detail.priceHistory")}
+                    <Text style={styles.cardUnit}> ({unitLabel})</Text>
+                  </Text>
+                </View>
               </View>
               <View style={styles.periodRow}>
                 {market.available_periods.map((option) => (
@@ -408,19 +467,24 @@ export default function CommodityDetailScreen() {
                 ]}
               >
                 <Text style={styles.cardTitle}>{t("detail.marketOutlook")}</Text>
-                <Text
-                  style={[
-                    styles.outlookDirection,
-                    analysis.outlook.direction === "bearish" && { color: colors.downInk },
-                    analysis.outlook.direction === "neutral" && { color: colors.goldInk },
-                    analysis.outlook.direction === "unavailable" && { color: colors.textMuted },
-                  ]}
-                >
-                  {t(`trend.${analysis.outlook.direction}` as any)}
-                </Text>
-                {analysis.summary?.body ? (
-                  <Text style={styles.outlookBody}>{analysis.summary.body}</Text>
-                ) : null}
+                <View style={styles.outlookRow}>
+                  <View style={styles.outlookText}>
+                    <Text
+                      style={[
+                        styles.outlookDirection,
+                        analysis.outlook.direction === "bearish" && { color: colors.downInk },
+                        analysis.outlook.direction === "neutral" && { color: colors.goldInk },
+                        analysis.outlook.direction === "unavailable" && { color: colors.textMuted },
+                      ]}
+                    >
+                      {t(`trend.${analysis.outlook.direction}` as any)}
+                    </Text>
+                    {analysis.summary?.body ? (
+                      <Text style={styles.outlookBody}>{analysis.summary.body}</Text>
+                    ) : null}
+                  </View>
+                  <OutlookArt direction={analysis.outlook.direction} />
+                </View>
                 {analysis.outlook.basis ? (
                   <Text style={styles.provenance}>{analysis.outlook.basis}</Text>
                 ) : null}
@@ -428,19 +492,34 @@ export default function CommodityDetailScreen() {
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>{t("detail.keyFactors")}</Text>
-                {analysis.factors.map((factor) => (
-                  <View key={factor.key} testID={`factor-${factor.key}`} style={styles.factorRow}>
-                    <View style={styles.factorBody}>
-                      <Text style={styles.factorLabel}>{factor.label}</Text>
-                      <Text style={styles.factorDetail}>{factor.detail}</Text>
+                {analysis.factors.map((factor, index) => (
+                  <View
+                    key={factor.key}
+                    testID={`factor-${factor.key}`}
+                    style={[styles.factorRow, index === 0 && styles.factorRowFirst]}
+                  >
+                    <View style={styles.factorIcon}>
+                      <Ionicons
+                        name={FACTOR_ICON[factor.key] ?? "ellipse-outline"}
+                        size={20}
+                        color={colors.upInk}
+                      />
                     </View>
+                    <Text style={styles.factorLabel} numberOfLines={3}>
+                      {factor.label}
+                    </Text>
+                    <View style={styles.factorRule} />
+                    <Text style={styles.factorDetail}>{factor.detail}</Text>
                     <SignalPill signal={factor.signal} t={t} />
                   </View>
                 ))}
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>{t("detail.priceForecast")}</Text>
+                <View style={styles.titleWithIcon}>
+                  <Ionicons name="trending-up" size={18} color={colors.upInk} />
+                  <Text style={styles.cardTitle}>{t("detail.priceForecast")}</Text>
+                </View>
                 <View style={styles.notice}>
                   <Feather name="info" size={18} color={colors.textMuted} />
                   <Text style={styles.noticeText}>{t("detail.forecastUnavailable")}</Text>
@@ -448,8 +527,11 @@ export default function CommodityDetailScreen() {
               </View>
 
               {analysis.watch_next.length > 0 ? (
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.risks")}</Text>
+                <View style={[styles.card, styles.riskCard]}>
+                  <View style={styles.titleWithIcon}>
+                    <Ionicons name="warning-outline" size={19} color={colors.downInk} />
+                    <Text style={styles.cardTitle}>{t("detail.risks")}</Text>
+                  </View>
                   {analysis.watch_next.map((item) => (
                     <View key={item.key} style={styles.bulletRow}>
                       <View style={styles.bullet} />
@@ -475,7 +557,7 @@ export default function CommodityDetailScreen() {
             <>
               {guide.about ? (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.about")}</Text>
+                  <SectionTitle>{t("detail.about")}</SectionTitle>
                   <Text style={styles.bodyText}>{guide.about}</Text>
                   {guide.botanical_name ? (
                     <Text style={styles.provenance}>
@@ -489,7 +571,7 @@ export default function CommodityDetailScreen() {
 
               {guide.quick_facts && Object.keys(guide.quick_facts).length > 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.quickFacts")}</Text>
+                  <SectionTitle>{t("detail.quickFacts")}</SectionTitle>
                   {Object.entries(guide.quick_facts).map(([key, value]) => (
                     <View key={key} style={styles.factRow}>
                       <Text style={styles.factKey}>{titleCase(key)}</Text>
@@ -501,7 +583,7 @@ export default function CommodityDetailScreen() {
 
               {guide.grades && guide.grades.length > 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.varieties")}</Text>
+                  <SectionTitle>{t("detail.varieties")}</SectionTitle>
                   {guide.grades.map((grade) => (
                     <View key={grade.id} style={styles.gradeRow}>
                       <Text style={styles.gradeName}>{grade.grade_name}</Text>
@@ -515,7 +597,7 @@ export default function CommodityDetailScreen() {
 
               {guide.cultivation && Object.keys(guide.cultivation).length > 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.cultivation")}</Text>
+                  <SectionTitle>{t("detail.cultivation")}</SectionTitle>
                   {Object.entries(guide.cultivation).map(([key, value]) => (
                     <View key={key} style={styles.factRow}>
                       <Text style={styles.factKey}>{titleCase(key)}</Text>
@@ -527,7 +609,7 @@ export default function CommodityDetailScreen() {
 
               {guide.uses && guide.uses.length > 0 ? (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{t("detail.usesTitle")}</Text>
+                  <SectionTitle>{t("detail.usesTitle")}</SectionTitle>
                   {guide.uses.map((use) => (
                     <View key={use.title} style={styles.gradeRow}>
                       <Text style={styles.gradeName}>{use.title}</Text>
@@ -538,7 +620,7 @@ export default function CommodityDetailScreen() {
               ) : null}
 
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>{t("detail.tradeExport")}</Text>
+                <SectionTitle>{t("detail.tradeExport")}</SectionTitle>
                 <View style={styles.notice}>
                   <Feather name="info" size={18} color={colors.textMuted} />
                   <Text style={styles.noticeText}>
@@ -554,6 +636,35 @@ export default function CommodityDetailScreen() {
   );
 }
 
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <View style={styles.sectionBar} />
+      <Text style={styles.cardTitle}>{children}</Text>
+    </View>
+  );
+}
+
+/** Ascending bars with an arrow for bullish, descending for bearish, flat bars otherwise. */
+function OutlookArt({ direction }: { direction: string }) {
+  const tone =
+    direction === "bearish" ? colors.downInk : direction === "neutral" ? colors.goldInk : colors.priceUp;
+  const heights =
+    direction === "bearish" ? [38, 32, 26, 20, 14] : direction === "neutral" ? [24, 26, 24, 26, 24] : [14, 20, 26, 32, 38];
+  const arrow =
+    direction === "bearish" ? "arrow-down-right" : direction === "neutral" ? "arrow-right" : "arrow-up-right";
+  return (
+    <View style={styles.art} pointerEvents="none">
+      <Feather name={arrow} size={26} color={tone} style={styles.artArrow} />
+      <View style={styles.artBars}>
+        {heights.map((h, i) => (
+          <View key={i} style={[styles.artBar, { height: h, backgroundColor: tone, opacity: 0.45 + i * 0.1 }]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Stat({
   label,
   value,
@@ -565,7 +676,7 @@ function Stat({
 }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={styles.statLabel} numberOfLines={1}>
         {label}
       </Text>
       <Text
@@ -607,14 +718,16 @@ function BrokerageBanner({ commodity }: { commodity: string }) {
       style={styles.brokerage}
     >
       <View style={styles.brokerageIcon}>
-        <Feather name="users" size={20} color={colors.brand} />
+        <Ionicons name="people-outline" size={26} color={colors.upInk} />
       </View>
       <View style={styles.brokerageBody}>
         <Text style={styles.brokerageKicker}>{t("detail.brokerageKicker")}</Text>
         <Text style={styles.brokerageTitle}>{t("detail.brokerageTitle")}</Text>
-        <Text style={styles.brokerageText}>{t("detail.brokerageBody")}</Text>
+        <Text style={styles.brokerageText} numberOfLines={2}>
+          {t("detail.brokerageBody")}
+        </Text>
       </View>
-      <Feather name="chevron-right" size={20} color={colors.brand} />
+      <Feather name="chevron-right" size={16} color={colors.text} />
     </Pressable>
   );
 }
@@ -624,119 +737,146 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { ...type.body, color: colors.textMuted },
 
-  header: {
+  titleBlock: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 8, backgroundColor: colors.surfaceCard },
+  iconButton: { width: 34, height: 40, alignItems: "center", justifyContent: "center" },
+  headerNames: { flex: 1, minWidth: 0, gap: 1 },
+  headerName: { ...type.h1, fontFamily: fonts.extrabold, fontSize: 19, lineHeight: 24, color: colors.text },
+  headerSubRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headerSub: { ...type.body, fontSize: 11.5, color: colors.textSecondary, textTransform: "capitalize" },
+  headerDot: { fontSize: 10, color: colors.textSecondary },
+
+  tabStrip: { flexDirection: "row", gap: 7, paddingHorizontal: 10, paddingBottom: 10, backgroundColor: colors.surfaceCard },
+  tab: {
+    flex: 1,
+    minWidth: 0,
+    height: 34,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.surfaceCard,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerHead: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  headerNames: { flex: 1, minWidth: 0 },
-  headerName: { ...type.h3, fontSize: 18, color: colors.text },
-  headerSub: { ...type.caption, color: colors.textMuted, textTransform: "capitalize" },
-
-  tabStrip: { flexGrow: 0, backgroundColor: colors.surfaceCard },
-  tabStripContent: { gap: spacing.sm, paddingHorizontal: control.screenPadding, paddingBottom: spacing.md },
-  tab: {
-    height: 42,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: "center",
     justifyContent: "center",
+    gap: 4,
+    borderRadius: 17,
+    backgroundColor: "#EEF1EF",
   },
-  tabActive: { backgroundColor: colors.brand },
-  tabText: { ...type.label, color: colors.textSecondary },
+  tabActive: { backgroundColor: colors.upInk },
+  tabText: { ...type.label, fontFamily: fonts.bold, fontSize: 10.5, color: colors.text, flexShrink: 1 },
   tabTextActive: { color: colors.onBrand },
+  tabNotch: {
+    position: "absolute",
+    bottom: -5,
+    alignSelf: "center",
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 6,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderTopColor: colors.upInk,
+  },
   tabLoading: { marginTop: spacing.xxl },
 
-  content: { padding: control.screenPadding, gap: spacing.md },
+  content: { paddingHorizontal: 8, paddingTop: 12, gap: 10 },
   card: {
     backgroundColor: colors.surfaceCard,
-    borderRadius: radius.lg,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
+    borderColor: colors.divider,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 8,
     ...shadow.card,
   },
-  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  cardTitle: { ...type.h2, fontSize: 18, color: colors.text, flexShrink: 1 },
-  cardUnit: { ...type.caption, color: colors.textMuted },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  titleWithIcon: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+  cardTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 15, lineHeight: 20, color: colors.text, flexShrink: 1 },
+  cardUnit: { ...type.caption, fontFamily: fonts.regular, fontSize: 11, color: colors.textSecondary },
+  sectionTitle: { flexDirection: "row", alignItems: "center", gap: 7 },
+  sectionBar: { width: 4, height: 18, borderRadius: 2, backgroundColor: colors.priceUp },
 
-  unitToggle: { flexDirection: "row", backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, padding: 3, flexShrink: 0 },
-  unitChip: { paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill },
-  unitChipActive: { backgroundColor: colors.brand },
-  unitText: { ...type.tiny, color: colors.textSecondary },
+  unitToggle: { flexDirection: "row", backgroundColor: "#EEF1EF", borderRadius: 16, padding: 2, flexShrink: 0 },
+  unitChip: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 14 },
+  unitChipActive: { backgroundColor: colors.upInk },
+  unitText: { ...type.tiny, fontFamily: fonts.semibold, fontSize: 10.5, color: colors.textSecondary },
   unitTextActive: { color: colors.onBrand },
 
-  tableHead: { flexDirection: "row", gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  th: { ...type.tiny, color: colors.textMuted },
-  tr: { flexDirection: "row", gap: spacing.sm, alignItems: "center", paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  colMarket: { flex: 1.4, minWidth: 0 },
-  colNum: { flex: 1, minWidth: 0, alignItems: "flex-end" },
-  td: { ...type.numSm, fontSize: 14, color: colors.text },
-  tdMuted: { color: colors.textMuted },
-  tdStrong: { ...type.numSm, fontSize: 15, color: colors.text },
-  tdMarket: { ...type.label, color: colors.text },
-  tdState: { ...type.tiny, color: colors.textMuted },
+  tableHead: { flexDirection: "row", alignItems: "center", paddingBottom: 6, marginTop: 4 },
+  th: { ...type.tiny, fontFamily: fonts.medium, fontSize: 9.5, color: colors.text },
+  tr: { flexDirection: "row", alignItems: "center", minHeight: 33, borderTopWidth: 1, borderTopColor: colors.divider },
+  colMarket: { flex: 1.45, minWidth: 0 },
+  colYest: { flex: 1, minWidth: 0, textAlign: "right", paddingRight: 4 },
+  colToday: { flex: 1.05, minWidth: 0, textAlign: "center" },
+  colChange: { flex: 1.1, minWidth: 0, textAlign: "center" },
+  colArr: { flex: 1.3, minWidth: 0, alignItems: "flex-end" },
+  marketCell: { flexDirection: "row", alignItems: "center", gap: 3 },
+  todayCell: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: "#F0F7F0" },
+  td: { ...type.numSm, fontFamily: fonts.semibold, fontSize: 11, color: colors.text },
+  tdMuted: { color: colors.textSecondary },
+  tdStrong: { ...type.numSm, fontFamily: fonts.bold, fontSize: 11.5, color: colors.text },
+  tdMarket: { ...type.label, fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 13, color: colors.text, flexShrink: 1 },
+  arrPill: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "#E8F4E8", borderRadius: 8, paddingHorizontal: 5, paddingVertical: 3 },
+  arrText: { ...type.numSm, fontFamily: fonts.bold, fontSize: 10, lineHeight: 13, color: colors.text },
 
   periodRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  period: { minWidth: 46, height: 36, paddingHorizontal: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" },
-  periodActive: { backgroundColor: colors.brand },
-  periodText: { ...type.label, fontSize: 13, color: colors.textSecondary },
+  period: { minWidth: 36, height: 26, paddingHorizontal: 9, borderRadius: 13, backgroundColor: "#EEF1EF", alignItems: "center", justifyContent: "center" },
+  periodActive: { backgroundColor: colors.upInk },
+  periodText: { ...type.label, fontFamily: fonts.semibold, fontSize: 11, color: colors.textSecondary },
   periodTextActive: { color: colors.onBrand },
 
-  statRow: { flexDirection: "row", gap: 6 },
-  stat: { flex: 1, minWidth: 0, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: 6, gap: 2 },
-  statLabel: { ...type.tiny, fontSize: 10, color: colors.textMuted },
-  statValue: { ...type.numSm, fontSize: 13, color: colors.text },
+  statRow: { flexDirection: "row", backgroundColor: "#F3F7F3", borderRadius: 10, paddingVertical: 8 },
+  stat: { flex: 1, minWidth: 0, alignItems: "center", gap: 3, borderRightWidth: 1, borderRightColor: colors.divider, paddingHorizontal: 2 },
+  statLabel: { ...type.tiny, fontFamily: fonts.medium, fontSize: 9.5, color: colors.text, textAlign: "center" },
+  statValue: { ...type.numSm, fontFamily: fonts.extrabold, fontSize: 13.5, lineHeight: 18, color: colors.text },
 
-  outlookCard: { backgroundColor: colors.upTint, borderColor: "#CDE9DA" },
+  outlookCard: { backgroundColor: "#F1F8F1", borderColor: "#DDEEDD" },
   outlookCardDown: { backgroundColor: colors.downTint, borderColor: "#F6D4D4" },
   outlookCardFlat: { backgroundColor: colors.goldTint, borderColor: "#F0DFB4" },
-  outlookDirection: { ...type.display, fontSize: 30, color: colors.brand, textTransform: "capitalize" },
-  outlookBody: { ...type.body, color: colors.text },
-  provenance: { ...type.caption, color: colors.textMuted },
+  outlookRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  outlookText: { flex: 1, minWidth: 0, gap: 3 },
+  outlookDirection: { ...type.display, fontFamily: fonts.extrabold, fontSize: 26, lineHeight: 32, color: colors.upInk, textTransform: "capitalize" },
+  outlookBody: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  provenance: { ...type.caption, fontSize: 10, color: colors.textSecondary },
+  art: { width: 92, height: 74, justifyContent: "flex-end", alignItems: "flex-end" },
+  artArrow: { position: "absolute", top: 0, right: 0 },
+  artBars: { flexDirection: "row", alignItems: "flex-end", gap: 5 },
+  artBar: { width: 12, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
 
-  factorRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
-  factorBody: { flex: 1, minWidth: 0, gap: 2 },
-  factorLabel: { ...type.h3, fontSize: 16, color: colors.text },
-  factorDetail: { ...type.caption, color: colors.textSecondary },
-  signal: { borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  signalText: { ...type.tiny },
+  factorRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider },
+  factorRowFirst: { borderTopWidth: 0 },
+  factorIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: "#E8F4E8", alignItems: "center", justifyContent: "center" },
+  factorLabel: { ...type.h3, fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 15, color: colors.text, width: 70 },
+  factorRule: { width: 1, alignSelf: "stretch", backgroundColor: colors.divider },
+  factorDetail: { ...type.caption, fontSize: 11, lineHeight: 14.5, color: colors.text, flex: 1, minWidth: 0 },
+  signal: { borderRadius: 14, paddingHorizontal: 9, paddingVertical: 5, minWidth: 66, alignItems: "center" },
+  signalText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 11 },
 
   notice: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md },
-  noticeText: { ...type.caption, color: colors.textSecondary, flex: 1 },
+  noticeText: { ...type.caption, fontSize: 11, color: colors.textSecondary, flex: 1 },
 
-  bulletRow: { flexDirection: "row", gap: spacing.md, alignItems: "center", paddingVertical: 6 },
-  bullet: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.downInk },
-  bulletText: { ...type.body, color: colors.text, flex: 1 },
-  disclaimer: { ...type.caption, color: colors.textMuted },
+  riskCard: { backgroundColor: "#FDF3F2", borderColor: "#F7DEDC" },
+  bulletRow: { flexDirection: "row", gap: spacing.md, alignItems: "center", paddingVertical: 7, borderTopWidth: 1, borderTopColor: "#F3DAD7" },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#E5452B" },
+  bulletText: { ...type.body, fontSize: 12.5, color: colors.text, flex: 1 },
+  disclaimer: { ...type.caption, fontSize: 10, color: colors.textMuted },
 
-  bodyText: { ...type.body, color: colors.text },
+  bodyText: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text },
   factRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.divider },
-  factKey: { ...type.caption, color: colors.textMuted, flex: 1 },
-  factValue: { ...type.label, color: colors.text, flex: 1.3, textAlign: "right" },
+  factKey: { ...type.caption, fontSize: 11, color: colors.textSecondary, flex: 1 },
+  factValue: { ...type.label, fontFamily: fonts.semibold, fontSize: 11.5, color: colors.text, flex: 1.3, textAlign: "right" },
   gradeRow: { gap: 2, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
-  gradeName: { ...type.h3, fontSize: 16, color: colors.text },
+  gradeName: { ...type.h3, fontFamily: fonts.bold, fontSize: 12, color: colors.text },
 
   brokerage: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.brandTint,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
+    gap: 10,
+    backgroundColor: "#EEF7EE",
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
-  brokerageIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surfaceCard, alignItems: "center", justifyContent: "center" },
+  brokerageIcon: { width: 58, height: 48, alignItems: "center", justifyContent: "center", paddingRight: 8, borderRightWidth: 1, borderRightColor: colors.divider },
   brokerageBody: { flex: 1, minWidth: 0, gap: 1 },
-  brokerageKicker: { ...type.tiny, fontSize: 11, color: colors.brand, letterSpacing: 0.6 },
-  brokerageTitle: { ...type.h3, fontSize: 17, color: colors.text },
-  brokerageText: { ...type.caption, color: colors.textSecondary },
+  brokerageKicker: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, color: colors.upInk, letterSpacing: 0.8 },
+  brokerageTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 22, color: colors.upInk },
+  brokerageText: { ...type.caption, fontSize: 11.5, lineHeight: 15, color: colors.text },
 });
