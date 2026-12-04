@@ -1,3 +1,4 @@
+import { useScale } from "@/src/theme/scale";
 import { Image } from "expo-image";
 import React from "react";
 import { ImageStyle, StyleSheet, Text, View, ViewStyle } from "react-native";
@@ -39,7 +40,7 @@ export function CommodityThumb({
   slug,
   category,
   name,
-  size = 56,
+  size: baseSize = 56,
   rounded = "circle",
   style,
   testID,
@@ -54,6 +55,8 @@ export function CommodityThumb({
   style?: ViewStyle;
   testID?: string;
 }) {
+  const scale = useScale();
+  const size = Math.round((baseSize * scale.size) / 100);
   const borderRadius = rounded === "circle" ? size / 2 : radius.sm;
   const [base, light] = PALETTE[category ?? "grains"] ?? PALETTE.grains;
 

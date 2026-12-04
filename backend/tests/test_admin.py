@@ -253,7 +253,7 @@ class TestAdminIngestion:
         assert run["parsed"] >= 1
         item = self._find_pending_by_raw(admin_auth, marker)
         assert item is not None, "well-formed dhaniya message missing from pending queue"
-        assert item["commodity_name"] == "Coriander Seed"
+        assert item["commodity_name"] == "Dhaniya"
         assert item["market_name"] == "Kota"
         assert item["grade"] == "Double Parrot"
         assert item["modal_price"] == 7275
@@ -280,7 +280,7 @@ class TestAdminIngestion:
     def test_hindi_trade_aliases_parse(self, admin_auth):
         cases = [
             ("jeera",   f"Unjha Jeera Bold 22700-22900 Rs/Quintal 5000 bags TEST_J_{random.randint(1,99999)}",  "Jeera"),
-            ("saunf",   f"Gondal saunf Export Quality 12400-12500 Rs/Quintal TEST_S_{random.randint(1,99999)}", "Fennel"),
+            ("saunf",   f"Gondal saunf Export Quality 12400-12500 Rs/Quintal TEST_S_{random.randint(1,99999)}", "Saunf"),
             ("sarson",  f"Sri Ganganagar sarson 5600-5700 Rs/Quintal 3100 bags TEST_M_{random.randint(1,99999)}", "Mustard"),
             ("kapas",   f"Rajkot kapas narma 6800-6900 Rs/Quintal 900 bags TEST_K_{random.randint(1,99999)}",  None),
         ]

@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
@@ -16,6 +16,7 @@ import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 
 type ProfilePayload = {
@@ -42,7 +43,8 @@ const TYPE_LABEL: Record<string, string> = {
   warehouse: "Warehouse",
 };
 
-export default function ProfileScreen() {
+function ProfileScreen() {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useI18n();
@@ -74,13 +76,12 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader />
+      <AppHeader title={t("nav.profile")} />
       <ScrollView
         testID="profile-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{t("profile.myProfile")}</Text>
 
         {loading && !data ? (
           <ActivityIndicator color={colors.brand} style={styles.loading} />
@@ -244,6 +245,7 @@ function Row({
   alertCount?: number;
   testID: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <Pressable
       testID={testID}
@@ -274,7 +276,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: 8, paddingTop: 2 },
   loading: { marginTop: spacing.xxl },
@@ -410,3 +412,12 @@ const styles = StyleSheet.create({
   },
   logoutText: { ...type.h3, fontFamily: fonts.medium, fontSize: 15, color: "#D91E1E" },
 });
+
+
+export default function ProfileScreenPage() {
+  return (
+    <ScalePage page="profile">
+      <ProfileScreen />
+    </ScalePage>
+  );
+}

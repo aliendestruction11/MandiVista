@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -18,6 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type, fonts } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 import { SectionHeader } from "@/src/ui/SectionHeader";
@@ -66,7 +67,8 @@ const money = (value: number | null) =>
     ? "—"
     : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
-export default function HomeScreen() {
+function HomeScreen() {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
@@ -444,15 +446,18 @@ function MoversCard({
   onPress: (id: string) => void;
   testID: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   const up = tone === "up";
   return (
     <View testID={testID} style={[styles.moverCard, up ? styles.moverUp : styles.moverDown]}>
       <View style={styles.moverHead}>
-        <Feather
-          name={up ? "trending-up" : "trending-down"}
-          size={17}
-          color={up ? colors.upInk : colors.downInk}
-        />
+        <View style={styles.moverIcon}>
+          <Feather
+            name={up ? "trending-up" : "trending-down"}
+            size={14}
+            color={up ? colors.upInk : colors.downInk}
+          />
+        </View>
         <Text style={[styles.moverTitle, { color: up ? colors.upInk : colors.downInk }]}>
           {title}
         </Text>
@@ -460,13 +465,13 @@ function MoversCard({
       {items.length === 0 ? (
         <Text style={styles.moverEmpty}>—</Text>
       ) : (
-        items.map((item) => (
+        items.map((item, index) => (
           <Pressable
             key={item.id}
             testID={`${testID}-${item.slug}`}
             accessibilityRole="button"
             onPress={() => onPress(item.id)}
-            style={styles.moverRow}
+            style={[styles.moverRow, index > 0 && (up ? styles.moverRuleUp : styles.moverRuleDown)]}
           >
             <Text style={styles.moverName} numberOfLines={1}>
               {label(item)}
@@ -486,7 +491,7 @@ function MoversCard({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: control.screenPadding, paddingTop: 4, gap: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
@@ -505,22 +510,25 @@ const styles = StyleSheet.create({
 
   // movers
   moversRow: { flexDirection: "row", gap: 7 },
-  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, paddingHorizontal: 12, paddingTop: 5, paddingBottom: 6 },
+  moverCard: { flex: 1, minWidth: 0, borderRadius: radius.lg, paddingHorizontal: 11, paddingTop: 10, paddingBottom: 4 },
   moverUp: { backgroundColor: "#E8F6E8" },
   moverDown: { backgroundColor: "#FDEBEB" },
-  moverHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 1 },
-  moverTitle: { ...type.h3, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, flexShrink: 1 },
+  moverHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 },
+  moverIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
+  moverRuleUp: { borderTopWidth: 1, borderTopColor: "rgba(14,122,71,0.14)" },
+  moverRuleDown: { borderTopWidth: 1, borderTopColor: "rgba(198,40,40,0.14)" },
+  moverTitle: { ...type.h3, fontFamily: fonts.extrabold, fontSize: 12.5, lineHeight: 17, flexShrink: 1 },
   moverRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 4,
-    paddingVertical: 0,
+    paddingVertical: 6,
   },
-  moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 12, lineHeight: 17, color: colors.text, flexShrink: 1 },
+  moverName: { ...type.body, fontFamily: fonts.bold, fontSize: 11, lineHeight: 15, color: colors.text, flexShrink: 1 },
   // The number is the data: it never shrinks or truncates. A long commodity
   // name gives way instead.
-  moverPct: { ...type.numSm, fontSize: 12.3, lineHeight: 17, flexShrink: 0 },
+  moverPct: { ...type.numSm, fontSize: 11, lineHeight: 15, flexShrink: 0 },
   moverEmpty: { ...type.body, color: colors.textMuted },
 
   // watchlist rows (mockup: ~34pt rows, 32pt photo, price + fixed-width pill + chevron)
@@ -603,3 +611,12 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: colors.brand },
   exploreDelta: { ...type.numSm, fontSize: 11, lineHeight: 14 },
 });
+
+
+export default function HomeScreenPage() {
+  return (
+    <ScalePage page="home">
+      <HomeScreen />
+    </ScalePage>
+  );
+}

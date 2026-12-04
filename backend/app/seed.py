@@ -18,24 +18,24 @@ from app.models.entities import Commodity, CommodityGrade, MarketObservation, Ma
 logger = logging.getLogger(__name__)
 
 COMMODITIES = [
-    ("coriander-seed", "Coriander Seed", "धनिया", "spices", 7800, "Kota", "Rajasthan"),
-    ("jeera", "Jeera (Cumin)", "जीरा", "spices", 22500, "Unjha", "Gujarat"),
+    ("coriander-seed", "Dhaniya", "धनिया", "spices", 7800, "Kota", "Rajasthan"),
+    ("jeera", "Jeera", "जीरा", "spices", 22500, "Unjha", "Gujarat"),
     ("turmeric", "Turmeric", "हल्दी", "spices", 13800, "Nizamabad", "Telangana"),
     ("red-chilli", "Red Chilli", "लाल मिर्च", "spices", 16400, "Guntur", "Andhra Pradesh"),
-    ("fennel", "Fennel (Saunf)", "सौंफ", "spices", 11200, "Mandsaur", "Madhya Pradesh"),
+    ("fennel", "Saunf", "सौंफ", "spices", 11200, "Mandsaur", "Madhya Pradesh"),
     ("wheat", "Wheat", "गेहूं", "grains", 2680, "Indore", "Madhya Pradesh"),
     ("maize", "Maize", "मक्का", "grains", 2190, "Davangere", "Karnataka"),
     ("paddy", "Paddy", "धान", "grains", 2310, "Karnal", "Haryana"),
     ("barley", "Barley", "जौ", "grains", 2050, "Jaipur", "Rajasthan"),
-    ("chana", "Chana (Gram)", "चना", "pulses", 6150, "Delhi", "Delhi"),
-    ("tur-arhar", "Tur (Arhar)", "तूर", "pulses", 9800, "Latur", "Maharashtra"),
+    ("chana", "Chana", "चना", "pulses", 6150, "Delhi", "Delhi"),
+    ("tur-arhar", "Tur", "तूर", "pulses", 9800, "Latur", "Maharashtra"),
     ("moong", "Moong", "मूंग", "pulses", 7450, "Jalna", "Maharashtra"),
     ("urad", "Urad", "उड़द", "pulses", 8300, "Indore", "Madhya Pradesh"),
     ("soybean", "Soybean", "सोयाबीन", "oilseeds", 4620, "Indore", "Madhya Pradesh"),
     ("mustard", "Mustard", "सरसों", "oilseeds", 5480, "Jaipur", "Rajasthan"),
     ("groundnut", "Groundnut", "मूंगफली", "oilseeds", 6350, "Rajkot", "Gujarat"),
     ("cotton", "Cotton", "कपास", "cotton", 7250, "Rajkot", "Gujarat"),
-    ("kapas-narma", "Kapas (Narma)", "नरमा", "cotton", 7050, "Adilabad", "Telangana"),
+    ("kapas-narma", "Kapas", "नरमा", "cotton", 7050, "Adilabad", "Telangana"),
 ]
 
 # A second reporting mandi per commodity, so the app shows what it is for: the same
@@ -101,19 +101,21 @@ async def run_seed() -> None:
 
     # --- commodities ----------------------------------------------------
     for slug, name, name_hi, category, base_price, market, state in COMMODITIES:
+        initial = Commodity(
+            slug=slug,
+            name=name,
+            name_hi=name_hi,
+            category=category,
+            description=None,
+            photo_url=None,
+            encyclopedia={"reference_market": market, "reference_state": state},
+        ).to_mongo()
+        initial.pop("name", None)  # `name` is set below; Mongo rejects it in both operators
         await db.commodities.update_one(
             {"slug": slug},
-            {
-                "$setOnInsert": Commodity(
-                    slug=slug,
-                    name=name,
-                    name_hi=name_hi,
-                    category=category,
-                    description=None,
-                    photo_url=None,
-                    encyclopedia={"reference_market": market, "reference_state": state},
-                ).to_mongo()
-            },
+            # The trade name follows this list on every start-up, so databases seeded earlier
+            # pick up renames (e.g. "Coriander Seed" -> "Dhaniya").
+            {"$set": {"name": name}, "$setOnInsert": initial},
             upsert=True,
         )
 

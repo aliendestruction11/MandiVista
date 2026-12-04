@@ -1,4 +1,4 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -18,7 +18,10 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
+import { useAuth } from "@/src/context/AuthContext";
+import { openWhatsApp } from "@/src/utils/whatsapp";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
@@ -143,7 +146,8 @@ const FACTOR_ICON: Record<string, React.ComponentProps<typeof Ionicons>["name"]>
 const titleCase = (key: string) =>
   key.replace(/_/g, " ").replace(/^\w/, (ch) => ch.toUpperCase());
 
-export default function CommodityDetailScreen() {
+function CommodityDetailScreen() {
+  const styles = useScaledStyles(baseStyles);
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -637,6 +641,7 @@ export default function CommodityDetailScreen() {
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.sectionTitle}>
       <View style={styles.sectionBar} />
@@ -647,6 +652,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 /** Ascending bars with an arrow for bullish, descending for bearish, flat bars otherwise. */
 function OutlookArt({ direction }: { direction: string }) {
+  const styles = useScaledStyles(baseStyles);
   const tone =
     direction === "bearish" ? colors.downInk : direction === "neutral" ? colors.goldInk : colors.priceUp;
   const heights =
@@ -674,6 +680,7 @@ function Stat({
   value: string;
   tone?: "up" | "down";
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.stat}>
       <Text style={styles.statLabel} numberOfLines={1}>
@@ -694,6 +701,7 @@ function Stat({
 }
 
 function SignalPill({ signal, t }: { signal: Factor["signal"]; t: (key: any) => string }) {
+  const styles = useScaledStyles(baseStyles);
   const map = {
     bullish: { label: t("detail.supportive"), bg: colors.upTint, fg: colors.upInk },
     bearish: { label: t("detail.negative"), bg: colors.downTint, fg: colors.downInk },
@@ -708,13 +716,19 @@ function SignalPill({ signal, t }: { signal: Factor["signal"]; t: (key: any) => 
 }
 
 function BrokerageBanner({ commodity }: { commodity: string }) {
+  const styles = useScaledStyles(baseStyles);
   const { t } = useI18n();
-  const router = useRouter();
+  const { business } = useAuth();
+  const send = () =>
+    openWhatsApp(
+      `Hello MandiVista, I would like to buy or sell ${commodity} through your brokerage. Please get in touch.` +
+        (business?.business_name ? `\n\n${business.business_name}` : ""),
+    );
   return (
     <Pressable
       testID="brokerage-banner"
       accessibilityRole="button"
-      onPress={() => router.push("/connect")}
+      onPress={send}
       style={styles.brokerage}
     >
       <View style={styles.brokerageIcon}>
@@ -732,7 +746,7 @@ function BrokerageBanner({ commodity }: { commodity: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { ...type.body, color: colors.textMuted },
@@ -880,3 +894,12 @@ const styles = StyleSheet.create({
   brokerageTitle: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 22, color: colors.upInk },
   brokerageText: { ...type.caption, fontSize: 11.5, lineHeight: 15, color: colors.text },
 });
+
+
+export default function CommodityDetailScreenPage() {
+  return (
+    <ScalePage page="commodities">
+      <CommodityDetailScreen />
+    </ScalePage>
+  );
+}

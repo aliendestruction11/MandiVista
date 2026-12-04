@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, radius, type } from "@/src/theme/tokens";
 
 const TINTS = [colors.brandTint, colors.goldTint, "#E6EEF8", "#F0E8F6"];
@@ -23,6 +24,7 @@ export function MutualAvatars({
   size?: number;
   testID?: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   if (count <= 0) return null;
   const shown = initials.length > 0 ? initials.slice(0, 3) : Array(Math.min(count, 3)).fill("");
   const overflow = count - shown.length;
@@ -66,7 +68,7 @@ export function MutualAvatars({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   avatar: {
     alignItems: "center",

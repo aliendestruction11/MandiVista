@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -18,6 +18,7 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
@@ -63,7 +64,8 @@ const longDate = (iso: string | null) => {
   });
 };
 
-export default function MarketScreen() {
+function MarketScreen() {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -96,7 +98,7 @@ export default function MarketScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.market")} />
         <View testID="market-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -108,7 +110,7 @@ export default function MarketScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.market")} />
         <View testID="market-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -125,7 +127,7 @@ export default function MarketScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader />
+      <AppHeader title={t("nav.market")} />
       <ScrollView
         testID="market-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -138,9 +140,6 @@ export default function MarketScreen() {
           />
         }
       >
-        <Text testID="market-title" style={styles.title}>
-          {t("nav.market")}
-        </Text>
         <Text style={styles.subtitle}>
           {t("market.yourWatchlist")} ({rows.length})
         </Text>
@@ -199,7 +198,7 @@ export default function MarketScreen() {
                     {item.top_markets.length === 0 ? (
                       <Text style={styles.noMarket}>—</Text>
                     ) : (
-                      item.top_markets.map((market) => (
+                      item.top_markets.slice(0, 1).map((market) => (
                         <View key={market.market_name} style={styles.marketChip}>
                           <View style={styles.marketNameRow}>
                             <Feather name="map-pin" size={9} color={colors.textSecondary} />
@@ -223,7 +222,6 @@ export default function MarketScreen() {
                   </Text>
                   <DeltaPill
                     changePct={item.change_pct}
-                    change={item.change}
                     style={styles.delta}
                   />
                   <Sparkline
@@ -244,7 +242,7 @@ export default function MarketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   // The mockup runs cards nearly edge to edge on this screen; headings sit further in.
   content: { paddingHorizontal: 6, paddingTop: 4 },
@@ -306,3 +304,12 @@ const styles = StyleSheet.create({
   emptyTitle: { ...type.h3, color: colors.text },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 });
+
+
+export default function MarketScreenPage() {
+  return (
+    <ScalePage page="market">
+      <MarketScreen />
+    </ScalePage>
+  );
+}

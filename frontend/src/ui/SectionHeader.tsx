@@ -1,7 +1,8 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, spacing, type, fonts } from "@/src/theme/tokens";
 
 /** Section title with an optional action. The action keeps a 48px tap target. */
@@ -18,6 +19,7 @@ export function SectionHeader({
   onAction?: () => void;
   testID?: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View testID={testID} style={styles.row}>
       <Text style={styles.title} numberOfLines={1}>
@@ -40,7 +42,7 @@ export function SectionHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

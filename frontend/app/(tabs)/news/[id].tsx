@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -17,6 +17,7 @@ import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 import { timeAgo } from "@/src/utils/time";
@@ -62,7 +63,8 @@ type Payload = {
 const money = (value: number | null) =>
   value === null || value === undefined ? "—" : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
-export default function NewsDetailScreen() {
+function NewsDetailScreen() {
+  const styles = useScaledStyles(baseStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -325,7 +327,7 @@ export default function NewsDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { ...type.body, color: colors.textMuted },
@@ -392,3 +394,12 @@ const styles = StyleSheet.create({
   relatedHeadline: { ...type.h3, fontSize: 12.5, lineHeight: 17, color: colors.text },
   unit: { ...type.caption, color: colors.textMuted },
 });
+
+
+export default function NewsDetailScreenPage() {
+  return (
+    <ScalePage page="home">
+      <NewsDetailScreen />
+    </ScalePage>
+  );
+}

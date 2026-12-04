@@ -1,4 +1,4 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@/src/ui/icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -19,7 +19,10 @@ import { AppHeader } from "@/src/components/AppHeader";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
+import { useAuth } from "@/src/context/AuthContext";
+import { openWhatsApp } from "@/src/utils/whatsapp";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, shadow, spacing, type } from "@/src/theme/tokens";
 import { DeltaPill } from "@/src/ui/DeltaPill";
 
@@ -74,7 +77,9 @@ const money = (value: number | null | undefined) =>
     ? "—"
     : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
-export default function CommoditiesScreen() {
+function CommoditiesScreen() {
+  const { business } = useAuth();
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
@@ -151,7 +156,7 @@ export default function CommoditiesScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.commodities")} />
         <View testID="commodities-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.muted}>{t("common.loading")}</Text>
@@ -163,7 +168,7 @@ export default function CommoditiesScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.commodities")} />
         <View testID="commodities-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -175,7 +180,7 @@ export default function CommoditiesScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader />
+      <AppHeader title={t("nav.commodities")} />
       <ScrollView
         testID="commodities-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -189,9 +194,6 @@ export default function CommoditiesScreen() {
           />
         }
       >
-        <Text testID="commodities-title" style={styles.title}>
-          {t("nav.commodities")}
-        </Text>
         <Text style={styles.subtitle}>{t("commodities.subtitle")}</Text>
 
         <View style={styles.search}>
@@ -285,7 +287,7 @@ export default function CommoditiesScreen() {
                       </Text>
                     </View>
                     <View style={styles.markets}>
-                      {item.top_markets.slice(0, 2).map((market) => (
+                      {item.top_markets.slice(0, 1).map((market) => (
                         <View key={market.market_name} style={styles.marketChip}>
                           <View style={styles.marketNameRow}>
                             <Feather name="map-pin" size={9} color={colors.textSecondary} />
@@ -344,7 +346,13 @@ export default function CommoditiesScreen() {
             testID="commodities-go-premium"
             label={t("commodities.sendRequest")}
             trailingIcon="arrow-right"
-            onPress={() => router.push("/connect?findForMe=1")}
+            onPress={() =>
+              openWhatsApp(
+                "Hello MandiVista, I am looking for a business connection (buyer / seller). " +
+                  "Please help me find the right contacts." +
+                  (business?.business_name ? `\n\n${business.business_name}` : ""),
+              )
+            }
             style={styles.findButton}
           />
         </View>
@@ -353,7 +361,7 @@ export default function CommoditiesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   // The mockup runs cards nearly edge to edge on this screen; headings sit further in.
   content: { paddingHorizontal: 6, paddingTop: 4 },
@@ -453,3 +461,12 @@ const styles = StyleSheet.create({
   findText: { ...type.caption, fontSize: 10.5, lineHeight: 14, color: colors.text },
   findButton: { alignSelf: "center", minHeight: 34, height: 34, paddingHorizontal: 12 },
 });
+
+
+export default function CommoditiesScreenPage() {
+  return (
+    <ScalePage page="commodities">
+      <CommoditiesScreen />
+    </ScalePage>
+  );
+}

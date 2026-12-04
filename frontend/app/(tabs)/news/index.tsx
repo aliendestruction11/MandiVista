@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -19,6 +19,7 @@ import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
 
@@ -42,7 +43,8 @@ type Payload = {
   categories: { label: string; count: number }[];
 };
 
-export default function NewsListScreen() {
+function NewsListScreen() {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
@@ -288,7 +290,7 @@ export default function NewsListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   hero: {
     backgroundColor: colors.brand,
@@ -359,3 +361,12 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 });
+
+
+export default function NewsListScreenPage() {
+  return (
+    <ScalePage page="home">
+      <NewsListScreen />
+    </ScalePage>
+  );
+}

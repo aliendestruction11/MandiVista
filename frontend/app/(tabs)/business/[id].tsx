@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -18,8 +18,9 @@ import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
-import { BusinessCard, type Business } from "@/src/ui/BusinessCard";
+import { BusinessTile, TILE_WIDTH, type Business } from "@/src/ui/BusinessCard";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
 
 type Contact = {
@@ -57,7 +58,8 @@ type Payload = {
   contact_access: { plan: string; remaining_today: number | null; unlimited: boolean };
 };
 
-export default function BusinessProfileScreen() {
+function BusinessProfileScreen() {
+  const styles = useScaledStyles(baseStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -371,14 +373,23 @@ export default function BusinessProfileScreen() {
         {data.related.length > 0 ? (
           <View style={styles.relatedBlock}>
             <Text style={styles.cardTitle}>{t("business.related")}</Text>
-            {data.related.map((business) => (
-              <BusinessCard
-                key={business.id}
-                business={business}
-                mutualLabel={t("connect.mutualConnections")}
-                onPress={() => router.push(`/business/${business.id}`)}
-              />
-            ))}
+            <ScrollView
+              testID="related-slider"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={TILE_WIDTH + 8}
+              decelerationRate="fast"
+              contentContainerStyle={styles.slider}
+            >
+              {data.related.map((business) => (
+                <BusinessTile
+                  key={business.id}
+                  business={business}
+                  mutualLabel={t("connect.mutualConnections")}
+                  onPress={() => router.push(`/business/${business.id}`)}
+                />
+              ))}
+            </ScrollView>
           </View>
         ) : null}
       </ScrollView>
@@ -387,6 +398,7 @@ export default function BusinessProfileScreen() {
 }
 
 function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel} numberOfLines={1}>
@@ -400,6 +412,7 @@ function Fact({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 function Verification({ ok, label }: { ok: boolean; label: string }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.verificationRow}>
       <Feather
@@ -412,7 +425,7 @@ function Verification({ ok, label }: { ok: boolean; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   center: { alignItems: "center", justifyContent: "center", gap: spacing.md },
   muted: { ...type.body, color: colors.textMuted },
@@ -549,4 +562,14 @@ const styles = StyleSheet.create({
   mapLinkText: { ...type.label, color: colors.brand },
 
   relatedBlock: { gap: spacing.md },
+  slider: { gap: 8, paddingRight: 8 },
 });
+
+
+export default function BusinessProfileScreenPage() {
+  return (
+    <ScalePage page="connect">
+      <BusinessProfileScreen />
+    </ScalePage>
+  );
+}

@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -17,8 +17,9 @@ import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { AppHeader } from "@/src/components/AppHeader";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
-import { BusinessCard, type Business, type BusinessCommodity } from "@/src/ui/BusinessCard";
+import { BusinessCard, BusinessTile, TILE_WIDTH, type Business, type BusinessCommodity } from "@/src/ui/BusinessCard";
 
 type BusinessType = { key: string; label: string; label_hi: string; count: number };
 
@@ -31,7 +32,8 @@ type Payload = {
 const compact = (value: number) =>
   value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}K` : String(value);
 
-export default function ConnectScreen() {
+function ConnectScreen() {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -107,7 +109,7 @@ export default function ConnectScreen() {
   if (loading) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.connect")} />
         <View testID="connect-loading" style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -118,7 +120,7 @@ export default function ConnectScreen() {
   if (failed || !data) {
     return (
       <View style={styles.root}>
-        <AppHeader />
+        <AppHeader title={t("nav.connect")} />
         <View testID="connect-error" style={styles.center}>
           <Feather name="wifi-off" size={24} color={colors.error} />
           <Text style={styles.muted}>{t("common.error")}</Text>
@@ -130,7 +132,7 @@ export default function ConnectScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader />
+      <AppHeader title={t("nav.connect")} />
       <ScrollView
         testID="connect-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -220,9 +222,16 @@ export default function ConnectScreen() {
         {featured.length > 0 ? (
           <View style={styles.featuredBlock}>
             <Text style={styles.featuredHeading}>{t("connect.featured")}</Text>
-            <View style={styles.list}>
+            <ScrollView
+              testID="featured-slider"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={TILE_WIDTH + 8}
+              decelerationRate="fast"
+              contentContainerStyle={styles.slider}
+            >
               {featured.map((business) => (
-                <BusinessCard
+                <BusinessTile
                   key={business.id}
                   business={business}
                   featured
@@ -230,7 +239,7 @@ export default function ConnectScreen() {
                   mutualLabel={t("connect.mutualConnections")}
                 />
               ))}
-            </View>
+            </ScrollView>
             <Text style={styles.featuredNote}>{t("connect.featuredNote")}</Text>
           </View>
         ) : null}
@@ -252,6 +261,7 @@ function ChipRow({
   icon: React.ComponentProps<typeof Feather>["name"];
   testID: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.chipRowWrap}>
       <View style={styles.chipLead}>
@@ -290,7 +300,7 @@ function ChipRow({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: control.screenPadding, paddingTop: 6 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
@@ -381,9 +391,19 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   featuredBlock: { marginTop: spacing.xl, gap: 6 },
+  slider: { gap: 8, paddingRight: 8 },
   featuredHeading: { ...type.h2, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   featuredNote: { ...type.caption, color: colors.textMuted },
 
   empty: { alignItems: "center", gap: spacing.md, padding: spacing.xxl },
   emptyBody: { ...type.body, color: colors.textMuted, textAlign: "center" },
 });
+
+
+export default function ConnectScreenPage() {
+  return (
+    <ScalePage page="connect">
+      <ConnectScreen />
+    </ScalePage>
+  );
+}

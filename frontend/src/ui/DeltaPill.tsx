@@ -1,7 +1,8 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import React from "react";
 import { StyleSheet, Text, View, ViewStyle } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, radius, spacing, type, fonts } from "@/src/theme/tokens";
 
 /**
@@ -25,6 +26,7 @@ export function DeltaPill({
   testID?: string;
   style?: ViewStyle;
 }) {
+  const styles = useScaledStyles(baseStyles);
   if (changePct === null || changePct === undefined) {
     return (
       <View testID={testID} style={[styles.pill, styles.flat, style]}>
@@ -58,7 +60,7 @@ export function DeltaPill({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",

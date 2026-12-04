@@ -1,7 +1,8 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import React from "react";
 import { StyleSheet, Text, View, ViewStyle } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius } from "@/src/theme/tokens";
 
 /** Business identity is initials or an official logo only — never a personal photo (PRD §12). */
@@ -16,6 +17,7 @@ export function BusinessAvatar({
   style?: ViewStyle;
   testID?: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View
       testID={testID}
@@ -31,6 +33,7 @@ export function BusinessAvatar({
 }
 
 export function VerifiedTick({ size = 14 }: { size?: number }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View testID="verified-tick" style={styles.tick}>
       <Feather name="check" size={size * 0.7} color={colors.onBrand} />
@@ -39,6 +42,7 @@ export function VerifiedTick({ size = 14 }: { size?: number }) {
 }
 
 export function VerifiedPill({ label }: { label: string }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View testID="verified-pill" style={styles.pill}>
       <VerifiedTick size={12} />
@@ -48,6 +52,7 @@ export function VerifiedPill({ label }: { label: string }) {
 }
 
 export function TrustedPill({ label }: { label: string }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View testID="trusted-pill" style={[styles.pill, styles.trustedPill]}>
       <Feather name="award" size={12} color={colors.gold} />
@@ -57,6 +62,7 @@ export function TrustedPill({ label }: { label: string }) {
 }
 
 export function CommodityTag({ label }: { label: string }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.tag}>
       <Text style={styles.tagText} numberOfLines={1}>
@@ -66,7 +72,7 @@ export function CommodityTag({ label }: { label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   avatar: {
     backgroundColor: colors.brandTint,
     borderWidth: 1,

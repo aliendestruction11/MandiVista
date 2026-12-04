@@ -1,33 +1,36 @@
-import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
-import { BusinessAvatar } from "@/src/components/BusinessBits";
-import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
+import { useScaledStyles } from "@/src/theme/scale";
+import { colors, fonts, spacing, type } from "@/src/theme/tokens";
+import { Feather } from "@/src/ui/icons";
 
-/** Sticky app header used on Home and Connect: menu, brand, notifications, identity. */
+/**
+ * Sticky app header: brand mark, then the page name (or the wordmark on Home), the
+ * notification bell and a Hindi / English switch. Profile is reached from the tab bar, so
+ * there is no menu button or second profile shortcut here.
+ */
 export function AppHeader({
+  title,
   onBack,
   backTestID = "header-back-button",
 }: {
-  /** When given, the leading control becomes a back arrow instead of the menu. */
+  /** Page name shown beside the logo. Omit to show the MandiVista wordmark. */
+  title?: string;
+  /** When given, a back arrow is shown before the logo. */
   onBack?: () => void;
   backTestID?: string;
 } = {}) {
+  const styles = useScaledStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const toast = useToast();
   const { t, lang, setLang } = useI18n();
-  const { business, unreadNotifications, signOut } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const close = () => setMenuOpen(false);
+  const { unreadNotifications } = useAuth();
 
   return (
     <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
@@ -43,27 +46,24 @@ export function AppHeader({
           >
             <Feather name="arrow-left" size={22} color={colors.text} />
           </Pressable>
-        ) : (
-          <Pressable
-            testID="header-menu-button"
-            accessibilityRole="button"
-            onPress={() => setMenuOpen(true)}
-            hitSlop={10}
-            style={styles.iconButton}
-          >
-            <Feather name="menu" size={22} color={colors.text} />
-          </Pressable>
-        )}
+        ) : null}
 
         <View style={styles.brand}>
           <BrandMark size={28} />
-          <BrandWordmark size={22} />
+          {title ? (
+            <Text testID="header-title" style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+          ) : (
+            <BrandWordmark size={22} />
+          )}
         </View>
 
         <View style={styles.actions}>
           <Pressable
             testID="header-notifications-button"
             accessibilityRole="button"
+            accessibilityLabel={t("menu.notifications")}
             onPress={() => router.push("/notifications?from=home")}
             hitSlop={10}
             style={styles.iconButton}
@@ -71,122 +71,50 @@ export function AppHeader({
             <Feather name="bell" size={22} color={colors.text} />
             {unreadNotifications > 0 ? (
               <View testID="notification-dot" style={styles.badge}>
-                <Text style={styles.badgeText}>
-                  {unreadNotifications > 9 ? "9+" : unreadNotifications}
-                </Text>
+                <Text style={styles.badgeText}>{unreadNotifications > 9 ? "9+" : unreadNotifications}</Text>
               </View>
             ) : null}
           </Pressable>
-          <Pressable
-            testID="header-profile-button"
-            accessibilityRole="button"
-            onPress={() => router.push("/profile")}
-            hitSlop={8}
-          >
-            <BusinessAvatar initials={business?.initials} size={34} />
-          </Pressable>
+
+          <View testID="header-language-switch" style={styles.switch} accessibilityRole="radiogroup">
+            {(
+              [
+                ["hi", "HI"],
+                ["en", "EN"],
+              ] as const
+            ).map(([code, label]) => {
+              const on = lang === code;
+              return (
+                <Pressable
+                  key={code}
+                  testID={`header-lang-${code}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={code === "hi" ? "हिन्दी" : "English"}
+                  onPress={() => setLang(code)}
+                  style={[styles.seg, on && styles.segOn]}
+                >
+                  <Text style={[styles.segText, on && styles.segTextOn]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
-
-      <Modal visible={menuOpen} transparent animationType="slide" onRequestClose={close}>
-        <Pressable style={styles.backdrop} onPress={close} />
-        <View
-          testID="header-menu-sheet"
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}
-        >
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{t("menu.title")}</Text>
-
-          <MenuRow
-            testID="menu-saved-traders"
-            icon="bookmark"
-            label={t("menu.saved")}
-            onPress={() => {
-              close();
-              router.push("/saved-traders");
-            }}
-          />
-          <MenuRow
-            testID="menu-notifications"
-            icon="bell"
-            label={t("menu.notifications")}
-            onPress={() => {
-              close();
-              router.push("/notifications?from=home");
-            }}
-          />
-          <MenuRow
-            testID="menu-language"
-            icon="globe"
-            label={t("menu.language")}
-            value={lang === "en" ? "English" : "हिन्दी"}
-            onPress={() => setLang(lang === "en" ? "hi" : "en")}
-          />
-          <MenuRow
-            testID="menu-help"
-            icon="help-circle"
-            label={t("menu.help")}
-            onPress={() => {
-              close();
-              toast.show(t("menu.helpSoon"));
-            }}
-          />
-          <MenuRow
-            testID="menu-signout"
-            icon="log-out"
-            label={t("home.signOut")}
-            danger
-            onPress={async () => {
-              close();
-              await signOut();
-              router.replace("/login");
-            }}
-          />
-        </View>
-      </Modal>
     </View>
   );
 }
 
-function MenuRow({
-  icon,
-  label,
-  value,
-  onPress,
-  testID,
-  danger,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  label: string;
-  value?: string;
-  onPress: () => void;
-  testID: string;
-  danger?: boolean;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-    >
-      <Feather name={icon} size={18} color={danger ? colors.error : colors.brand} />
-      <Text style={[styles.menuLabel, danger && styles.menuLabelDanger]}>{label}</Text>
-      {value ? <Text style={styles.menuValue}>{value}</Text> : null}
-      {!danger ? <Feather name="chevron-right" size={18} color={colors.textMuted} /> : null}
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: {
     backgroundColor: colors.surfaceCard,
     paddingBottom: 6,
     paddingHorizontal: spacing.lg,
   },
   row: { flexDirection: "row", alignItems: "center" },
-  brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  actions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 0 },
+  title: { ...type.h1, fontFamily: fonts.extrabold, color: colors.text, flexShrink: 1 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 4 },
   iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   badge: {
     position: "absolute",
@@ -203,38 +131,14 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceCard,
   },
   badgeText: { fontFamily: fonts.bold, fontSize: 10, color: colors.onBrand },
-  backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
-  sheet: {
-    backgroundColor: colors.surfaceCard,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-  },
-  sheetHandle: {
-    alignSelf: "center",
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  sheetTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  menuRow: {
+  switch: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 46,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: 16,
+    padding: 2,
   },
-  pressed: { opacity: 0.7 },
-  menuLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
-  menuLabelDanger: { color: colors.error },
-  menuValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  seg: { minWidth: 32, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  segOn: { backgroundColor: colors.brand },
+  segText: { fontFamily: fonts.bold, fontSize: 12, color: colors.textSecondary },
+  segTextOn: { color: colors.onBrand },
 });

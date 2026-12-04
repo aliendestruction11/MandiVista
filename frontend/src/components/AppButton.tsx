@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/src/ui/icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
 import {
@@ -11,6 +11,7 @@ import {
   ViewStyle,
 } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 type Props = {
@@ -36,6 +37,7 @@ export function AppButton({
   leadingIcon = null,
   style,
 }: Props) {
+  const styles = useScaledStyles(baseStyles);
   const isDisabled = disabled || loading;
   const isPrimary = variant === "primary";
 
@@ -87,7 +89,7 @@ export function AppButton({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   base: {
     height: control.primaryButtonHeight,
     borderRadius: radius.md,
