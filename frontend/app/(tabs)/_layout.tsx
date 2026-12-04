@@ -76,7 +76,7 @@ export default function TabsLayout() {
         tabBarShowLabel: false,
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: [styles.bar, { height: control.tabBarHeight + bottom, paddingBottom: bottom }],
+        tabBarStyle: [styles.bar, { height: control.tabBarHeight + bottom + 6, paddingTop: 6, paddingBottom: bottom }],
         tabBarItemStyle: styles.item,
       }}
     >
@@ -165,7 +165,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceCard,
     borderTopColor: colors.border,
     borderTopWidth: 1,
-    paddingTop: 0,
   },
   tabItem: { alignItems: "center", justifyContent: "center", gap: 1, minWidth: 0, height: 52, borderRadius: 14 },
   iconBox: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
@@ -173,5 +172,5 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, textAlign: "center" },
   labelActive: { fontFamily: fonts.bold },
   // React Navigation puts a 5px padding on the tab anchor; zero it so the full word fits.
-  item: { height: control.tabBarHeight, padding: 0, justifyContent: "center" },
+  item: { height: control.tabBarHeight, marginTop: 6, padding: 0, justifyContent: "center" },
 });

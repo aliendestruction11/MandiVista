@@ -20,7 +20,7 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
-import { colors, control, radius, shadow, spacing, type } from "@/src/theme/tokens";
+import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
 
 type NewsItem = {
@@ -48,7 +48,7 @@ function NewsListScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
-  const { p, lang } = useI18n();
+  const { p, t, lang } = useI18n();
 
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,6 +117,12 @@ function NewsListScreen() {
     <View style={styles.root}>
       <AppHeader onBack={() => router.back()} backTestID="news-back" />
 
+      <View style={styles.pageHeader}>
+        <Text testID="news-title" style={styles.pageTitle}>{t("home.marketNews")}</Text>
+        <Text style={styles.pageSub}>
+          {p("Latest updates on commodities, trade, policy and global markets.")}
+        </Text>
+      </View>
       <ScrollView
         testID="news-screen"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -126,10 +132,6 @@ function NewsListScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.brand} />
         }
       >
-        <Text style={styles.pageSubtitle}>
-          {p("Latest updates on commodities, trade, policy and global markets.")}
-        </Text>
-
         <View style={styles.search}>
           <Feather name="search" size={17} color={colors.textMuted} />
           <TextInput
@@ -284,6 +286,15 @@ const baseStyles = StyleSheet.create({
   content: { padding: control.screenPadding },
   loading: { marginTop: spacing.xxl },
 
+  pageHeader: {
+    backgroundColor: colors.surfaceCard,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  pageTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  pageSub: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   pageSubtitle: { ...type.body, color: colors.textSecondary, marginBottom: 8 },
   search: {
     flexDirection: "row",
