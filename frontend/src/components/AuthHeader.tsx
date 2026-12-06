@@ -3,13 +3,13 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
 import { useI18n } from "@/src/i18n";
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
-/** Compact sticky auth/onboarding header: back chevron + optional step counter + language toggle. */
+/** Onboarding header from the mockups: back chevron, centred MandiVista logo, language pill. */
 export function AuthHeader({
-  step,
-  totalSteps,
   onBack,
   namespace = "header",
   testID = "auth-header",
@@ -20,8 +20,9 @@ export function AuthHeader({
   namespace?: string;
   testID?: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
-  const { t, lang, toggleLang } = useI18n();
+  const { lang, toggleLang } = useI18n();
 
   return (
     <View style={styles.row} testID={testID}>
@@ -35,13 +36,10 @@ export function AuthHeader({
         <Feather name="chevron-left" size={24} color={colors.text} />
       </Pressable>
 
-      {step && totalSteps ? (
-        <Text testID={`${namespace}-step-counter`} style={styles.step}>
-          {t("onb.step")} {step} {t("onb.of")} {totalSteps}
-        </Text>
-      ) : (
-        <View />
-      )}
+      <View style={styles.logo}>
+        <BrandMark size={26} />
+        <BrandWordmark size={20} />
+      </View>
 
       <Pressable
         testID={`${namespace}-language-toggle`}
@@ -56,33 +54,25 @@ export function AuthHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    height: 48,
-    paddingHorizontal: spacing.lg,
+    height: 44,
+    paddingHorizontal: spacing.md,
   },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  iconButton: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.6 },
-  step: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
+  logo: { flexDirection: "row", alignItems: "center", gap: 6 },
   langButton: {
     minWidth: 52,
-    height: 34,
+    height: 28,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceCard,
+    backgroundColor: "#EAF6EA",
     alignItems: "center",
     justifyContent: "center",
   },
-  langText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
+  langText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.logoGreen },
 });

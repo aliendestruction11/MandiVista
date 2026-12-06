@@ -9,6 +9,7 @@ import { PickerField } from "@/src/components/PickerField";
 import { TextField } from "@/src/components/TextField";
 import { ONBOARDING_STEPS, useOnboarding } from "@/src/context/OnboardingContext";
 import { useI18n } from "@/src/i18n";
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, radius, spacing, type } from "@/src/theme/tokens";
 
 type BusinessType = {
@@ -24,6 +25,7 @@ type BusinessType = {
  * and the mockup's stepper has two steps, not four.
  */
 export default function OnboardingProfile() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
   const { t, lang } = useI18n();
   const { draft, update } = useOnboarding();
@@ -194,7 +196,7 @@ export default function OnboardingProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   typesBlock: { gap: spacing.sm },
   typesLabel: { ...type.label, color: colors.text },
   typesHint: { ...type.caption, color: colors.textMuted },

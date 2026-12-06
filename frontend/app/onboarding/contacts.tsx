@@ -10,6 +10,7 @@ import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
 import { ONBOARDING_STEPS, useOnboarding } from "@/src/context/OnboardingContext";
 import { useI18n, type TKey } from "@/src/i18n";
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 const POINTS: TKey[] = [
@@ -21,6 +22,7 @@ const POINTS: TKey[] = [
 type PermissionState = "undetermined" | "granted" | "denied" | "blocked";
 
 export default function OnboardingContacts() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
@@ -137,6 +139,7 @@ export default function OnboardingContacts() {
   return (
     <OnboardingStep
       testID="onboarding-contacts"
+      hideSteps
       step={2}
       totalSteps={ONBOARDING_STEPS}
       title={t("onb.contacts.title")}
@@ -148,7 +151,10 @@ export default function OnboardingContacts() {
       onSecondary={permission === "granted" ? undefined : submit}
     >
       <View style={styles.iconBadge}>
-        <Feather name="users" size={26} color={colors.brand} />
+        <Feather name="users" size={34} color={colors.brand} />
+        <View style={styles.iconLink}>
+          <Feather name="link" size={13} color={colors.onBrand} />
+        </View>
       </View>
 
       <View style={styles.points}>
@@ -177,16 +183,17 @@ export default function OnboardingContacts() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   iconBadge: {
-    alignSelf: "flex-start",
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
+    alignSelf: "center",
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     backgroundColor: colors.brandTint,
     alignItems: "center",
     justifyContent: "center",
   },
+  iconLink: { position: "absolute", right: 2, bottom: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.logoGold, alignItems: "center", justifyContent: "center" },
   points: { gap: spacing.md },
   pointRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   pointText: {

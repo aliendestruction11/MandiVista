@@ -1,10 +1,10 @@
 """Connect — business discovery (PRD §14-§20)."""
 
 import re
-from typing import Any
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, to_object_id
 from app.api.reference import BUSINESS_TYPES
@@ -184,5 +184,41 @@ async def create_help_request(payload: HelpRequestIn, user: User = Depends(get_c
     await db.help_requests.insert_one(HelpRequest(user_id=user.id, raw_text=text).to_mongo())
     await db.analytics_events.insert_one(
         AnalyticsEvent(user_id=user.id, event="help_request_created", props={}).to_mongo()
+    )
+    return {"success": True}
+
+
+class TradeRequestIn(BaseModel):
+    """Structured request to the MandiVista team (brokerage / "find me a contact")."""
+
+    kind: Literal["brokerage", "find_contact"]
+    side: Literal["buy", "sell", "both"] = "both"
+    commodity: str = Field(min_length=2, max_length=80)
+    quantity: Optional[float] = Field(default=None, gt=0, le=10_000_000)
+    unit: Literal["quintal", "ton", "bags"] = "quintal"
+    location: str = Field(default="", max_length=120)
+    target_price: Optional[float] = Field(default=None, gt=0, le=100_000_000)
+    timeline: Literal["urgent", "this_week", "flexible"] = "flexible"
+    note: str = Field(default="", max_length=500)
+    contact_name: str = Field(min_length=2, max_length=80)
+    contact_mobile: str = Field(pattern=r"^\d{10}$")
+    best_time: Literal["anytime", "morning", "afternoon", "evening"] = "anytime"
+
+
+@router.post("/requests")
+async def create_trade_request(payload: TradeRequestIn, user: User = Depends(get_current_user)):
+    """Private lead for the MandiVista team. It is never shown to other traders."""
+    db = get_db()
+    data = payload.model_dump()
+    qty = f"{payload.quantity:g} {payload.unit}" if payload.quantity else "quantity not given"
+    kind = "Brokerage" if payload.kind == "brokerage" else "Find a contact"
+    text = f"{kind}: {payload.side} {payload.commodity}, {qty}" + (
+        f", {payload.location}" if payload.location else ""
+    )
+    await db.help_requests.insert_one(
+        HelpRequest(user_id=user.id, raw_text=text, structured=data).to_mongo()
+    )
+    await db.analytics_events.insert_one(
+        AnalyticsEvent(user_id=user.id, event="trade_request_created", props={"kind": payload.kind}).to_mongo()
     )
     return {"success": True}

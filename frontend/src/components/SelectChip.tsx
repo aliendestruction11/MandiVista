@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 export function SelectChip({
@@ -11,6 +12,7 @@ export function SelectChip({
   onPress,
   testID,
   icon,
+  leading,
 }: {
   label: string;
   sublabel?: string;
@@ -18,7 +20,9 @@ export function SelectChip({
   onPress: () => void;
   testID: string;
   icon?: keyof typeof Feather.glyphMap;
+  leading?: React.ReactNode;
 }) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <Pressable
       testID={testID}
@@ -31,6 +35,7 @@ export function SelectChip({
         pressed && styles.pressed,
       ]}
     >
+      {leading}
       {icon ? (
         <Feather
           name={icon}
@@ -54,13 +59,13 @@ export function SelectChip({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 52,
+    minHeight: 42,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -71,7 +76,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   icon: { marginRight: spacing.xs },
   textWrap: { flex: 1 },
-  label: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   labelSelected: { color: colors.brand },
   sublabel: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textMuted, marginTop: 2 },
 });

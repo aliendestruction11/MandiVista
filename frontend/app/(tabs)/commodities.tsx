@@ -20,7 +20,6 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { Sparkline } from "@/src/components/Sparkline";
 import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
-import { openWhatsApp } from "@/src/utils/whatsapp";
 import { useI18n } from "@/src/i18n";
 import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
@@ -347,13 +346,7 @@ function CommoditiesScreen() {
             testID="commodities-go-premium"
             label={t("commodities.sendRequest")}
             trailingIcon="arrow-right"
-            onPress={() =>
-              openWhatsApp(
-                "Hello MandiVista, I am looking for a business connection (buyer / seller). " +
-                  "Please help me find the right contacts." +
-                  (business?.business_name ? `\n\n${business.business_name}` : ""),
-              )
-            }
+            onPress={() => router.push({ pathname: "/request", params: { kind: "find_contact" } } as any)}
             style={styles.findButton}
           />
         </View>

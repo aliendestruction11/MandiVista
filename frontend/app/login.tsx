@@ -2,23 +2,29 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppButton } from "@/src/components/AppButton";
-import { BrandBackground } from "@/src/components/BrandBackground";
-import { BrandLockup } from "@/src/components/BrandLogo";
+import { AuthLayout } from "@/src/components/AuthLayout";
 import { useToast } from "@/src/components/Toast";
 import { setOtpSession } from "@/src/api/otpSession";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 export default function LoginScreen() {
+  return (
+    <ScalePage page="default">
+      <LoginForm />
+    </ScalePage>
+  );
+}
+
+function LoginForm() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { t, lang, toggleLang } = useI18n();
+  const { t } = useI18n();
   const { requestOtp } = useAuth();
   const toast = useToast();
 
@@ -58,156 +64,94 @@ export default function LoginScreen() {
   const [beforeBold, afterBold] = privacyText.split(boldPart);
 
   return (
-    <BrandBackground>
-      <KeyboardAwareScrollView
-        testID="login-screen"
-        style={styles.flex}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={spacing.xl}
-        showsVerticalScrollIndicator={false}
-      >
-        <Pressable
-          testID="login-language-toggle"
-          onPress={toggleLang}
-          style={styles.langButton}
-          hitSlop={8}
-        >
-          <Text style={styles.langText}>{lang === "en" ? "हिन्दी" : "ENG"}</Text>
-        </Pressable>
+    <AuthLayout testID="login-screen" showTagline>
+      <Animated.View entering={FadeInDown.duration(360)}>
+        <Text testID="login-heading" style={styles.welcome}>
+          {t("login.welcome")}
+        </Text>
+        <Text style={styles.subtitle}>{t("login.subtitle")}</Text>
 
-        <View style={styles.brandBlock}>
-          <BrandLockup markSize={78} wordSize={38} />
-          <View style={styles.taglineBlock}>
-            <Text style={styles.tagline}>{t("splash.tagline1")}</Text>
-            <Text style={styles.tagline}>{t("splash.tagline2")}</Text>
-            <Text style={[styles.tagline, styles.taglineGold]}>{t("splash.tagline3")}</Text>
-          </View>
+        <View style={[styles.phoneRow, error ? styles.phoneRowError : null]}>
+          <Pressable
+            testID="country-code-selector"
+            onPress={() => toast.show("MandiVista currently supports Indian (+91) numbers.")}
+            style={styles.countryBlock}
+            hitSlop={6}
+          >
+            <Text style={styles.flag}>🇮🇳</Text>
+            <Text style={styles.dialCode}>+91</Text>
+          </Pressable>
+          <View style={styles.phoneDivider} />
+          <TextInput
+            testID="mobile-number-input"
+            value={mobile}
+            onChangeText={(text) => {
+              setMobile(text.replace(/\D/g, "").slice(0, 10));
+              if (error) setError(null);
+            }}
+            placeholder={t("login.placeholder")}
+            placeholderTextColor={colors.textMuted}
+            keyboardType="phone-pad"
+            maxLength={10}
+            autoComplete="tel"
+            returnKeyType="done"
+            onSubmitEditing={onContinue}
+            style={styles.phoneInput}
+          />
+        </View>
+        {error ? (
+          <Text testID="login-error-text" style={styles.errorText}>
+            {error}
+          </Text>
+        ) : null}
+
+        <AppButton
+          testID="login-continue-button"
+          label={t("login.continue")}
+          onPress={onContinue}
+          loading={loading}
+          trailingIcon="arrow-right"
+          style={styles.continueButton}
+        />
+
+        <View testID="privacy-assurance-strip" style={styles.privacyStrip}>
+          <Feather name="shield" size={16} color={colors.brand} />
+          <Text style={styles.privacyText}>
+            {beforeBold}
+            <Text style={styles.privacyBold}>{boldPart}</Text>
+            {afterBold}
+          </Text>
         </View>
 
-        <Animated.View entering={FadeInDown.duration(360)} style={styles.formBlock}>
-          <Text testID="login-heading" style={styles.welcome}>
-            {t("login.welcome")}
-          </Text>
-          <Text style={styles.subtitle}>{t("login.subtitle")}</Text>
-
-          <View style={[styles.phoneRow, error ? styles.phoneRowError : null]}>
-            <Pressable
-              testID="country-code-selector"
-              onPress={() => toast.show("MandiVista currently supports Indian (+91) numbers.")}
-              style={styles.countryBlock}
-              hitSlop={6}
-            >
-              <Text style={styles.flag}>🇮🇳</Text>
-              <Feather name="chevron-down" size={16} color={colors.textSecondary} />
-              <Text style={styles.dialCode}>+91</Text>
-            </Pressable>
-            <View style={styles.phoneDivider} />
-            <TextInput
-              testID="mobile-number-input"
-              value={mobile}
-              onChangeText={(text) => {
-                setMobile(text.replace(/\D/g, "").slice(0, 10));
-                if (error) setError(null);
-              }}
-              placeholder={t("login.placeholder")}
-              placeholderTextColor={colors.textMuted}
-              keyboardType="phone-pad"
-              maxLength={10}
-              autoComplete="tel"
-              returnKeyType="done"
-              onSubmitEditing={onContinue}
-              style={styles.phoneInput}
-            />
-          </View>
-          {error ? (
-            <Text testID="login-error-text" style={styles.errorText}>
-              {error}
-            </Text>
-          ) : null}
-
-          <AppButton
-            testID="login-continue-button"
-            label={t("login.continue")}
-            onPress={onContinue}
-            loading={loading}
-            trailingIcon="arrow-right"
-            style={styles.continueButton}
-          />
-
-          <View testID="privacy-assurance-strip" style={styles.privacyStrip}>
-            <Feather name="shield" size={16} color={colors.brand} />
-            <Text style={styles.privacyText}>
-              {beforeBold}
-              <Text style={styles.privacyBold}>{boldPart}</Text>
-              {afterBold}
-            </Text>
-          </View>
-
-          <View style={styles.signupRow}>
-            <Text style={styles.signupMuted}>{t("login.newUser")} </Text>
-            <Pressable
-              testID="signup-link"
-              onPress={() =>
-                toast.show(
-                  "Enter your mobile number above — MandiVista creates your account on first verification.",
-                )
-              }
-              hitSlop={8}
-            >
-              <Text style={styles.signupLink}>{t("login.signup")}</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
-      </KeyboardAwareScrollView>
-    </BrandBackground>
+        <View style={styles.signupRow}>
+          <Text style={styles.signupMuted}>{t("login.newUser")} </Text>
+          <Pressable
+            testID="signup-link"
+            onPress={() =>
+              toast.show(
+                "Enter your mobile number above — MandiVista creates your account on first verification.",
+              )
+            }
+            hitSlop={8}
+          >
+            <Text style={styles.signupLink}>{t("login.signup")}</Text>
+          </Pressable>
+        </View>
+      </Animated.View>
+    </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.xl, flexGrow: 1 },
-  langButton: {
-    alignSelf: "flex-end",
-    minWidth: 52,
-    height: 34,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceCard,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  langText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
-  brandBlock: { alignItems: "center", marginTop: spacing.md },
-  taglineBlock: { alignItems: "center", marginTop: spacing.md },
-  tagline: {
-    fontFamily: fonts.semibold,
-    fontSize: 15.5,
-    lineHeight: 21,
-    color: colors.brand,
-    textAlign: "center",
-  },
-  taglineGold: { color: colors.gold },
-  formBlock: { marginTop: spacing.xl },
-  welcome: {
-    fontFamily: fonts.bold,
-    fontSize: 24,
-    lineHeight: 32,
-    color: colors.brand,
-    textAlign: "center",
-  },
+const baseStyles = StyleSheet.create({
+  welcome: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text, textAlign: "center" },
   subtitle: {
     fontFamily: fonts.regular,
-    fontSize: 15.5, lineHeight: 21,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: colors.textSecondary,
     textAlign: "center",
-    marginTop: spacing.xs,
-    marginBottom: spacing.xl,
+    marginTop: 2,
+    marginBottom: spacing.lg,
   },
   phoneRow: {
     height: control.inputHeight,
@@ -221,36 +165,20 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   phoneRowError: { borderColor: colors.error },
-  countryBlock: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  flag: { fontSize: 17.5, lineHeight: 24 },
-  dialCode: {
-    fontFamily: fonts.bold,
-    fontSize: 15.5, lineHeight: 21,
-    color: colors.text,
-    marginLeft: spacing.xs,
-  },
-  phoneDivider: {
-    width: 1,
-    height: 22,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.md,
-  },
-  phoneInput: {
-    flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 15.5, lineHeight: 21,
-    color: colors.text,
-    padding: 0,
-  },
+  countryBlock: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  flag: { fontSize: 15.5, lineHeight: 21 },
+  dialCode: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  phoneDivider: { width: 1, height: 20, backgroundColor: colors.border, marginHorizontal: spacing.md },
+  phoneInput: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text, padding: 0 },
   errorText: {
     fontFamily: fonts.medium,
-    fontSize: 11.5, lineHeight: 16,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: colors.error,
     marginTop: spacing.sm,
     marginLeft: spacing.xs,
   },
   continueButton: { marginTop: spacing.lg },
-  pressed: { opacity: 0.85 },
   privacyStrip: {
     flexDirection: "row",
     alignItems: "center",
@@ -259,22 +187,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
-  privacyText: {
-    flex: 1,
-    fontFamily: fonts.regular,
-    fontSize: 13.5,
-    lineHeight: 18,
-    color: colors.text,
-  },
+  privacyText: { flex: 1, fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.text },
   privacyBold: { fontFamily: fonts.bold },
-  signupRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: spacing.xl,
-  },
-  signupMuted: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
-  signupLink: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
+  signupRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: spacing.lg },
+  signupMuted: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  signupLink: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

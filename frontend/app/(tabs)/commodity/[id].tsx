@@ -21,7 +21,6 @@ import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
 import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
-import { openWhatsApp } from "@/src/utils/whatsapp";
 import { useI18n } from "@/src/i18n";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
@@ -559,85 +558,205 @@ function CommodityDetailScreen() {
           !guide ? (
             <ActivityIndicator color={colors.brand} style={styles.tabLoading} />
           ) : (
-            <>
-              {guide.about ? (
-                <View style={styles.card}>
-                  <SectionTitle>{t("detail.about")}</SectionTitle>
-                  <Text style={styles.bodyText}>{guide.about}</Text>
-                  {guide.botanical_name ? (
-                    <Text style={styles.provenance}>
-                      {guide.botanical_name}
-                      {guide.family ? ` · ${guide.family}` : ""}
-                      {guide.origin ? ` · ${guide.origin}` : ""}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {guide.quick_facts && Object.keys(guide.quick_facts).length > 0 ? (
-                <View style={styles.card}>
-                  <SectionTitle>{t("detail.quickFacts")}</SectionTitle>
-                  {Object.entries(guide.quick_facts).map(([key, value]) => (
-                    <View key={key} style={styles.factRow}>
-                      <Text style={styles.factKey}>{titleCase(key)}</Text>
-                      <Text style={styles.factValue}>{String(value)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {guide.grades && guide.grades.length > 0 ? (
-                <View style={styles.card}>
-                  <SectionTitle>{t("detail.varieties")}</SectionTitle>
-                  {guide.grades.map((grade) => (
-                    <View key={grade.id} style={styles.gradeRow}>
-                      <Text style={styles.gradeName}>{grade.grade_name}</Text>
-                      {grade.description ? (
-                        <Text style={styles.factorDetail}>{grade.description}</Text>
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {guide.cultivation && Object.keys(guide.cultivation).length > 0 ? (
-                <View style={styles.card}>
-                  <SectionTitle>{t("detail.cultivation")}</SectionTitle>
-                  {Object.entries(guide.cultivation).map(([key, value]) => (
-                    <View key={key} style={styles.factRow}>
-                      <Text style={styles.factKey}>{titleCase(key)}</Text>
-                      <Text style={styles.factValue}>{String(value)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {guide.uses && guide.uses.length > 0 ? (
-                <View style={styles.card}>
-                  <SectionTitle>{t("detail.usesTitle")}</SectionTitle>
-                  {guide.uses.map((use) => (
-                    <View key={use.title} style={styles.gradeRow}>
-                      <Text style={styles.gradeName}>{use.title}</Text>
-                      <Text style={styles.factorDetail}>{use.detail}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              <View style={styles.card}>
-                <SectionTitle>{t("detail.tradeExport")}</SectionTitle>
-                <View style={styles.notice}>
-                  <Feather name="info" size={18} color={colors.textMuted} />
-                  <Text style={styles.noticeText}>
-                    {guide.trade_export?.reason ?? t("detail.notConnected")}
-                  </Text>
-                </View>
-              </View>
-            </>
+            <GuideView guide={guide} market={market} />
           )
         ) : null}
       </ScrollView>
     </View>
+  );
+}
+
+const USE_ICONS: [RegExp, keyof typeof Feather.glyphMap][] = [
+  [/culinar|food|cook|spice|masala/i, "coffee"],
+  [/medic|health|ayurved/i, "heart"],
+  [/oil|extract/i, "droplet"],
+  [/industr|process|manufact|feed|meal/i, "settings"],
+  [/export|trade/i, "globe"],
+  [/fibre|fiber|textile|cloth/i, "layers"],
+];
+const useIcon = (title: string): keyof typeof Feather.glyphMap =>
+  USE_ICONS.find(([re]) => re.test(title))?.[1] ?? "check-circle";
+
+const splitList = (value?: string) =>
+  (value ?? "")
+    .split(/,|;| and /i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPayload | null }) {
+  const styles = useScaledStyles(baseStyles);
+  const { p, lang } = useI18n();
+  const name = market?.name ?? "";
+  const states = splitList(guide.quick_facts?.growing_states);
+  const sowing = guide.cultivation?.sowing_season;
+  const harvest = guide.cultivation?.harvesting ?? guide.quick_facts?.harvest_season;
+  const shelf = guide.quick_facts?.shelf_life;
+  const cycle = [
+    { icon: "droplet" as const, label: p("Sowing"), value: sowing },
+    { icon: "scissors" as const, label: p("Harvesting"), value: harvest },
+    { icon: "archive" as const, label: p("Shelf life"), value: shelf },
+  ].filter((s) => s.value);
+  const otherFacts = Object.entries(guide.cultivation ?? {}).filter(
+    ([k]) => !["sowing_season", "harvesting"].includes(k),
+  );
+  return (
+    <>
+      <View testID="guide-hero" style={styles.guideHero}>
+        <LinearGradient
+          colors={["#DDF1DE", "#EFF7E4", "#FFF4D6"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.guideHeroText}>
+          <Text style={styles.guideHeroTitle}>{p("Commodity Guide")}</Text>
+          <Text style={styles.guideHeroBody}>
+            {p("A complete reference on")} {name} {p("covering varieties, production, uses and trade.")}
+          </Text>
+        </View>
+        {market ? (
+          <CommodityThumb
+            photoUrl={market.photo_url}
+            slug={market.slug}
+            category={market.category}
+            name={market.name}
+            size={84}
+            rounded="circle"
+          />
+        ) : null}
+      </View>
+
+      {guide.grades && guide.grades.length > 0 ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Varieties & Grades")}</SectionTitle>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gradeScroll}>
+            {guide.grades.map((grade) => (
+              <View key={grade.id} testID={`guide-grade-${grade.id}`} style={styles.gradeCard}>
+                <View style={[styles.gradeBadge, grade.colour ? { backgroundColor: grade.colour } : null]}>
+                  <Text style={styles.gradeBadgeText}>{grade.grade_name.slice(0, 2).toUpperCase()}</Text>
+                </View>
+                <Text style={styles.gradeCardName} numberOfLines={2}>{grade.grade_name}</Text>
+                {grade.description ? (
+                  <Text style={styles.gradeCardText} numberOfLines={4}>{grade.description}</Text>
+                ) : null}
+              </View>
+            ))}
+          </ScrollView>
+          <View style={styles.guideNote}>
+            <Feather name="info" size={14} color={colors.textSecondary} />
+            <Text style={styles.guideNoteText}>
+              {p("Numeric quality specifications are not shown until a licensed source is connected.")}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {states.length > 0 || (guide.major_producers?.length ?? 0) > 0 ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Where it is grown")}</SectionTitle>
+          {states.length > 0 ? (
+            <>
+              <Text style={styles.guideSub}>{p("Main producing states in India")}</Text>
+              {states.map((state, i) => (
+                <View key={state} style={styles.rankRow}>
+                  <View style={styles.rankBadge}><Text style={styles.rankText}>{i + 1}</Text></View>
+                  <Text style={styles.rankName}>{placeName(state, lang)}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+          {guide.major_producers && guide.major_producers.length > 0 ? (
+            <>
+              <Text style={[styles.guideSub, styles.guideSubGap]}>{p("Major producing countries")}</Text>
+              <View style={styles.countryWrap}>
+                {guide.major_producers.map((country) => (
+                  <View key={country} style={styles.countryChip}>
+                    <Feather name="globe" size={12} color={colors.brand} />
+                    <Text style={styles.countryText}>{country}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {cycle.length > 0 ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Crop Cycle")}</SectionTitle>
+          <View style={styles.cycleRow}>
+            {cycle.map((step, i) => (
+              <View key={step.label} style={[styles.cycleStep, i > 0 && styles.cycleStepGap]}>
+                <View style={styles.cycleIcon}>
+                  <Feather name={step.icon} size={16} color={colors.brand} />
+                </View>
+                <Text style={styles.cycleLabel}>{step.label}</Text>
+                <Text style={styles.cycleValue}>{step.value}</Text>
+              </View>
+            ))}
+          </View>
+          {otherFacts.map(([key, value]) => (
+            <View key={key} style={styles.factRow}>
+              <Text style={styles.factKey}>{titleCase(key)}</Text>
+              <Text style={styles.factValue}>{String(value)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {guide.uses && guide.uses.length > 0 ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Uses & Applications")}</SectionTitle>
+          <View style={styles.useGrid}>
+            {guide.uses.map((use) => (
+              <View key={use.title} style={styles.useCard}>
+                <View style={styles.useIcon}>
+                  <Feather name={useIcon(use.title)} size={16} color={colors.brand} />
+                </View>
+                <Text style={styles.useTitle}>{use.title}</Text>
+                <Text style={styles.useText}>{use.detail}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {guide.highlights && guide.highlights.length > 0 ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Trade Highlights")}</SectionTitle>
+          {guide.highlights.map((h) => (
+            <View key={h} style={styles.gBulletRow}>
+              <View style={styles.gBullet} />
+              <Text style={styles.gBulletText}>{h}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {guide.quick_facts?.hsn_heading || guide.trade_export?.hsn_heading ? (
+        <View style={styles.guideSection}>
+          <SectionTitle>{p("Trade Classification")}</SectionTitle>
+          <View style={styles.factRowFirst}>
+            <Text style={styles.factKey}>HSN</Text>
+            <Text style={styles.factValue}>{guide.quick_facts?.hsn_heading ?? guide.trade_export?.hsn_heading}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {guide.about ? (
+        <View testID="guide-about" style={[styles.guideSection, styles.aboutCard]}>
+          <SectionTitle>{`${p("About")} ${name}`}</SectionTitle>
+          <Text style={styles.bodyText}>{guide.about}</Text>
+          {guide.botanical_name ? (
+            <Text style={styles.provenance}>
+              {guide.botanical_name}
+              {guide.family ? ` · ${guide.family}` : ""}
+              {guide.origin ? ` · ${guide.origin}` : ""}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -729,12 +848,8 @@ function BrokerageBanner({
 }) {
   const styles = useScaledStyles(baseStyles);
   const { t } = useI18n();
-  const { business } = useAuth();
-  const send = () =>
-    openWhatsApp(
-      `Hello MandiVista, I would like to buy or sell ${commodity} through your brokerage. Please get in touch.` +
-        (business?.business_name ? `\n\n${business.business_name}` : ""),
-    );
+  const router = useRouter();
+  const send = () => router.push({ pathname: "/request", params: { kind: "brokerage", commodity } } as any);
   return (
     <Pressable testID="brokerage-banner" accessibilityRole="button" onPress={send} style={styles.brokerage}>
       <LinearGradient
@@ -903,6 +1018,69 @@ const baseStyles = StyleSheet.create({
   disclaimer: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textMuted },
 
   bodyText: { ...type.body, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  guideHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#CFE6D2",
+  },
+  guideHeroText: { flex: 1, minWidth: 0, gap: 4 },
+  guideHeroTitle: { fontFamily: fonts.extrabold, fontSize: 19, lineHeight: 26, color: colors.upInk },
+  guideHeroBody: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  guideSection: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    ...shadow.card,
+  },
+  aboutCard: { backgroundColor: "#F1F8EE", borderColor: "#CFE6D2" },
+  guideSub: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  guideSubGap: { marginTop: spacing.sm },
+  gradeScroll: { gap: spacing.sm, paddingRight: spacing.sm },
+  gradeCard: {
+    width: 130,
+    gap: 4,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+  gradeBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#DDEFDD", alignItems: "center", justifyContent: "center" },
+  gradeBadgeText: { fontFamily: fonts.extrabold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
+  gradeCardName: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  gradeCardText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  guideNote: { flexDirection: "row", gap: 6, alignItems: "flex-start", backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm },
+  guideNoteText: { flex: 1, fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  rankRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 4 },
+  rankBadge: { width: 22, height: 22, borderRadius: 11, backgroundColor: "#DDEFDD", alignItems: "center", justifyContent: "center" },
+  rankText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.upInk },
+  rankName: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  countryWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  countryChip: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#EAF6EA", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  countryText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
+  cycleRow: { flexDirection: "row", gap: 6 },
+  cycleStep: { flex: 1, minWidth: 0, alignItems: "center", gap: 3, backgroundColor: "#EAF6EA", borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: 4 },
+  cycleStepGap: {},
+  cycleIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surfaceCard, alignItems: "center", justifyContent: "center" },
+  cycleLabel: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
+  cycleValue: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.text, textAlign: "center" },
+  useGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  useCard: { width: "48%", flexGrow: 1, gap: 3, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm, borderWidth: 1, borderColor: colors.divider },
+  useIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#EAF6EA", alignItems: "center", justifyContent: "center" },
+  useTitle: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  useText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  gBulletRow: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
+  gBullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.brand, marginTop: 6 },
+  gBulletText: { flex: 1, fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.text },
+  factRowFirst: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
   factRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.divider },
   factKey: { ...type.caption, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, flex: 1 },
   factValue: { ...type.label, fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.text, flex: 1.3, textAlign: "right" },

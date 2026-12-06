@@ -13,6 +13,7 @@ const NAV = [
   { key: "ingestion", label: "WhatsApp Ingestion", icon: "message-circle", href: "/admin/ingestion" },
   { key: "sources", label: "WhatsApp Connection", icon: "link", href: "/admin/sources" },
   { key: "reports", label: "Weekly Report", icon: "bar-chart-2", href: "/admin/reports" },
+  { key: "requests", label: "Trade Requests", icon: "inbox", href: "/admin/requests" },
   { key: "verifications", label: "Traders & Verification", icon: "shield", href: "/admin/verifications" },
   { key: "businesses", label: "Businesses / Traders", icon: "briefcase", href: "/admin/businesses" },
   { key: "commodities", label: "Commodity Photos", icon: "image", href: "/admin/commodities" },

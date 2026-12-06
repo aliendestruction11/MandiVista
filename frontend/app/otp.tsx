@@ -3,24 +3,29 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppButton } from "@/src/components/AppButton";
-import { AuthHeader } from "@/src/components/AuthHeader";
-import { BrandBackground } from "@/src/components/BrandBackground";
-import { BrandLockup } from "@/src/components/BrandLogo";
+import { AuthLayout } from "@/src/components/AuthLayout";
 import { OtpInput } from "@/src/components/OtpInput";
 import { useToast } from "@/src/components/Toast";
 import { getOtpSession, setOtpSession, clearOtpSession } from "@/src/api/otpSession";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 export default function OtpScreen() {
+  return (
+    <ScalePage page="default">
+      <OtpForm />
+    </ScalePage>
+  );
+}
+
+function OtpForm() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const toast = useToast();
   const { verifyOtp, requestOtp } = useAuth();
@@ -99,134 +104,93 @@ export default function OtpScreen() {
     session?.maskedMobile ?? `+91 ${mobile.slice(0, 2)}XXX XX${mobile.slice(-3)}`;
 
   return (
-    <BrandBackground>
-      <View style={{ paddingTop: insets.top }}>
-        <AuthHeader onBack={() => router.back()} namespace="otp" testID="otp-header" />
-      </View>
-      <KeyboardAwareScrollView
-        testID="otp-screen"
-        style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={spacing.xl}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.brandBlock}>
-          <BrandLockup markSize={62} wordSize={30} showDivider={false} />
+    <AuthLayout testID="otp-screen" compact onBack={() => router.back()}>
+      <Animated.View entering={FadeInDown.duration(340)}>
+        <Text testID="otp-heading" style={styles.title}>
+          {t("otp.title")}
+        </Text>
+        <Text style={styles.subtitle}>{t("otp.subtitle")}</Text>
+        <View style={styles.numberRow}>
+          <Text testID="otp-masked-number" style={styles.number}>
+            {masked}
+          </Text>
+          <Pressable testID="otp-change-number" onPress={() => router.back()} hitSlop={8} style={styles.changeRow}>
+            <Feather name="edit-2" size={13} color={colors.brand} />
+            <Text style={styles.changeLink}>{t("otp.change")}</Text>
+          </Pressable>
         </View>
 
-        <Animated.View entering={FadeInDown.duration(340)} style={styles.block}>
-          <Text testID="otp-heading" style={styles.title}>
-            {t("otp.title")}
-          </Text>
-          <Text style={styles.subtitle}>{t("otp.subtitle")}</Text>
-          <View style={styles.numberRow}>
-            <Text testID="otp-masked-number" style={styles.number}>
-              {masked}
-            </Text>
-            <Pressable testID="otp-change-number" onPress={() => router.back()} hitSlop={8}>
-              <Text style={styles.changeLink}>{t("otp.change")}</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.otpWrap}>
-            <OtpInput
-              testID="otp-input"
-              value={code}
-              onChange={(next) => {
-                setCode(next);
-                if (error) setError(null);
-              }}
-              onComplete={submit}
-              hasError={Boolean(error)}
-            />
-          </View>
-
-          {error ? (
-            <View testID="otp-error-state" style={styles.errorRow}>
-              <Feather name="alert-circle" size={15} color={colors.error} />
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
-          {devCode ? (
-            <View testID="otp-dev-hint" style={styles.devHint}>
-              <Feather name="info" size={14} color={colors.gold} />
-              <Text style={styles.devHintText}>
-                {t("otp.devHint")}: <Text style={styles.devCode}>{devCode}</Text>
-              </Text>
-            </View>
-          ) : null}
-
-          <AppButton
-            testID="otp-verify-button"
-            label={t("otp.verify")}
-            onPress={() => submit(code)}
-            loading={loading}
-            disabled={code.length !== 6}
-            style={styles.verifyButton}
+        <View style={styles.otpWrap}>
+          <OtpInput
+            testID="otp-input"
+            value={code}
+            onChange={(next) => {
+              setCode(next);
+              if (error) setError(null);
+            }}
+            onComplete={submit}
+            hasError={Boolean(error)}
           />
+        </View>
 
-          <View style={styles.resendRow}>
-            {cooldown > 0 ? (
-              <Text testID="otp-resend-timer" style={styles.resendMuted}>
-                {t("otp.resendIn")} 00:{String(Math.max(0, cooldown)).padStart(2, "0")}
-              </Text>
-            ) : (
-              <Pressable testID="otp-resend-button" onPress={resend} hitSlop={8}>
-                <Text style={styles.resendLink}>{t("otp.resend")}</Text>
-              </Pressable>
-            )}
+        {error ? (
+          <View testID="otp-error-state" style={styles.errorRow}>
+            <Feather name="alert-circle" size={15} color={colors.error} />
+            <Text style={styles.errorText}>{error}</Text>
           </View>
-        </Animated.View>
-      </KeyboardAwareScrollView>
-    </BrandBackground>
+        ) : null}
+
+        {devCode ? (
+          <View testID="otp-dev-hint" style={styles.devHint}>
+            <Feather name="info" size={14} color={colors.gold} />
+            <Text style={styles.devHintText}>
+              {t("otp.devHint")}: <Text style={styles.devCode}>{devCode}</Text>
+            </Text>
+          </View>
+        ) : null}
+
+        <AppButton
+          testID="otp-verify-button"
+          label={t("otp.verify")}
+          onPress={() => submit(code)}
+          loading={loading}
+          disabled={code.length !== 6}
+          trailingIcon="arrow-right"
+          style={styles.verifyButton}
+        />
+
+        <View style={styles.resendRow}>
+          {cooldown > 0 ? (
+            <Text testID="otp-resend-timer" style={styles.resendMuted}>
+              {t("otp.resendIn")} 00:{String(Math.max(0, cooldown)).padStart(2, "0")}
+            </Text>
+          ) : (
+            <Pressable testID="otp-resend-button" onPress={resend} hitSlop={8}>
+              <Text style={styles.resendLink}>{t("otp.resend")}</Text>
+            </Pressable>
+          )}
+        </View>
+      </Animated.View>
+    </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.xl, flexGrow: 1 },
-  brandBlock: { alignItems: "center", marginTop: spacing.sm },
-  block: { marginTop: spacing.xxl },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: 24,
-    lineHeight: 32,
-    color: colors.brand,
-    textAlign: "center",
-  },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 13.5, lineHeight: 18,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: spacing.xs,
-  },
-  numberRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  number: { fontFamily: fonts.bold, fontSize: 15.5, lineHeight: 21, color: colors.text },
-  changeLink: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
-  otpWrap: { marginTop: spacing.xl, marginHorizontal: -spacing.xs },
-  errorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    justifyContent: "center",
-  },
-  errorText: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.error },
+const baseStyles = StyleSheet.create({
+  title: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text, textAlign: "center" },
+  subtitle: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, textAlign: "center", marginTop: 2 },
+  numberRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md, marginTop: spacing.sm },
+  number: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  changeRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  changeLink: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
+  otpWrap: { marginTop: spacing.lg },
+  errorRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md, justifyContent: "center" },
+  errorText: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.error },
   devHint: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     alignSelf: "center",
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     backgroundColor: colors.goldTint,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
@@ -234,8 +198,8 @@ const styles = StyleSheet.create({
   },
   devHintText: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.text },
   devCode: { fontFamily: fonts.extrabold, letterSpacing: 1 },
-  verifyButton: { marginTop: spacing.xl },
-  resendRow: { alignItems: "center", marginTop: spacing.lg },
-  resendMuted: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
-  resendLink: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.brand },
+  verifyButton: { marginTop: spacing.lg },
+  resendRow: { alignItems: "center", marginTop: spacing.md },
+  resendMuted: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  resendLink: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.brand },
 });

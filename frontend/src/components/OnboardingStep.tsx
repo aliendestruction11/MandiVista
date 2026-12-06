@@ -7,18 +7,47 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "@/src/components/AppButton";
 import { AuthHeader } from "@/src/components/AuthHeader";
 import { BrandBackground } from "@/src/components/BrandBackground";
-import { ProgressBar } from "@/src/components/ProgressBar";
 import { useI18n } from "@/src/i18n";
-import { colors, fonts, spacing } from "@/src/theme/tokens";
+import { Feather } from "@expo/vector-icons";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
+import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
-const STICKY_HEIGHT = 92;
+const STICKY_HEIGHT = 84;
+const STEP_LABELS = ["Your Business", "Commodities"];
 
 /**
  * Shared onboarding step shell: sticky SafeArea-aware header with step progress,
  * a single-focus scrollable body and a thumb-zone Continue button that rides the
  * keyboard.
  */
-export function OnboardingStep({
+export function OnboardingStep(props: OnboardingStepProps) {
+  return (
+    <ScalePage page="default">
+      <OnboardingStepInner {...props} />
+    </ScalePage>
+  );
+}
+
+type OnboardingStepProps = {
+  step: number;
+  totalSteps: number;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  ctaLabel?: string;
+  onContinue: () => void;
+  ctaDisabled?: boolean;
+  ctaLoading?: boolean;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
+  onBack?: () => void;
+  testID: string;
+  scrollable?: boolean;
+  stickyContent?: React.ReactNode;
+  hideSteps?: boolean;
+};
+
+function OnboardingStepInner({
   step,
   totalSteps,
   title,
@@ -34,24 +63,10 @@ export function OnboardingStep({
   testID,
   scrollable = true,
   stickyContent,
-}: {
-  step: number;
-  totalSteps: number;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  ctaLabel?: string;
-  onContinue: () => void;
-  ctaDisabled?: boolean;
-  ctaLoading?: boolean;
-  secondaryLabel?: string;
-  onSecondary?: () => void;
-  onBack?: () => void;
-  testID: string;
-  scrollable?: boolean;
-  /** Rendered inside the sticky header (search boxes, filter chip rows). */
-  stickyContent?: React.ReactNode;
-}) {
+  hideSteps = false,
+}: OnboardingStepProps) {
+  const styles = useScaledStyles(baseStyles);
+  const { p } = useI18n();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
 
@@ -74,16 +89,28 @@ export function OnboardingStep({
   return (
     <BrandBackground showMap={false}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <AuthHeader
-          step={step}
-          totalSteps={totalSteps}
-          onBack={onBack}
-          namespace={testID}
-          testID={`${testID}-header`}
-        />
-        <View style={styles.progressWrap}>
-          <ProgressBar testID={`${testID}-progress`} progress={step / totalSteps} height={4} />
-        </View>
+        <AuthHeader onBack={onBack} namespace={testID} testID={`${testID}-header`} />
+        {hideSteps ? null : (
+          <View testID={`${testID}-progress`} style={styles.stepRow}>
+            {STEP_LABELS.map((label, i) => {
+              const n = i + 1;
+              const done = n < step;
+              const active = n === step;
+              return (
+                <View key={label} style={[styles.stepPill, active && styles.stepPillActive]}>
+                  <View style={[styles.stepDot, (active || done) && styles.stepDotOn]}>
+                    {done ? (
+                      <Feather name="check" size={11} color={colors.onBrand} />
+                    ) : (
+                      <Text style={[styles.stepNum, (active || done) && styles.stepNumOn]}>{n}</Text>
+                    )}
+                  </View>
+                  <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{p(label)}</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
         {stickyContent ? (
           <View style={styles.stickyHeaderContent}>
             {heading}
@@ -143,31 +170,43 @@ export function OnboardingStep({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   flex: { flex: 1 },
   header: { backgroundColor: colors.surface },
-  progressWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
-  title: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, color: colors.text },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 13.5,
-    lineHeight: 18,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
+  stepRow: { flexDirection: "row", justifyContent: "center", gap: 8, paddingTop: 4, paddingBottom: 2 },
+  stepPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: colors.divider,
   },
-  body: { marginTop: spacing.xl, gap: spacing.lg },
+  stepPillActive: { backgroundColor: "#E4F3E4", borderColor: "#CFE6D2" },
+  stepDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: "#E6EBF0", alignItems: "center", justifyContent: "center" },
+  stepDotOn: { backgroundColor: colors.brand },
+  stepNum: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  stepNumOn: { color: colors.onBrand },
+  stepLabel: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  stepLabelActive: { fontFamily: fonts.bold, color: colors.text },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  title: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
+  subtitle: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, marginTop: 2 },
+  body: { marginTop: spacing.lg, gap: spacing.md },
   bodyTight: { marginTop: 0 },
   stickyHeaderContent: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    gap: spacing.lg,
+    gap: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
   sticky: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     backgroundColor: colors.surface,
     borderTopWidth: 1,

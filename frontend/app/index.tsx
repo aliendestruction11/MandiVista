@@ -3,14 +3,13 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppButton } from "@/src/components/AppButton";
-import { BrandBackground } from "@/src/components/BrandBackground";
-import { BrandLockup } from "@/src/components/BrandLogo";
+import { AuthLayout } from "@/src/components/AuthLayout";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n, type TKey } from "@/src/i18n";
+import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 const PILLARS: { icon: keyof typeof Feather.glyphMap; key: TKey }[] = [
@@ -24,8 +23,16 @@ const PILLARS: { icon: keyof typeof Feather.glyphMap; key: TKey }[] = [
 const MIN_SPLASH_MS = 1700;
 
 export default function SplashRoute() {
+  return (
+    <ScalePage page="default">
+      <Splash />
+    </ScalePage>
+  );
+}
+
+function Splash() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { bootstrapped, bootstrapError, user, bootstrap } = useAuth();
   const [progress, setProgress] = useState(0.12);
@@ -60,111 +67,61 @@ export default function SplashRoute() {
   }, [bootstrapped, minElapsed, bootstrapError, user, router]);
 
   return (
-    <BrandBackground>
-      <View
-        testID="splash-screen"
-        style={[styles.container, { paddingTop: insets.top + spacing.xxxl }]}
-      >
-        <Animated.View entering={FadeIn.duration(420)} style={styles.brandBlock}>
-          <BrandLockup markSize={96} wordSize={44} />
-          <View style={styles.taglineBlock}>
-            <Text style={styles.tagline}>{t("splash.tagline1")}</Text>
-            <Text style={styles.tagline}>{t("splash.tagline2")}</Text>
-            <Text style={[styles.tagline, styles.taglineGold]}>{t("splash.tagline3")}</Text>
+    <AuthLayout testID="splash-screen" hideLang scroll={false}>
+      <Animated.View entering={FadeInDown.delay(120).duration(420)} style={styles.pillarRow} testID="splash-pillars">
+        {PILLARS.map((pillar) => (
+          <View key={pillar.key} testID={`pillar-${pillar.icon}`} style={styles.pillarCard}>
+            <View style={styles.pillarIcon}>
+              <Feather name={pillar.icon} size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.pillarLabel}>{t(pillar.key)}</Text>
           </View>
+        ))}
+      </Animated.View>
 
-          <Animated.View
-            entering={FadeInDown.delay(180).duration(420)}
-            style={styles.pillarRow}
-            testID="splash-pillars"
-          >
-            {PILLARS.map((pillar) => (
-              <View key={pillar.key} testID={`pillar-${pillar.icon}`} style={styles.pillarCard}>
-                <Feather name={pillar.icon} size={20} color={colors.brand} />
-                <Text style={styles.pillarLabel}>{t(pillar.key)}</Text>
-              </View>
-            ))}
-          </Animated.View>
-        </Animated.View>
-
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.xl }]}>
-          {bootstrapError ? (
-            <View testID="splash-error-state" style={styles.errorBlock}>
-              <Feather name="wifi-off" size={20} color={colors.error} />
-              <Text style={styles.errorText}>{t("splash.offline")}</Text>
-              <AppButton
-                testID="splash-retry-button"
-                label={t("splash.retry")}
-                onPress={bootstrap}
-                style={styles.retryButton}
-              />
-            </View>
-          ) : (
-            <View testID="splash-loading-state" style={styles.loadingBlock}>
-              <Text style={styles.preparing}>{t("splash.preparing")}</Text>
-              <View style={styles.progressWrap}>
-                <ProgressBar testID="splash-progress-bar" progress={progress} />
-              </View>
-            </View>
-          )}
+      {bootstrapError ? (
+        <View testID="splash-error-state" style={styles.errorBlock}>
+          <Feather name="wifi-off" size={20} color={colors.error} />
+          <Text style={styles.errorText}>{t("splash.offline")}</Text>
+          <AppButton
+            testID="splash-retry-button"
+            label={t("splash.retry")}
+            onPress={bootstrap}
+            style={styles.retryButton}
+          />
         </View>
-      </View>
-    </BrandBackground>
+      ) : (
+        <View testID="splash-loading-state" style={styles.loadingBlock}>
+          <Text style={styles.preparing}>{t("splash.preparing")}</Text>
+          <View style={styles.progressWrap}>
+            <ProgressBar testID="splash-progress-bar" progress={progress} />
+          </View>
+        </View>
+      )}
+    </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "space-between" },
-  brandBlock: { alignItems: "center", paddingHorizontal: spacing.lg },
-  taglineBlock: { alignItems: "center", marginTop: spacing.lg },  tagline: {
-    fontFamily: fonts.semibold,
-    fontSize: 17.5,
-    lineHeight: 24,
-    color: colors.brand,
-    textAlign: "center",
-  },
-  taglineGold: { color: colors.gold },
-  pillarRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.xxl,
-    alignSelf: "stretch",
-    marginHorizontal: -spacing.sm,
-  },
+const baseStyles = StyleSheet.create({
+  pillarRow: { flexDirection: "row", gap: 4, alignSelf: "stretch", marginHorizontal: -10 },
   pillarCard: {
     flex: 1,
-    minHeight: 92,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: colors.divider,
     alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 2,
+    gap: 4,
     ...shadow.card,
   },
-  pillarLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: 10,
-    lineHeight: 14,
-    color: colors.text,
-    textAlign: "center",
-  },
-  footer: { paddingHorizontal: spacing.xl },
-  loadingBlock: { alignItems: "center" },
-  preparing: {
-    fontFamily: fonts.medium,
-    fontSize: 13.5, lineHeight: 18,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  progressWrap: { width: "62%" },
-  errorBlock: { alignItems: "center", gap: spacing.sm },
-  errorText: {
-    fontFamily: fonts.medium,
-    fontSize: 13.5, lineHeight: 18,
-    color: colors.textSecondary,
-    textAlign: "center",
-  },
+  pillarIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#EAF6EA", alignItems: "center", justifyContent: "center" },
+  pillarLabel: { fontFamily: fonts.semibold, fontSize: 8.5, lineHeight: 12, color: colors.text, textAlign: "center" },
+  loadingBlock: { alignItems: "center", marginTop: spacing.xxl },
+  preparing: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.logoGreen, marginBottom: spacing.sm },
+  progressWrap: { width: "70%" },
+  errorBlock: { alignItems: "center", gap: spacing.sm, marginTop: spacing.xl },
+  errorText: { fontFamily: fonts.medium, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, textAlign: "center" },
   retryButton: { marginTop: spacing.sm, alignSelf: "stretch" },
 });

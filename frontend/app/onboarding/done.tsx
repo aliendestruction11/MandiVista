@@ -9,9 +9,11 @@ import { AppButton } from "@/src/components/AppButton";
 import { BrandBackground } from "@/src/components/BrandBackground";
 import { useAuth } from "@/src/context/AuthContext";
 import { useI18n } from "@/src/i18n";
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 export default function OnboardingDone() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
@@ -75,7 +77,7 @@ export default function OnboardingDone() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: spacing.xl, justifyContent: "space-between" },
   body: { flex: 1, justifyContent: "center" },
   bodyText: {

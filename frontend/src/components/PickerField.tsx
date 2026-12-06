@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 /** Bottom-sheet style single-select used for State (and reusable later). */
@@ -33,6 +34,7 @@ export function PickerField({
   testID: string;
   errorText?: string | null;
 }) {
+  const styles = useScaledStyles(baseStyles);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const insets = useSafeAreaInsets();
@@ -108,16 +110,16 @@ export function PickerField({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: { width: "100%" },
   label: {
     fontFamily: fonts.semibold,
-    fontSize: 13.5, lineHeight: 18,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
+    fontSize: 11.5, lineHeight: 16,
+    color: colors.text,
+    marginBottom: 6,
   },
   field: {
-    height: control.inputHeight,
+    height: 40,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginLeft: spacing.xs,
   },
-  value: { flex: 1, fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  value: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text },
   placeholder: { color: colors.textMuted, fontFamily: fonts.regular },
   backdrop: { flex: 1, backgroundColor: "rgba(11,31,58,0.32)" },
   sheet: {
@@ -158,7 +160,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: fonts.bold,
-    fontSize: 17.5, lineHeight: 24,
+    fontSize: 15.5, lineHeight: 21,
     color: colors.text,
     marginBottom: spacing.md,
   },
@@ -166,22 +168,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    height: 48,
+    height: 40,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
-  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text, padding: 0 },
+  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text, padding: 0 },
   list: { flexGrow: 0 },
   option: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 52,
+    minHeight: 42,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  optionText: { fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 21, color: colors.text },
+  optionText: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text },
   optionActive: { color: colors.brand, fontFamily: fonts.semibold },
 });

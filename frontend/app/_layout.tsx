@@ -31,6 +31,12 @@ export default function RootLayout() {
     "Inter-600": require("../assets/fonts/Inter-600.ttf"),
     "Inter-700": require("../assets/fonts/Inter-700.ttf"),
     "Inter-800": require("../assets/fonts/Inter-800.ttf"),
+    // Hindi screens use Noto Sans Devanagari (swapped in by useScaledStyles).
+    "NotoSansDevanagari-400": require("../assets/fonts/NotoSansDevanagari-400.ttf"),
+    "NotoSansDevanagari-500": require("../assets/fonts/NotoSansDevanagari-500.ttf"),
+    "NotoSansDevanagari-600": require("../assets/fonts/NotoSansDevanagari-600.ttf"),
+    "NotoSansDevanagari-700": require("../assets/fonts/NotoSansDevanagari-700.ttf"),
+    "NotoSansDevanagari-800": require("../assets/fonts/NotoSansDevanagari-800.ttf"),
   });
 
   const iconsReady = iconsLoaded || iconsError;

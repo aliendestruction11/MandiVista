@@ -15,7 +15,9 @@ import { api } from "@/src/api/client";
 import { OnboardingStep } from "@/src/components/OnboardingStep";
 import { SelectChip } from "@/src/components/SelectChip";
 import { ONBOARDING_STEPS, useOnboarding } from "@/src/context/OnboardingContext";
+import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { useI18n } from "@/src/i18n";
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 type Commodity = {
@@ -24,11 +26,13 @@ type Commodity = {
   name: string;
   name_hi: string | null;
   category: string;
+  photo_url?: string | null;
 };
 
 type Category = { key: string; label: string; label_hi: string };
 
 export default function OnboardingCommodities() {
+  const styles = useScaledStyles(baseStyles);
   const router = useRouter();
   const { t, lang } = useI18n();
   const { draft, update } = useOnboarding();
@@ -171,6 +175,16 @@ export default function OnboardingCommodities() {
               sublabel={lang === "hi" ? item.name : (item.name_hi ?? undefined)}
               selected={draft.commodityIds.includes(item.id)}
               onPress={() => toggle(item.id)}
+              leading={
+                <CommodityThumb
+                  photoUrl={item.photo_url ?? null}
+                  slug={item.slug}
+                  category={item.category}
+                  name={item.name}
+                  size={34}
+                  rounded="circle"
+                />
+              }
             />
           ))}
         </View>
@@ -179,7 +193,7 @@ export default function OnboardingCommodities() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   searchRow: {
     flexDirection: "row",
     alignItems: "center",

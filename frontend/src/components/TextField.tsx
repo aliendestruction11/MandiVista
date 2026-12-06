@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 type Props = TextInputProps & {
@@ -10,6 +11,7 @@ type Props = TextInputProps & {
 };
 
 export function TextField({ label, testID, errorText, style, ...rest }: Props) {
+  const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
@@ -30,16 +32,16 @@ export function TextField({ label, testID, errorText, style, ...rest }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: { width: "100%" },
   label: {
     fontFamily: fonts.semibold,
-    fontSize: 13.5, lineHeight: 18,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
+    fontSize: 11.5, lineHeight: 16,
+    color: colors.text,
+    marginBottom: 6,
   },
   field: {
-    height: control.inputHeight,
+    height: 40,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -51,7 +53,7 @@ const styles = StyleSheet.create({
   fieldError: { borderColor: colors.error },
   input: {
     fontFamily: fonts.medium,
-    fontSize: 15.5, lineHeight: 21,
+    fontSize: 13.5, lineHeight: 18,
     color: colors.text,
     padding: 0,
   },

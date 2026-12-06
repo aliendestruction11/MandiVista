@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useMemo } from "react";
 
+import { useI18n } from "@/src/i18n";
+
 /**
  * Display scale (text / spacing / element size, in percent of the design tokens). One global
  * value keeps every page at the same density. Styles stay written against the 100% tokens; `useScaledStyles`
@@ -44,14 +46,25 @@ const SIZE = new Set([
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function scaleOne(style: Record<string, any>, s: Scale) {
+/** Hindi screens swap Inter for Noto Sans Devanagari (it also carries Latin letters and digits). */
+const HI_FAMILY: Record<string, string> = {
+  "Inter-400": "NotoSansDevanagari-400",
+  "Inter-500": "NotoSansDevanagari-500",
+  "Inter-600": "NotoSansDevanagari-600",
+  "Inter-700": "NotoSansDevanagari-700",
+  "Inter-800": "NotoSansDevanagari-800",
+};
+/** Devanagari has tall headroom and matras below the line, so it needs a little more leading. */
+const HI_LEADING = 1.12;
+
+function scaleOne(style: Record<string, any>, s: Scale, hi = false) {
   const out: Record<string, any> = {};
   for (const key of Object.keys(style)) {
     const value = style[key];
     if (typeof value !== "number") {
-      out[key] = value;
+      out[key] = hi && key === "fontFamily" && HI_FAMILY[value] ? HI_FAMILY[value] : value;
     } else if (TEXT.has(key)) {
-      out[key] = round((value * s.text) / 100);
+      out[key] = round((value * s.text * (hi && key === "lineHeight" ? HI_LEADING : 1)) / 100);
     } else if (SPACE.has(key)) {
       out[key] = round((value * s.space) / 100);
     } else if (SIZE.has(key) && Math.abs(value) > 2 && Math.abs(value) <= 160) {
@@ -66,20 +79,21 @@ function scaleOne(style: Record<string, any>, s: Scale) {
 
 const cache = new WeakMap<object, Map<string, any>>();
 
-export function scaleStyles<T extends Record<string, any>>(base: T, s: Scale): T {
-  if (s.text === 100 && s.space === 100 && s.size === 100) return base;
-  const id = `${s.text}/${s.space}/${s.size}`;
+export function scaleStyles<T extends Record<string, any>>(base: T, s: Scale, hi = false): T {
+  if (!hi && s.text === 100 && s.space === 100 && s.size === 100) return base;
+  const id = `${s.text}/${s.space}/${s.size}${hi ? "/hi" : ""}`;
   let perBase = cache.get(base);
   if (!perBase) cache.set(base, (perBase = new Map()));
   const hit = perBase.get(id);
   if (hit) return hit;
   const out: Record<string, any> = {};
-  for (const name of Object.keys(base)) out[name] = scaleOne(base[name], s);
+  for (const name of Object.keys(base)) out[name] = scaleOne(base[name], s, hi);
   perBase.set(id, out);
   return out as T;
 }
 
 export function useScaledStyles<T extends Record<string, any>>(base: T): T {
   const s = useScale();
-  return useMemo(() => scaleStyles(base, s), [base, s]);
+  const { lang } = useI18n();
+  return useMemo(() => scaleStyles(base, s, lang === "hi"), [base, s, lang]);
 }

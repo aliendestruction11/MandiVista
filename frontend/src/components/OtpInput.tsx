@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
 const LENGTH = 6;
@@ -18,6 +19,7 @@ export function OtpInput({
   hasError?: boolean;
   testID: string;
 }) {
+  const styles = useScaledStyles(baseStyles);
   const inputRef = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
 
@@ -72,12 +74,12 @@ export function OtpInput({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", width: "100%" },
   cell: {
     flex: 1,
     marginHorizontal: spacing.xs,
-    height: control.inputHeight,
+    height: 42,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -89,7 +91,7 @@ const styles = StyleSheet.create({
   cellFilled: { borderColor: colors.borderStrong },
   cellActive: { borderColor: colors.brand, borderWidth: 2 },
   cellError: { borderColor: colors.error, backgroundColor: colors.errorTint },
-  digit: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, color: colors.text },
+  digit: { fontFamily: fonts.bold, fontSize: 17.5, lineHeight: 24, color: colors.text },
   hiddenInput: {
     position: "absolute",
     top: 0,

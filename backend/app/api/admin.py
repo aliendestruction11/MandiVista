@@ -463,6 +463,41 @@ class VerificationIn(BaseModel):
     note: Optional[str] = Field(default=None, max_length=200)
 
 
+@router.get("/requests")
+async def trade_requests(status: str = Query(default="open"), admin: User = Depends(require_admin)):
+    db = get_db()
+    query = {} if status == "all" else {"status": status}
+    docs = await db.help_requests.find(query).sort("created_at", -1).to_list(200)
+    items = []
+    for doc in docs:
+        owner = await db.users.find_one({"_id": to_object_id(doc["user_id"])}) if doc.get("user_id") else None
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "text": doc.get("raw_text"),
+                "status": doc.get("status"),
+                "details": doc.get("structured") or {},
+                "user_name": (owner or {}).get("name"),
+                "created_at": doc.get("created_at"),
+            }
+        )
+    return {"items": items}
+
+
+class RequestStatusIn(BaseModel):
+    status: Literal["open", "in_progress", "closed"]
+
+
+@router.patch("/requests/{request_id}")
+async def update_trade_request(request_id: str, payload: RequestStatusIn, admin: User = Depends(require_admin)):
+    db = get_db()
+    res = await db.help_requests.update_one({"_id": to_object_id(request_id)}, {"$set": {"status": payload.status}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="Request not found")
+    await _audit(db, admin.id, "request_status", "help_request", request_id, {"status": payload.status})
+    return {"success": True}
+
+
 @router.get("/verifications")
 async def verifications(
     status: str = Query(default="pending"),
