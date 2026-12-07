@@ -9,6 +9,11 @@
  * is still English — that needs Hindi content, not a UI string.
  */
 export const PHRASES_HI: Record<string, string> = {
+  "Producing Regions in India": "भारत के उत्पादक क्षेत्र",
+  "Major Producing Countries": "प्रमुख उत्पादक देश",
+  "Storage & Handling": "भंडारण और रख-रखाव",
+  "These are the types you will hear traders ask for. Price depends on the grade.": "व्यापारी इन्हीं प्रकारों की माँग करते हैं। भाव ग्रेड पर निर्भर करता है।",
+  "Ordered by importance. Exact production shares are not shown.": "महत्त्व के क्रम में। उत्पादन का सटीक हिस्सा नहीं दिखाया गया है।",
   // Request form, commodity guide, onboarding steps
   "Your Business": "आपका व्यवसाय",
   "Brokerage Request": "ब्रोकरेज अनुरोध",

@@ -54,7 +54,7 @@ export function SelectChip({
           </Text>
         ) : null}
       </View>
-      {selected ? <Feather name="check" size={16} color={colors.brand} /> : null}
+      {selected && !leading ? <Feather name="check" size={16} color={colors.brand} /> : null}
     </Pressable>
   );
 }
@@ -63,7 +63,7 @@ const baseStyles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 42,
+    minHeight: 56,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,

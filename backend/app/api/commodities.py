@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
+from app.data.commodity_guide import STORAGE_BY_CATEGORY, VARIETIES
 from app.models.entities import User
 from app.services.market import commodity_snapshot, snapshots_for
 
@@ -75,6 +76,14 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
     snapshot = await commodity_snapshot(db, commodity)
     grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
     news_count = await db.market_news.count_documents({"commodity_ids": commodity_id})
+    # Seeded grades (coriander) win; otherwise fall back to the general variety guide.
+    varieties = [
+        {"name": g["grade_name"], "description": g.get("description"), "use": g.get("commercial_use")}
+        for g in grades
+    ] or [
+        {"name": n, "description": d, "use": u}
+        for n, d, u in VARIETIES.get(commodity.get("slug", ""), [])
+    ]
 
     return {
         **snapshot,
@@ -114,6 +123,8 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
             "available": False,
             "reason": "Nutrition data source not connected",
         },
+        "varieties": varieties,
+        "storage": STORAGE_BY_CATEGORY.get(commodity.get("category", ""), []),
         "news_count": news_count,
         "has_encyclopedia": bool(enc.get("about")),
     }

@@ -176,14 +176,19 @@ export default function OnboardingCommodities() {
               selected={draft.commodityIds.includes(item.id)}
               onPress={() => toggle(item.id)}
               leading={
-                <CommodityThumb
-                  photoUrl={item.photo_url ?? null}
-                  slug={item.slug}
-                  category={item.category}
-                  name={item.name}
-                  size={34}
-                  rounded="circle"
-                />
+                <View style={styles.leadRow}>
+                  <View style={[styles.checkbox, draft.commodityIds.includes(item.id) && styles.checkboxOn]}>
+                    {draft.commodityIds.includes(item.id) ? <Feather name="check" size={14} color={colors.onBrand} /> : null}
+                  </View>
+                  <CommodityThumb
+                    photoUrl={item.photo_url ?? null}
+                    slug={item.slug}
+                    category={item.category}
+                    name={item.name}
+                    size={48}
+                    rounded="circle"
+                  />
+                </View>
               }
             />
           ))}
@@ -194,6 +199,9 @@ export default function OnboardingCommodities() {
 }
 
 const baseStyles = StyleSheet.create({
+  leadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.borderStrong, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceCard },
+  checkboxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
