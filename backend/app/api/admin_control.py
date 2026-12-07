@@ -44,7 +44,7 @@ async def overview(admin: User = Depends(require_admin)):
         "queues": {
             "verifications": await db.business_profiles.count_documents({"verification_status": "pending"}),
             "requests": await db.help_requests.count_documents({"status": "open"}),
-            "pending_prices": await db.market_observations.count_documents({"validation_status": "pending"}),
+            "pending_prices": await db.market_observations.count_documents({"validation_status": {"$in": ["pending", "flagged"]}}),
         },
         "content": {
             "businesses": await db.business_profiles.count_documents({}),

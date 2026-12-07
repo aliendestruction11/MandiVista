@@ -48,14 +48,15 @@ export async function uploadFile<T>(
   path: string,
   file: { uri: string; name: string; type: string },
   fields?: Record<string, string>,
+  fieldName = "file",
 ): Promise<T> {
   const form = new FormData();
   Object.entries(fields ?? {}).forEach(([key, value]) => form.append(key, value));
   if (Platform.OS === "web") {
     const blob = await (await fetch(file.uri)).blob();
-    form.append("file", blob, file.name);
+    form.append(fieldName, blob, file.name);
   } else {
-    form.append("file", { uri: file.uri, name: file.name, type: file.type } as any);
+    form.append(fieldName, { uri: file.uri, name: file.name, type: file.type } as any);
   }
 
   const token = await readToken();

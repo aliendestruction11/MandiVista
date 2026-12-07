@@ -1,0 +1,267 @@
+"""Bulk WhatsApp history import, automatic price review, and per-commodity insights."""
+
+import hashlib
+import io
+import zipfile
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+
+from app.api.admin import _audit, require_admin, require_super_admin
+from app.api.deps import to_object_id
+from app.core.db import get_db
+from app.data.commodity_catalog import CATALOG
+from app.models.entities import Commodity, MarketObservation, MarketSource, RawMarketInput
+from app.services.pipeline import (
+    KNOWN_MARKETS,
+    PriceRecord,
+    compare_markets,
+    forecast_series,
+    parse_chat_export,
+    parse_message_text,
+    review_batch,
+)
+
+router = APIRouter(prefix="/admin", tags=["admin-ingest"])
+
+PUBLISHED = ["auto_validated", "admin_approved"]
+CATALOG_BY_SLUG = {c[0]: c for c in CATALOG}
+
+
+async def ensure_commodities(db, slugs: set[str]) -> dict[str, str]:
+    """slug -> id, creating catalog commodities that the database does not have yet."""
+    ids: dict[str, str] = {}
+    for slug in slugs:
+        doc = await db.commodities.find_one({"slug": slug})
+        if not doc:
+            _s, name, name_hi, category, _a = CATALOG_BY_SLUG[slug]
+            data = Commodity(slug=slug, name=name, name_hi=name_hi, category=category).to_mongo()
+            result = await db.commodities.insert_one(data)
+            ids[slug] = str(result.inserted_id)
+        else:
+            ids[slug] = str(doc["_id"])
+    return ids
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-16", "cp1252"):
+        try:
+            return data.decode(enc)
+        except (UnicodeDecodeError, UnicodeError):
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+def _files_from_upload(name: str, data: bytes) -> list[tuple[str, str]]:
+    if name.lower().endswith(".zip"):
+        out = []
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if info.filename.lower().endswith(".txt") and not info.is_dir():
+                    out.append((info.filename, _decode(z.read(info))))
+        return out
+    return [(name, _decode(data))]
+
+
+def _group_name(filename: str) -> str:
+    base = filename.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    for prefix in ("WhatsApp Chat with ", "WhatsApp Chat - "):
+        if base.startswith(prefix):
+            base = base[len(prefix):]
+    return base.strip() or "WhatsApp group"
+
+
+async def _history(db, slug_to_id: dict[str, str]) -> dict[str, list[tuple[str, float]]]:
+    hist: dict[str, list[tuple[str, float]]] = {}
+    agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
+    sample_ids = [str(agmark["_id"])] if agmark else []
+    for slug, cid in slug_to_id.items():
+        rows = await db.market_observations.find(
+            {"commodity_id": cid, "validation_status": {"$in": PUBLISHED}, "source_id": {"$nin": sample_ids}},
+            {"observed_on": 1, "modal_price": 1},
+        ).to_list(5000)
+        hist[slug] = [(r["observed_on"], r["modal_price"]) for r in rows if r.get("modal_price")]
+    return hist
+
+
+@router.post("/chat-import")
+async def chat_import(
+    files: list[UploadFile] = File(...),
+    group_name: Optional[str] = Form(default=None),
+    default_market: Optional[str] = Form(default=None),
+    dry_run: bool = Form(default=False),
+    replace_sample: bool = Form(default=True),
+    admin=Depends(require_super_admin),
+):
+    """Import WhatsApp 'Export chat' files (.txt or .zip) as dated price history.
+
+    Every price line is parsed, auto-reviewed against nearby prices, and stored with the
+    date it was posted. Sample/seed prices for commodities that now have real data are removed.
+    """
+    db = get_db()
+    summary = {"files": 0, "messages": 0, "messages_with_prices": 0, "observations": 0, "duplicates": 0,
+               "auto_validated": 0, "flagged": 0, "rejected": 0, "commodities": {}, "markets": {},
+               "first_date": None, "last_date": None, "groups": []}
+    batch: list[tuple[PriceRecord, dict]] = []  # (record, provenance)
+    raws: dict[str, dict] = {}
+
+    for upload in files:
+        data = await upload.read()
+        try:
+            texts = _files_from_upload(upload.filename or "chat.txt", data)
+        except zipfile.BadZipFile:
+            raise HTTPException(status_code=422, detail=f"{upload.filename} is not a valid zip")
+        for fname, text in texts:
+            summary["files"] += 1
+            gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname)
+            source = await db.market_sources.find_one({"name": gname})
+            if not source and not dry_run:
+                src = MarketSource(name=gname, source_type="whatsapp_report").to_mongo()
+                src["_id"] = (await db.market_sources.insert_one(src)).inserted_id
+                source = src
+            source_id = str(source["_id"]) if source else None
+            messages = parse_chat_export(text)
+            if not messages:
+                raise HTTPException(status_code=422, detail=f"No WhatsApp messages found in {fname}. Use 'Export chat → Without media'.")
+            summary["groups"].append({"name": gname, "messages": len(messages)})
+            for m in messages:
+                summary["messages"] += 1
+                recs = parse_message_text(m.text, m.ts.date(), default_market)
+                if not recs:
+                    continue
+                summary["messages_with_prices"] += 1
+                digest = hashlib.sha1(f"{gname}|{m.ts.isoformat()}|{m.text}".encode()).hexdigest()
+                raws[digest] = {"source_id": source_id, "ts": m.ts, "text": m.text, "sender": m.sender}
+                for r in recs:
+                    batch.append((r, {"digest": digest, "source_id": source_id, "group": gname}))
+
+    slugs = {r.commodity_slug for r, _ in batch}
+    ids = await ensure_commodities(db, slugs) if not dry_run else {
+        s: (await db.commodities.find_one({"slug": s}) or {}).get("_id", s) for s in slugs}
+    ids = {k: str(v) for k, v in ids.items()}
+    history = await _history(db, ids) if not dry_run else {}
+    reviewed = review_batch([r for r, _ in batch], history)
+
+    seen: set[tuple] = set()
+    docs = []
+    for (rec, prov), (_r, verdict) in zip(batch, reviewed):
+        key = (rec.commodity_slug, rec.market, rec.grade, rec.observed_on, rec.modal_price)
+        if key in seen:
+            summary["duplicates"] += 1
+            continue
+        seen.add(key)
+        summary[verdict.status] += 1
+        summary["commodities"][rec.commodity_slug] = summary["commodities"].get(rec.commodity_slug, 0) + 1
+        summary["markets"][rec.market or "—"] = summary["markets"].get(rec.market or "—", 0) + 1
+        summary["observations"] += 1
+        summary["first_date"] = min(filter(None, [summary["first_date"], rec.observed_on]))
+        summary["last_date"] = max(filter(None, [summary["last_date"], rec.observed_on]))
+        if dry_run:
+            continue
+        obs = MarketObservation(
+            commodity_id=ids[rec.commodity_slug],
+            market_name=rec.market or "Unknown",
+            state=rec.state,
+            grade=rec.grade,
+            observed_on=rec.observed_on,
+            price=rec.modal_price,
+            min_price=rec.min_price,
+            max_price=rec.max_price,
+            modal_price=rec.modal_price,
+            arrivals=rec.arrivals,
+            source_id=prov["source_id"],
+            validation_status=verdict.status,
+        ).to_mongo()
+        obs.update({"auto_reviewed": True, "review_reason": verdict.reason, "reference_price": verdict.reference,
+                    "source_text": rec.source_text[:300], "import_digest": prov["digest"], "notes": rec.notes})
+        docs.append(obs)
+
+    if not dry_run:
+        for digest, raw in raws.items():
+            if await db.raw_market_inputs.find_one({"import_digest": digest}):
+                continue
+            doc = RawMarketInput(source_id=raw["source_id"], channel="upload", raw_text=raw["text"],
+                                 received_at=raw["ts"], extraction_status="extracted").to_mongo()
+            doc["import_digest"] = digest
+            doc["sender"] = raw["sender"]
+            await db.raw_market_inputs.insert_one(doc)
+        fresh = []
+        for d in docs:  # skip anything an earlier import already stored
+            if await db.market_observations.find_one(
+                {"commodity_id": d["commodity_id"], "market_name": d["market_name"], "grade": d["grade"],
+                 "observed_on": d["observed_on"], "modal_price": d["modal_price"], "import_digest": {"$exists": True}}):
+                summary["duplicates"] += 1
+                continue
+            fresh.append(d)
+        if fresh:
+            await db.market_observations.insert_many(fresh)
+        if replace_sample and ids:
+            agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
+            if agmark:
+                res = await db.market_observations.delete_many(
+                    {"source_id": str(agmark["_id"]), "commodity_id": {"$in": list(ids.values())}}
+                )
+                summary["sample_rows_removed"] = res.deleted_count
+        await _audit(db, admin.id, "chat_import", "pipeline", None,
+                     {k: summary[k] for k in ("files", "messages", "observations", "auto_validated", "flagged", "rejected")})
+    summary["dry_run"] = dry_run
+    summary["unknown_market_rows"] = summary["markets"].get("—", 0)
+    return summary
+
+
+@router.post("/review/auto")
+async def auto_review_pending(admin=Depends(require_admin)):
+    """Run the automatic reviewer over everything still waiting in the queue."""
+    db = get_db()
+    pending = await db.market_observations.find({"validation_status": "pending"}).to_list(5000)
+    if not pending:
+        return {"success": True, "auto_validated": 0, "flagged": 0, "rejected": 0}
+    id_to_slug = {}
+    async for c in db.commodities.find({}):
+        id_to_slug[str(c["_id"])] = c["slug"]
+    records = []
+    for o in pending:
+        slug = id_to_slug.get(str(o["commodity_id"]))
+        records.append(PriceRecord(slug or "", o.get("market_name") if o.get("market_name") != "Unknown" else None,
+                                   o.get("state"), o.get("grade"), o.get("min_price"), o.get("max_price"),
+                                   o.get("modal_price") or 0, o.get("arrivals"), o["observed_on"], "", []))
+    wanted = {r.commodity_slug for r in records}
+    history = await _history(db, {s: cid for cid, s in id_to_slug.items() if s in wanted})
+    verdicts = review_batch(records, history)
+    counts = {"auto_validated": 0, "flagged": 0, "rejected": 0}
+    for o, (_r, v) in zip(pending, verdicts):
+        counts[v.status] += 1
+        await db.market_observations.update_one(
+            {"_id": o["_id"]},
+            {"$set": {"validation_status": v.status, "auto_reviewed": True, "review_reason": v.reason,
+                      "reference_price": v.reference, "updated_at": datetime.now(timezone.utc)}},
+        )
+    await _audit(db, admin.id, "auto_review", "pipeline", None, counts)
+    return {"success": True, **counts}
+
+
+@router.get("/insights")
+async def insights(admin=Depends(require_admin)):
+    """Per commodity: latest price, 7-day move, market spread and trend forecast."""
+    db = get_db()
+    items = []
+    async for c in db.commodities.find({}).sort("name", 1):
+        cid = str(c["_id"])
+        rows = await db.market_observations.find(
+            {"commodity_id": cid, "validation_status": {"$in": PUBLISHED}},
+            {"observed_on": 1, "modal_price": 1, "market_name": 1, "state": 1},
+        ).to_list(8000)
+        rows = [r for r in rows if r.get("modal_price")]
+        if not rows:
+            items.append({"id": cid, "name": c["name"], "slug": c["slug"], "category": c.get("category"), "points": 0})
+            continue
+        pts = [(r["observed_on"], r["modal_price"]) for r in rows]
+        fc = forecast_series(pts)
+        cmp_ = compare_markets(rows)
+        days = sorted({r["observed_on"] for r in rows})
+        items.append({"id": cid, "name": c["name"], "slug": c["slug"], "category": c.get("category"), "points": len(rows),
+                      "days": len(days), "last_date": days[-1], "forecast": fc, "markets": cmp_["markets"][:6],
+                      "spread_pct": cmp_.get("spread_pct")})
+    flagged = await db.market_observations.count_documents({"validation_status": "flagged"})
+    return {"items": items, "flagged": flagged}

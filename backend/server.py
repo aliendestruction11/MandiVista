@@ -21,6 +21,7 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from app.api import (  # noqa: E402
     admin,
     admin_control,
+    admin_ingest,
     alerts,
     auth,
     businesses,
@@ -112,6 +113,7 @@ api_router.include_router(notifications.router)
 api_router.include_router(plans.router)
 api_router.include_router(admin.router)
 api_router.include_router(admin_control.router)
+api_router.include_router(admin_ingest.router)
 api_router.include_router(media.router)
 api_router.include_router(integrations.router)
 api_router.include_router(payments.router)

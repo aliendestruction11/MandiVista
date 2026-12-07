@@ -187,6 +187,11 @@ export default function AdminIngestion() {
                       <Text style={adminStyles.mutedText} numberOfLines={1}>
                         {item.grade ?? "grade not read"} · ₹{Math.round(item.modal_price ?? 0).toLocaleString("en-IN")} / {item.unit} · {item.source_name}
                       </Text>
+                      {item.review_reason ? (
+                        <Text style={[adminStyles.mutedText, { color: colors.gold }]} numberOfLines={2}>
+                          {item.review_reason}
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={[adminStyles.pill, { backgroundColor: `${BAND_COLOUR[item.confidence_band]}1A` }]}>
                       <Text style={[adminStyles.pillText, { color: BAND_COLOUR[item.confidence_band] }]}>
@@ -240,7 +245,9 @@ export default function AdminIngestion() {
                     ["Price", selected.modal_price ? `₹${Math.round(selected.modal_price).toLocaleString("en-IN")} / Quintal` : null],
                     ["Range", selected.min_price ? `₹${Math.round(selected.min_price)} – ₹${Math.round(selected.max_price)}` : null],
                     ["Arrivals", selected.arrivals ? `${Math.round(selected.arrivals)} bags` : null],
-                    ["Confidence", `${selected.confidence}% (${selected.confidence_band})`],
+                    ["Confidence", selected.confidence ? `${selected.confidence}% (${selected.confidence_band})` : "Auto-reviewed"],
+                    ["Auto-review", selected.review_reason],
+                    ["Nearby median", selected.reference_price ? `₹${Math.round(selected.reference_price).toLocaleString("en-IN")}` : null],
                   ].map(([label, value]: any) => (
                     <View key={label} style={styles.detailRow}>
                       <Text style={adminStyles.mutedText}>{label}</Text>

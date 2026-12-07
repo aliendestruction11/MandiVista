@@ -1,0 +1,61 @@
+"""Pure-function tests for the WhatsApp price pipeline (no database needed)."""
+from datetime import date
+
+from app.services.pipeline import (
+    PriceRecord, forecast_series, parse_chat_export, parse_message_text, review_batch, review_record,
+)
+
+CHAT = """12/03/2025, 09:14 - Messages and calls are end-to-end encrypted.
+12/03/2025, 09:20 - Ramesh: Kota Mandi
+Dhaniya Double Parrot 7250-7300 aavak 4200 bags
+Eagle 6900-7050
+[13/03/2025, 9:05:11 AM] Amit: जीरा ऊँझा 22800
+13/03/2025, 11:00 - Amit: <Media omitted>
+"""
+
+
+def test_chat_export_both_formats_and_multiline():
+    msgs = parse_chat_export(CHAT)
+    assert len(msgs) == 2  # banner and media dropped
+    assert "Eagle" in msgs[0].text and msgs[1].ts.day == 13
+
+
+def test_header_context_and_arrivals():
+    recs = parse_message_text(parse_chat_export(CHAT)[0].text, date(2025, 3, 12))
+    assert [r.grade for r in recs] == ["Double Parrot", "Eagle"]
+    assert recs[0].market == "Kota" and recs[0].arrivals == 4200 and recs[1].commodity_slug == "coriander-seed"
+
+
+def test_hindi_market_and_unit_conversion():
+    r = parse_message_text("जीरा ऊँझा 22800", date(2025, 3, 13))[0]
+    assert r.commodity_slug == "jeera" and r.market == "Unjha" and r.modal_price == 22800
+    r = parse_message_text("Unjha jeera bold 4500 per 20 kg", date(2025, 3, 13))[0]
+    assert r.modal_price == 22500
+
+
+def test_no_price_means_no_record():
+    assert parse_message_text("Good morning everyone", date(2025, 3, 13)) == []
+
+
+def _rec(price, market="Kota"):
+    return PriceRecord("jeera", market, None, None, None, None, price, None, "2025-03-12", "", [])
+
+
+def test_review_rules():
+    assert review_record(_rec(22000), 22500).status == "auto_validated"
+    assert review_record(_rec(28000), 22500).status == "flagged"
+    assert review_record(_rec(220000), 22500).status == "rejected"
+    assert review_record(_rec(22000, market=None), 22500).status == "flagged"
+    assert review_record(_rec(22000), None).status == "flagged"
+
+
+def test_batch_review_catches_typo():
+    recs = [_rec(22000 + i * 10) for i in range(10)] + [_rec(220000)]
+    verdicts = [v.status for _r, v in review_batch(recs)]
+    assert verdicts[-1] == "rejected" and verdicts[:-1].count("auto_validated") == 10
+
+
+def test_forecast_needs_data():
+    assert forecast_series([("2025-03-01", 100.0)])["direction"] == "unavailable"
+    rising = [(f"2025-03-{d:02d}", 7000 + d * 40) for d in range(1, 21)]
+    assert forecast_series(rising)["direction"] == "bullish"

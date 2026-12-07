@@ -1,0 +1,389 @@
+"""WhatsApp chat → structured prices → automatic review → forecast.
+
+Pure functions first (easy to test), database helpers after.
+
+Honesty rules: a number is only published when the text carried it; nothing is guessed.
+Anything the engine is unsure about goes to the human queue as `flagged` instead of being
+published or silently dropped.
+"""
+
+from __future__ import annotations
+
+import re
+import statistics
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any, Optional
+
+from app.data.commodity_catalog import CATALOG
+
+GRADE_WORDS = [
+    "Double Parrot", "Single Parrot", "Scooter", "Eagle", "Badami", "Bold", "FAQ", "Super",
+    "Export Quality", "Malt", "Feed", "Desi", "Kabuli", "Teja", "Byadgi", "Sortex", "Machine Clean",
+    "Medium", "Gold", "Bapu", "Special", "Mill Quality", "Lemon", "Bold Seed", "Poor",
+]
+
+# Trading centres and their states — extended automatically from what the groups mention.
+KNOWN_MARKETS = {
+    "Kota": "Rajasthan", "Baran": "Rajasthan", "Ramganj": "Rajasthan", "Jaipur": "Rajasthan", "Jodhpur": "Rajasthan",
+    "Bikaner": "Rajasthan", "Sri Ganganagar": "Rajasthan", "Bhawani Mandi": "Rajasthan", "Nagaur": "Rajasthan",
+    "Merta": "Rajasthan", "Alwar": "Rajasthan", "Bundi": "Rajasthan", "Chhabra": "Rajasthan",
+    "Unjha": "Gujarat", "Rajkot": "Gujarat", "Gondal": "Gujarat", "Jamnagar": "Gujarat", "Ahmedabad": "Gujarat",
+    "Patan": "Gujarat", "Deesa": "Gujarat", "Mahuva": "Gujarat", "Bhavnagar": "Gujarat", "Junagadh": "Gujarat",
+    "Neemuch": "Madhya Pradesh", "Mandsaur": "Madhya Pradesh", "Indore": "Madhya Pradesh", "Ratlam": "Madhya Pradesh",
+    "Ujjain": "Madhya Pradesh", "Guna": "Madhya Pradesh", "Dewas": "Madhya Pradesh", "Bhopal": "Madhya Pradesh",
+    "Sehore": "Madhya Pradesh", "Vidisha": "Madhya Pradesh", "Sagar": "Madhya Pradesh", "Ashoknagar": "Madhya Pradesh",
+    "Nizamabad": "Telangana", "Warangal": "Telangana", "Adilabad": "Telangana", "Guntur": "Andhra Pradesh",
+    "Kurnool": "Andhra Pradesh", "Latur": "Maharashtra", "Jalna": "Maharashtra", "Akola": "Maharashtra",
+    "Nagpur": "Maharashtra", "Sangli": "Maharashtra", "Delhi": "Delhi", "Karnal": "Haryana", "Hisar": "Haryana",
+    "Sirsa": "Haryana", "Davangere": "Karnataka", "Hubli": "Karnataka", "Gadag": "Karnataka",
+    "Kanpur": "Uttar Pradesh", "Agra": "Uttar Pradesh", "Lucknow": "Uttar Pradesh", "Mathura": "Uttar Pradesh",
+    "Cochin": "Kerala", "Kochi": "Kerala", "Erode": "Tamil Nadu", "Salem": "Tamil Nadu",
+}
+
+# Devanagari spellings → canonical market name
+MARKET_ALIASES = {
+    "कोटा": "Kota", "बारां": "Baran", "रामगंज": "Ramganj", "जयपुर": "Jaipur", "जोधपुर": "Jodhpur",
+    "ऊंझा": "Unjha", "ऊँझा": "Unjha", "उंझा": "Unjha", "राजकोट": "Rajkot", "गोंडल": "Gondal",
+    "जामनगर": "Jamnagar", "नीमच": "Neemuch", "मंदसौर": "Mandsaur", "इंदौर": "Indore", "रतलाम": "Ratlam",
+    "उज्जैन": "Ujjain", "गुना": "Guna", "भोपाल": "Bhopal", "निजामाबाद": "Nizamabad", "गुंटूर": "Guntur",
+    "लातूर": "Latur", "दिल्ली": "Delhi", "करनाल": "Karnal", "हिसार": "Hisar", "सिरसा": "Sirsa",
+    "भवानी मंडी": "Bhawani Mandi", "बीकानेर": "Bikaner", "श्रीगंगानगर": "Sri Ganganagar", "नागौर": "Nagaur",
+    "मेड़ता": "Merta", "अलवर": "Alwar", "बूंदी": "Bundi", "कानपुर": "Kanpur", "आगरा": "Agra",
+}
+
+_DEV = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+# ----------------------------------------------------------------------- chat export
+@dataclass
+class ChatMessage:
+    ts: datetime
+    sender: str
+    text: str
+
+
+_HEAD_PATTERNS = [
+    # [12/03/2025, 14:05:33] Name: text   (iOS)
+    re.compile(r"^\[(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([APap]\.?[Mm]\.?)?\]\s*(.*)$"),
+    # 12/03/2025, 14:05 - Name: text   (Android)
+    re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([APap]\.?[Mm]\.?)?\s+-\s+(.*)$"),
+]
+
+
+def _mk_ts(d, mth, y, hh, mm, ampm) -> Optional[datetime]:
+    try:
+        y = int(y)
+        y += 2000 if y < 100 else 0
+        h = int(hh)
+        if ampm:
+            pm = ampm.lower().startswith("p")
+            h = (h % 12) + (12 if pm else 0)
+        return datetime(y, int(mth), int(d), h, int(mm))  # day first — Indian exports
+    except ValueError:
+        return None
+
+
+def parse_chat_export(text: str) -> list[ChatMessage]:
+    """Split a WhatsApp `.txt` export into messages (multi-line messages are rejoined)."""
+    text = text.replace(" ", " ").replace("‎", "").replace("﻿", "")
+    messages: list[ChatMessage] = []
+    for line in text.splitlines():
+        m = None
+        for pattern in _HEAD_PATTERNS:
+            m = pattern.match(line)
+            if m:
+                break
+        if m:
+            ts = _mk_ts(*m.group(1, 2, 3, 4, 5, 6))
+            rest = m.group(7)
+            if ts is None:
+                continue
+            if ": " in rest:
+                sender, body = rest.split(": ", 1)
+            else:
+                sender, body = "", rest  # system notice (joined, encryption banner…)
+            messages.append(ChatMessage(ts, sender.strip(), body))
+        elif messages:
+            messages[-1].text += "\n" + line
+    skip = ("<media omitted>", "this message was deleted", "messages and calls are end-to-end")
+    return [
+        mm for mm in messages
+        if mm.sender and mm.text.strip() and not any(s in mm.text.lower() for s in skip)
+    ]
+
+
+# ------------------------------------------------------------------------- line parsing
+@dataclass
+class PriceRecord:
+    commodity_slug: str
+    market: Optional[str]
+    state: Optional[str]
+    grade: Optional[str]
+    min_price: Optional[float]
+    max_price: Optional[float]
+    modal_price: float
+    arrivals: Optional[float]
+    observed_on: str
+    source_text: str
+    notes: list[str] = field(default_factory=list)
+
+
+def _alias_index() -> list[tuple[re.Pattern, str]]:
+    pairs = []
+    for slug, _name, _hi, _cat, aliases in CATALOG:
+        for alias in aliases:
+            pairs.append((alias, slug))
+    pairs.sort(key=lambda x: -len(x[0]))  # longest alias wins ("kali mirch" before "mirch")
+    out = []
+    for alias, slug in pairs:
+        pattern = re.compile(rf"(?<![\w]){re.escape(alias)}(?![\w])", re.I)
+        out.append((pattern, slug))
+    return out
+
+
+_ALIASES = _alias_index()
+_NUM = r"\d{1,3}(?:,\d{2,3})+|\d{3,6}"
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", ""))
+
+
+def find_commodity(line: str) -> Optional[str]:
+    for pattern, slug in _ALIASES:
+        if pattern.search(line):
+            return slug
+    return None
+
+
+def find_market(line: str, extra: dict[str, Optional[str]] | None = None) -> tuple[Optional[str], Optional[str]]:
+    table = {**KNOWN_MARKETS, **(extra or {})}
+    for alias, canon in MARKET_ALIASES.items():
+        if alias in line:
+            return canon, table.get(canon)
+    for name in sorted(table, key=len, reverse=True):
+        if re.search(rf"(?<!\w){re.escape(name.strip())}(?!\w)", line, re.I):
+            return name.strip(), table[name]
+    return None, None
+
+
+def _unit_factor(line: str) -> tuple[float, Optional[str]]:
+    low = line.lower()
+    m = re.search(r"(?:per|/)\s*(\d{1,3})\s*kg", low)
+    if m and int(m.group(1)) > 0:
+        n = int(m.group(1))
+        return 100 / n, f"quoted per {n} kg, converted to quintal"
+    if re.search(r"(?:per|/)\s*kg\b|rs\.?\s*/\s*kg|₹\s*/\s*kg", low):
+        return 100.0, "quoted per kg, converted to quintal"
+    if re.search(r"\b(?:maund|mann|man)\b|मण", low):
+        return 100 / 20, "quoted per maund (20 kg), converted to quintal"
+    return 1.0, None
+
+
+def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_market: Optional[str] = None,
+               extra_markets: dict[str, Optional[str]] | None = None) -> Optional[PriceRecord]:
+    """One price line → record, or None when the line carries no price."""
+    raw = line.strip()
+    if not raw:
+        return None
+    txt = raw.translate(_DEV)
+    low = txt.lower()
+    slug = find_commodity(txt) or ctx_commodity
+    if not slug:
+        return None
+
+    arrivals = None
+    am = re.search(rf"({_NUM})\s*(?:bags?|bori|boris|kaat|katta|कट्टा|बोरी|qtl|quintal|क्विंटल)\b", low)
+    scrub = low
+    if am and re.search(r"(aavak|avak|arrival|आवक|bags?|bori|kaat)", low):
+        arrivals = _num(am.group(1))
+        scrub = scrub.replace(am.group(0), " ")
+    scrub = re.sub(r"\b\d{1,2}[:.]\d{2}\s*(?:am|pm)?\b", " ", scrub)            # clock times
+    scrub = re.sub(r"\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b", " ", scrub)         # dates
+    scrub = re.sub(r"\b\d{10,}\b", " ", scrub)                                   # phone numbers
+
+    band = re.search(rf"({_NUM})\s*(?:-|–|—|to|se|से)\s*({_NUM})", scrub)
+    lo = hi = modal = None
+    if band:
+        a, b = _num(band.group(1)), _num(band.group(2))
+        lo, hi = sorted((a, b))
+        modal = round((lo + hi) / 2, 2)
+    else:
+        sm = re.search(rf"(?:rs\.?|₹|rate|bhav|भाव|@)\s*[:\-]?\s*({_NUM})|({_NUM})\s*(?:/-|rs\b|/\s*q|/qtl|rupee)", scrub)
+        if sm:
+            modal = _num(sm.group(1) or sm.group(2))
+        else:
+            nums = re.findall(rf"(?<![\w.]){_NUM}(?![\w.])", scrub)
+            nums = [_num(n) for n in nums if not (1990 <= _num(n) <= 2100)]
+            if len(nums) == 1:
+                modal = nums[0]
+    if modal is None:
+        return None
+
+    factor, note = _unit_factor(txt)
+    notes = [note] if note else []
+    if factor != 1.0:
+        lo = lo * factor if lo else None
+        hi = hi * factor if hi else None
+        modal = round(modal * factor, 2)
+
+    market, state = find_market(txt, extra_markets)
+    if not market and ctx_market:
+        market, state = ctx_market, (extra_markets or {}).get(ctx_market) or KNOWN_MARKETS.get(ctx_market)
+    grade = next((g for g in GRADE_WORDS if re.search(rf"(?<!\w){re.escape(g)}(?!\w)", txt, re.I)), None)
+    return PriceRecord(slug, market, state, grade, lo, hi, modal, arrivals, on.isoformat(), raw, notes)
+
+
+def parse_message_text(text: str, on: date, default_market: Optional[str] = None,
+                       extra_markets: dict[str, Optional[str]] | None = None) -> list[PriceRecord]:
+    """A message may be one line or a full rate list; headers carry market/commodity forward."""
+    records: list[PriceRecord] = []
+    ctx_market = default_market
+    ctx_commodity: Optional[str] = None
+    for line in text.splitlines():
+        stripped = line.strip(" *_~•-–—\t")
+        if not stripped:
+            continue
+        rec = parse_line(stripped, on, ctx_commodity, ctx_market, extra_markets)
+        if rec:
+            records.append(rec)
+            ctx_commodity = rec.commodity_slug
+            if rec.market:
+                ctx_market = rec.market
+            continue
+        # header line: a market and/or commodity with no price
+        market, _ = find_market(stripped, extra_markets)
+        if market:
+            ctx_market = market
+        slug = find_commodity(stripped)
+        ctx_commodity = slug  # may reset to None on a market-only header
+    return records
+
+
+# ----------------------------------------------------------------------- auto review
+def _median(values: list[float]) -> Optional[float]:
+    return statistics.median(values) if values else None
+
+
+@dataclass
+class Verdict:
+    status: str  # auto_validated | flagged | rejected
+    reason: str
+    reference: Optional[float] = None
+
+
+def review_record(rec: PriceRecord, reference: Optional[float]) -> Verdict:
+    """Decide what happens to one parsed price. `reference` = median of nearby real prices."""
+    if rec.modal_price <= 0:
+        return Verdict("rejected", "Price is zero or negative")
+    if rec.min_price and rec.max_price and rec.max_price > rec.min_price * 1.6:
+        return Verdict("flagged", "Price range is unusually wide (max over 160% of min)", reference)
+    if not rec.market:
+        return Verdict("flagged", "Market not named in the message", reference)
+    if reference is None:
+        return Verdict("flagged", "No earlier prices to compare against yet", None)
+    ratio = rec.modal_price / reference
+    if 0.85 <= ratio <= 1.18:
+        return Verdict("auto_validated", f"Within normal range of nearby prices ({ratio:.2f}×)", reference)
+    if 0.6 <= ratio <= 1.6:
+        return Verdict("flagged", f"Differs {abs(ratio - 1) * 100:.0f}% from nearby prices — check", reference)
+    return Verdict("rejected", f"Off by {abs(ratio - 1) * 100:.0f}% from nearby prices — likely a typo or other unit", reference)
+
+
+def review_batch(records: list[PriceRecord], history: dict[str, list[tuple[str, float]]] | None = None
+                 ) -> list[tuple[PriceRecord, Verdict]]:
+    """Review a batch against both earlier history and the batch itself.
+
+    For each record the reference is the median of other prices for that commodity within
+    ±10 days (from history ∪ batch). Needs ≥3 neighbours, else the commodity-wide median of
+    the batch if it has ≥8 prices, else the record is flagged for a human.
+    """
+    history = history or {}
+    by_slug: dict[str, list[tuple[date, float, int]]] = {}
+    for i, r in enumerate(records):
+        by_slug.setdefault(r.commodity_slug, []).append((date.fromisoformat(r.observed_on), r.modal_price, i))
+    out: list[tuple[PriceRecord, Verdict]] = []
+    for i, r in enumerate(records):
+        d = date.fromisoformat(r.observed_on)
+        pool = [p for (dd, p, j) in by_slug[r.commodity_slug] if j != i and abs((dd - d).days) <= 10]
+        pool += [p for (ds, p) in history.get(r.commodity_slug, []) if abs((date.fromisoformat(ds) - d).days) <= 10]
+        ref = _median(pool) if len(pool) >= 3 else None
+        if ref is None:
+            allp = [p for (_dd, p, j) in by_slug[r.commodity_slug] if j != i]
+            ref = _median(allp) if len(allp) >= 8 else None
+        out.append((r, review_record(r, ref)))
+    return out
+
+
+# ---------------------------------------------------------------------------- forecast
+def daily_average(points: list[tuple[str, float]]) -> list[tuple[date, float]]:
+    bucket: dict[str, list[float]] = {}
+    for d, p in points:
+        bucket.setdefault(d, []).append(p)
+    return sorted((date.fromisoformat(d), sum(v) / len(v)) for d, v in bucket.items())
+
+
+def forecast_series(points: list[tuple[str, float]], horizon_days: int = 7) -> dict[str, Any]:
+    """Transparent trend forecast: least-squares slope over the last 21 days of daily averages.
+
+    Not a black box and not a promise — it only extrapolates what the prices did. Returns
+    `unavailable` until there are at least 10 trading days in the last 30.
+    """
+    series = daily_average(points)
+    if not series:
+        return {"direction": "unavailable", "reason": "No prices yet"}
+    end = series[-1][0]
+    recent = [(d, p) for d, p in series if (end - d).days <= 30]
+    if len(recent) < 10:
+        return {"direction": "unavailable", "reason": f"Only {len(recent)} price days in the last 30 — need 10"}
+    window = [(d, p) for d, p in recent if (end - d).days <= 21] or recent
+    xs = [(d - window[0][0]).days for d, _ in window]
+    ys = [p for _, p in window]
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs) or 1
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
+    intercept = my - slope * mx
+    resid = [y - (intercept + slope * x) for x, y in zip(xs, ys)]
+    sd = statistics.pstdev(resid) if n > 2 else 0
+    ss_tot = sum((y - my) ** 2 for y in ys) or 1
+    r2 = max(0.0, 1 - sum(e * e for e in resid) / ss_tot)
+    last_x = (end - window[0][0]).days
+    projected = intercept + slope * (last_x + horizon_days)
+    last = series[-1][1]
+    weekly_pct = slope * 7 / my * 100 if my else 0
+    direction = "bullish" if weekly_pct > 1.0 else "bearish" if weekly_pct < -1.0 else "neutral"
+    confidence = "high" if n >= 15 and r2 >= 0.6 else "medium" if n >= 10 and r2 >= 0.3 else "low"
+    return {
+        "direction": direction,
+        "weekly_change_pct": round(weekly_pct, 2),
+        "last_price": round(last, 2),
+        "projected_price": round(projected, 2),
+        "range_low": round(projected - 1.5 * sd, 2),
+        "range_high": round(projected + 1.5 * sd, 2),
+        "horizon_days": horizon_days,
+        "confidence": confidence,
+        "based_on_days": n,
+        "method": "Linear trend over the last 21 days of daily average prices",
+    }
+
+
+def compare_markets(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Latest price per market for one commodity, with spread against the cheapest/dearest."""
+    latest: dict[str, dict[str, Any]] = {}
+    for r in sorted(rows, key=lambda x: x["observed_on"]):
+        latest[r["market_name"]] = r
+    items = sorted(latest.values(), key=lambda x: x["modal_price"], reverse=True)
+    if not items:
+        return {"markets": [], "spread": None}
+    top, bottom = items[0]["modal_price"], items[-1]["modal_price"]
+    return {
+        "markets": [
+            {"market": r["market_name"], "state": r.get("state"), "price": r["modal_price"], "on": r["observed_on"],
+             "vs_lowest_pct": round((r["modal_price"] - bottom) / bottom * 100, 1) if bottom else None}
+            for r in items
+        ],
+        "spread": round(top - bottom, 2),
+        "spread_pct": round((top - bottom) / bottom * 100, 1) if bottom else None,
+    }

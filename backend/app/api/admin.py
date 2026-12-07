@@ -172,7 +172,7 @@ async def dashboard(admin: User = Depends(require_admin)):
     failed = await db.raw_market_inputs.count_documents(
         {"received_at": {"$gte": day_start}, "extraction_status": "failed"}
     )
-    pending = await db.market_observations.count_documents({"validation_status": "pending"})
+    pending = await db.market_observations.count_documents({"validation_status": {"$in": ["pending", "flagged"]}})
     approved_today = await db.market_observations.count_documents(
         {"validation_status": "admin_approved", "observed_on": today}
     )
@@ -277,7 +277,7 @@ async def pending_review(
     admin: User = Depends(require_admin),
 ):
     db = get_db()
-    query: dict = {"validation_status": "pending"}
+    query: dict = {"validation_status": {"$in": ["pending", "flagged"]}}
     if commodity_id:
         query["commodity_id"] = commodity_id
     if market_name:
@@ -319,8 +319,11 @@ async def pending_review(
                 "unit": "Quintal",
                 "confidence": doc.get("confidence"),
                 "confidence_band": doc.get("confidence_band"),
-                "raw_text": (raw or {}).get("raw_text"),
+                "raw_text": (raw or {}).get("raw_text") or doc.get("source_text"),
                 "unmatched": doc.get("unmatched", []),
+                "review_status": doc.get("validation_status"),
+                "review_reason": doc.get("review_reason"),
+                "reference_price": doc.get("reference_price"),
             }
         )
 
@@ -401,6 +404,9 @@ async def run_pipeline(admin: User = Depends(require_admin)):
         )
         parsed += 1
 
+    from app.api.admin_ingest import auto_review_pending
+
+    auto = await auto_review_pending(admin)
     finished = datetime.now(timezone.utc)
     await db.pipeline_runs.insert_one(
         {
@@ -414,7 +420,7 @@ async def run_pipeline(admin: User = Depends(require_admin)):
         }
     )
     await _audit(db, admin.id, "pipeline_run", "pipeline", None, {"parsed": parsed, "failed": failed})
-    return {"success": True, "parsed": parsed, "failed": failed}
+    return {"success": True, "parsed": parsed, "failed": failed, "auto": auto}
 
 
 @router.post("/ingestion/review")
@@ -432,7 +438,7 @@ async def review(payload: ReviewIn, admin: User = Depends(require_admin)):
                 blocked += 1
                 continue
         result = await db.market_observations.update_one(
-            {"_id": to_object_id(record_id), "validation_status": "pending"},
+            {"_id": to_object_id(record_id), "validation_status": {"$in": ["pending", "flagged"]}},
             {
                 "$set": {
                     "validation_status": status,
