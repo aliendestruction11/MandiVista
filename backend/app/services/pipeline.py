@@ -55,6 +55,9 @@ MARKET_ALIASES = {
 _DEV = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
+# Quoted per kg in the trade even when the message does not say so.
+PER_KG_SLUGS = {"cardamom", "black-pepper"}
+
 # ----------------------------------------------------------------------- chat export
 @dataclass
 class ChatMessage:
@@ -276,6 +279,8 @@ def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_mar
     factor, note = _unit_factor(txt)
     if kg and factor == 1.0:
         factor, note = 100.0, "quoted per kg, converted to quintal"
+    if factor == 1.0 and slug in PER_KG_SLUGS and modal < 8000:
+        factor, note = 100.0, "high-value spice quoted per kg, converted to quintal"
     notes = [note] if note else []
     if factor != 1.0:
         lo = lo * factor if lo else None
