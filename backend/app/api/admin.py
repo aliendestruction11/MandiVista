@@ -292,6 +292,7 @@ async def pending_review(
         await db.market_observations.find(query)
         .sort("created_at", -1)
         .skip((page - 1) * page_size)
+        .limit(page_size)
         .to_list(page_size)
     )
 
