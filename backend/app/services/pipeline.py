@@ -207,9 +207,17 @@ def _label(line: str) -> Optional[str]:
     return head[:40] if 2 <= len(head) else None
 
 
+_NOT_A_MARKET = {"business", "commodity", "commodities", "balaji", "traders", "trader", "exports", "export", "impex",
+                  "enterprises", "agro", "global", "natural", "spices", "pvt", "ltd", "oceanic", "shree", "mehta",
+                  "india", "indian", "major", "daily", "price", "update", "today", "local", "free", "trial", "dal",
+                  "tur", "pulses", "grains", "oilseeds", "whatsapp", "join", "group", "channel", "information"}
+
+
 def _clean_market(raw: str) -> Optional[str]:
     words = [w for w in re.findall(r"[A-Za-z]+", raw) if w.lower() not in _MKT_STOP]
-    return " ".join(words[:2]).title() if words else None
+    if not words or any(w.lower() in _NOT_A_MARKET for w in words) or len(words[0]) < 3:
+        return None
+    return " ".join(words[:2]).title()
 
 
 def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_market: Optional[str] = None,
