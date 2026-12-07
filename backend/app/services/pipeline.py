@@ -48,7 +48,7 @@ MARKET_ALIASES = {
     "जामनगर": "Jamnagar", "नीमच": "Neemuch", "मंदसौर": "Mandsaur", "इंदौर": "Indore", "रतलाम": "Ratlam",
     "उज्जैन": "Ujjain", "गुना": "Guna", "भोपाल": "Bhopal", "निजामाबाद": "Nizamabad", "गुंटूर": "Guntur",
     "लातूर": "Latur", "दिल्ली": "Delhi", "करनाल": "Karnal", "हिसार": "Hisar", "सिरसा": "Sirsa",
-    "भवानी मंडी": "Bhawani Mandi", "बीकानेर": "Bikaner", "श्रीगंगानगर": "Sri Ganganagar", "नागौर": "Nagaur",
+    "भवानी मंडी": "Bhawani Mandi", "MEDTA": "Merta", "Medta": "Merta", "NOKHA": "Nokha", "बीकानेर": "Bikaner", "श्रीगंगानगर": "Sri Ganganagar", "नागौर": "Nagaur",
     "मेड़ता": "Merta", "अलवर": "Alwar", "बूंदी": "Bundi", "कानपुर": "Kanpur", "आगरा": "Agra",
 }
 
@@ -129,21 +129,18 @@ class PriceRecord:
     notes: list[str] = field(default_factory=list)
 
 
-def _alias_index() -> list[tuple[re.Pattern, str]]:
-    pairs = []
+def _build_alias_regex() -> tuple[re.Pattern, dict[str, str]]:
+    table: dict[str, str] = {}
     for slug, _name, _hi, _cat, aliases in CATALOG:
         for alias in aliases:
-            pairs.append((alias, slug))
-    pairs.sort(key=lambda x: -len(x[0]))  # longest alias wins ("kali mirch" before "mirch")
-    out = []
-    for alias, slug in pairs:
-        pattern = re.compile(rf"(?<![\w]){re.escape(alias)}(?![\w])", re.I)
-        out.append((pattern, slug))
-    return out
+            table.setdefault(alias.lower(), slug)
+    keys = sorted(table, key=len, reverse=True)  # longest alias wins ("kali mirch" before "mirch")
+    return re.compile(r"(?<!\w)(?:" + "|".join(re.escape(k) for k in keys) + r")(?!\w)", re.I), table
 
 
-_ALIASES = _alias_index()
-_NUM = r"\d{1,3}(?:,\d{2,3})+|\d{3,6}"
+_ALIAS_RE, _ALIAS_TABLE = _build_alias_regex()
+_NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d{3,6}(?:\.\d+)?"
+_NUM_KG = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d{2,6}(?:\.\d+)?"
 
 
 def _num(s: str) -> float:
@@ -151,10 +148,21 @@ def _num(s: str) -> float:
 
 
 def find_commodity(line: str) -> Optional[str]:
-    for pattern, slug in _ALIASES:
-        if pattern.search(line):
-            return slug
-    return None
+    m = _ALIAS_RE.search(line)
+    return _ALIAS_TABLE.get(m.group(0).lower()) if m else None
+
+
+_MARKET_CACHE: dict[int, tuple[re.Pattern, dict[str, str]]] = {}
+
+
+def _market_regex(extra: dict[str, Optional[str]] | None):
+    key = id(extra) if extra else 0
+    if key not in _MARKET_CACHE:
+        names = {n.strip(): n.strip() for n in {**KNOWN_MARKETS, **(extra or {})}}
+        keys = sorted(names, key=len, reverse=True)
+        _MARKET_CACHE[key] = (re.compile(r"(?<!\w)(?:" + "|".join(re.escape(k) for k in keys) + r")(?!\w)", re.I),
+                              {k.lower(): k for k in keys})
+    return _MARKET_CACHE[key]
 
 
 def find_market(line: str, extra: dict[str, Optional[str]] | None = None) -> tuple[Optional[str], Optional[str]]:
@@ -162,10 +170,12 @@ def find_market(line: str, extra: dict[str, Optional[str]] | None = None) -> tup
     for alias, canon in MARKET_ALIASES.items():
         if alias in line:
             return canon, table.get(canon)
-    for name in sorted(table, key=len, reverse=True):
-        if re.search(rf"(?<!\w){re.escape(name.strip())}(?!\w)", line, re.I):
-            return name.strip(), table[name]
-    return None, None
+    rx, canon_map = _market_regex(extra)
+    m = rx.search(line)
+    if not m:
+        return None, None
+    name = canon_map[m.group(0).lower()]
+    return name, table.get(name)
 
 
 def _unit_factor(line: str) -> tuple[float, Optional[str]]:
@@ -181,47 +191,83 @@ def _unit_factor(line: str) -> tuple[float, Optional[str]]:
     return 1.0, None
 
 
+_SKIP = re.compile(r"fob|export|\$|singapore|ncdex|mcx|futures|\busd\b|cif\b|market (?:up|down)|साप्ताहिक|weekly report|\\bqty\\b|quantity|\\bsold\\b|\\barrived\\b|\\btotal\\b|\\bhigh\\b|\\blow\\b|\\bopen\\b|\\bclose\\b|volume|मात्रा|औसत|average price", re.I)
+_MOVE = re.compile(r"तेज|मंद|स्थिर|बढ़|बढ|घट|\bup\b|\bdown\b|firm|steady|ग्राहकी|बाजार|बाज़ार", re.I)
+_MONTH_LINE = re.compile(r"^\W*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s*[:\-–]", re.I)
+_ARRIVAL = re.compile(r"(?:arrival|aavak|avak|आवक)\s*[:\-]?\s*(" + _NUM_KG + r")(?:\s*[-–]\s*(" + _NUM_KG + r"))?\s*(bags?|quintals?|qtl|kattas?|katta|bori|क्विंटल|बोरी|कट्टा|vehicles?)?", re.I)
+_MKT_HEADER = re.compile(r"^[^A-Za-z]*([A-Za-z][A-Za-z]*(?: [A-Za-z]+){0,2}?)\s*(?:MARKET|MANDI|APMC|YARD)\b(?!s)", re.I)
+_MKT_STOP = {"apmc", "builty", "bilti", "closing", "yard", "mandi", "average", "market", "spot", "loose", "new", "old"}
+
+
+def _label(line: str) -> Optional[str]:
+    """Text before the price on a rate line ('🔹 *Average Best Maal* : *11200-12200*')."""
+    head = re.split(r"[:：=]|(?<=\D)\s(?=\d)|₹|rs\b", line, maxsplit=1, flags=re.I)[0]
+    head = re.sub(r"[^\w\u0900-\u097F\s()./&+-]", " ", head).strip(" -_.")
+    head = re.sub(r"\s+", " ", head)
+    return head[:40] if 2 <= len(head) else None
+
+
+def _clean_market(raw: str) -> Optional[str]:
+    words = [w for w in re.findall(r"[A-Za-z]+", raw) if w.lower() not in _MKT_STOP]
+    return " ".join(words[:2]).title() if words else None
+
+
 def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_market: Optional[str] = None,
-               extra_markets: dict[str, Optional[str]] | None = None) -> Optional[PriceRecord]:
+               extra_markets: dict[str, Optional[str]] | None = None, kg_hint: bool = False,
+               ctx_arrivals: Optional[float] = None) -> Optional[PriceRecord]:
     """One price line → record, or None when the line carries no price."""
     raw = line.strip()
-    if not raw:
+    if not raw or _SKIP.search(raw) or _MONTH_LINE.match(raw):
         return None
     txt = raw.translate(_DEV)
     low = txt.lower()
+    if _MOVE.search(low) and re.search(r"रुपए|रूपये|रुपये|rupee|rs\.? ", low) and not re.search(r"₹\s*\d", low):
+        return None  # "बाजार 50-100 रुपए तेज है" is commentary, not a rate
     slug = find_commodity(txt) or ctx_commodity
     if not slug:
         return None
 
+    kg = kg_hint or bool(re.search(r"/\s*kg|per kg|₹\s*/\s*kg", low))
     arrivals = None
-    am = re.search(rf"({_NUM})\s*(?:bags?|bori|boris|kaat|katta|कट्टा|बोरी|qtl|quintal|क्विंटल)\b", low)
+    am = _ARRIVAL.search(low)
     scrub = low
-    if am and re.search(r"(aavak|avak|arrival|आवक|bags?|bori|kaat)", low):
-        arrivals = _num(am.group(1))
+    if am:
+        unit = (am.group(3) or "").lower()
+        if unit and not unit.startswith("vehicle"):
+            arrivals = _num(am.group(2) or am.group(1)) if not am.group(2) else (_num(am.group(1)) + _num(am.group(2))) / 2
         scrub = scrub.replace(am.group(0), " ")
+    scrub = re.sub(r"\(\s*[+-]?\d+(?:\.\d+)?\s*\)", " ", scrub)               # change in brackets "(+6)"
     scrub = re.sub(r"\b\d{1,2}[:.]\d{2}\s*(?:am|pm)?\b", " ", scrub)            # clock times
     scrub = re.sub(r"\b\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b", " ", scrub)         # dates
     scrub = re.sub(r"\b\d{10,}\b", " ", scrub)                                   # phone numbers
+    scrub = re.sub(r"\b\d+\s*(?:/|-)\s*\d+\s*kg grade", " ", scrub)
+    num = _NUM_KG if kg else _NUM
 
-    band = re.search(rf"({_NUM})\s*(?:-|–|—|to|se|से)\s*({_NUM})", scrub)
+    band = re.search(rf"({num})\s*(?:-|–|—|to|se|से)\s*({num})", scrub)
     lo = hi = modal = None
     if band:
         a, b = _num(band.group(1)), _num(band.group(2))
         lo, hi = sorted((a, b))
         modal = round((lo + hi) / 2, 2)
     else:
-        sm = re.search(rf"(?:rs\.?|₹|rate|bhav|भाव|@)\s*[:\-]?\s*({_NUM})|({_NUM})\s*(?:/-|rs\b|/\s*q|/qtl|rupee)", scrub)
+        sm = re.search(rf"(?:rs\.?|₹|rate|bhav|भाव|@)\s*[:\-]?\s*({num})|({num})\s*(?:/-|rs\b|/\s*q|/qtl|rupee)", scrub)
         if sm:
             modal = _num(sm.group(1) or sm.group(2))
         else:
-            nums = re.findall(rf"(?<![\w.]){_NUM}(?![\w.])", scrub)
+            nums = re.findall(rf"(?<![\w.]){num}(?![\w.])", scrub)
             nums = [_num(n) for n in nums if not (1990 <= _num(n) <= 2100)]
             if len(nums) == 1:
                 modal = nums[0]
     if modal is None:
         return None
+    if re.search(r"(?:-|–|to|से)\s*\d[\d,.]*\s*(?:बोरा|बोरी|कट्टा|bags?|bori)\b", low) and not re.search(r"₹|\brs\b|भाव|rate", low):
+        return None  # "आज 350-400 बोरा जीरा आया" counts bags, it is not a price
+    if am and band is None and not re.search(r"₹|\brs\b", low):
+        return None  # an arrivals line, not a rate
 
     factor, note = _unit_factor(txt)
+    if kg and factor == 1.0:
+        factor, note = 100.0, "quoted per kg, converted to quintal"
     notes = [note] if note else []
     if factor != 1.0:
         lo = lo * factor if lo else None
@@ -232,6 +278,10 @@ def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_mar
     if not market and ctx_market:
         market, state = ctx_market, (extra_markets or {}).get(ctx_market) or KNOWN_MARKETS.get(ctx_market)
     grade = next((g for g in GRADE_WORDS if re.search(rf"(?<!\w){re.escape(g)}(?!\w)", txt, re.I)), None)
+    if not grade:
+        lab = _label(txt)
+        if lab and not find_commodity(lab) and not (find_market(lab)[0]):
+            grade = lab
     return PriceRecord(slug, market, state, grade, lo, hi, modal, arrivals, on.isoformat(), raw, notes)
 
 
@@ -241,23 +291,44 @@ def parse_message_text(text: str, on: date, default_market: Optional[str] = None
     records: list[PriceRecord] = []
     ctx_market = default_market
     ctx_commodity: Optional[str] = None
+    ctx_arrivals: Optional[float] = None
+    block_has_record = False
+    kg_hint = bool(re.search(r"all prices in\s*₹\s*/\s*kg", text, re.I))
     for line in text.splitlines():
         stripped = line.strip(" *_~•-–—\t")
-        if not stripped:
+        if not stripped or set(stripped) <= set("=━─-_ "):
             continue
-        rec = parse_line(stripped, on, ctx_commodity, ctx_market, extra_markets)
+        rec = parse_line(stripped, on, ctx_commodity, ctx_market, extra_markets, kg_hint, ctx_arrivals)
         if rec:
+            if rec.arrivals is None and ctx_arrivals:
+                rec.arrivals, ctx_arrivals = ctx_arrivals, None  # count the block's arrivals once
             records.append(rec)
+            block_has_record = True
             ctx_commodity = rec.commodity_slug
             if rec.market:
                 ctx_market = rec.market
             continue
-        # header line: a market and/or commodity with no price
+        am = _ARRIVAL.search(stripped.translate(_DEV).lower())
+        if am:
+            unit = (am.group(3) or "").lower()
+            val = _num(am.group(1)) if not am.group(2) else (_num(am.group(1)) + _num(am.group(2))) / 2
+            val = val if unit and not unit.startswith("vehicle") else None
+            if val and block_has_record and records and records[-1].arrivals is None:
+                records[-1].arrivals = val  # "rate" line first, arrival after it
+            else:
+                ctx_arrivals = val
+            continue
+        # header line: market and/or commodity, no price
+        block_has_record = False
+        mh = _MKT_HEADER.search(stripped)
         market, _ = find_market(stripped, extra_markets)
         if market:
-            ctx_market = market
+            ctx_market, ctx_arrivals = market, None
+        elif mh and (cm := _clean_market(mh.group(1))):
+            ctx_market, ctx_arrivals = cm, None
         slug = find_commodity(stripped)
-        ctx_commodity = slug  # may reset to None on a market-only header
+        if slug or market or mh:
+            ctx_commodity = slug  # a market-only header resets the commodity
     return records
 
 

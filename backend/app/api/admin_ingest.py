@@ -64,9 +64,11 @@ def _files_from_upload(name: str, data: bytes) -> list[tuple[str, str]]:
     return [(name, _decode(data))]
 
 
-def _group_name(filename: str) -> str:
+def _group_name(filename: str, fallback: str = "") -> str:
     base = filename.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    for prefix in ("WhatsApp Chat with ", "WhatsApp Chat - "):
+    if base.startswith("_chat") and fallback:
+        base = fallback.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    for prefix in ("WhatsApp Chat with ", "WhatsApp Chat - ", "WhatsApp_Chat_-_"):
         if base.startswith(prefix):
             base = base[len(prefix):]
     return base.strip() or "WhatsApp group"
@@ -114,7 +116,7 @@ async def chat_import(
             raise HTTPException(status_code=422, detail=f"{upload.filename} is not a valid zip")
         for fname, text in texts:
             summary["files"] += 1
-            gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname)
+            gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname, upload.filename or "")
             source = await db.market_sources.find_one({"name": gname})
             if not source and not dry_run:
                 src = MarketSource(name=gname, source_type="whatsapp_report").to_mongo()
@@ -178,24 +180,32 @@ async def chat_import(
         docs.append(obs)
 
     if not dry_run:
+        known = {r["import_digest"] async for r in db.raw_market_inputs.find({"import_digest": {"$exists": True}}, {"import_digest": 1})}
+        raw_docs = []
         for digest, raw in raws.items():
-            if await db.raw_market_inputs.find_one({"import_digest": digest}):
+            if digest in known:
                 continue
             doc = RawMarketInput(source_id=raw["source_id"], channel="upload", raw_text=raw["text"],
                                  received_at=raw["ts"], extraction_status="extracted").to_mongo()
             doc["import_digest"] = digest
             doc["sender"] = raw["sender"]
-            await db.raw_market_inputs.insert_one(doc)
+            raw_docs.append(doc)
+        for i in range(0, len(raw_docs), 2000):
+            await db.raw_market_inputs.insert_many(raw_docs[i:i + 2000])
+        existing = {
+            (o["commodity_id"], o["market_name"], o.get("grade"), o["observed_on"], o["modal_price"])
+            async for o in db.market_observations.find(
+                {"commodity_id": {"$in": list(ids.values())}, "import_digest": {"$exists": True}},
+                {"commodity_id": 1, "market_name": 1, "grade": 1, "observed_on": 1, "modal_price": 1})
+        }
         fresh = []
         for d in docs:  # skip anything an earlier import already stored
-            if await db.market_observations.find_one(
-                {"commodity_id": d["commodity_id"], "market_name": d["market_name"], "grade": d["grade"],
-                 "observed_on": d["observed_on"], "modal_price": d["modal_price"], "import_digest": {"$exists": True}}):
+            if (d["commodity_id"], d["market_name"], d["grade"], d["observed_on"], d["modal_price"]) in existing:
                 summary["duplicates"] += 1
                 continue
             fresh.append(d)
-        if fresh:
-            await db.market_observations.insert_many(fresh)
+        for i in range(0, len(fresh), 2000):
+            await db.market_observations.insert_many(fresh[i:i + 2000])
         if replace_sample and ids:
             agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
             if agmark:
