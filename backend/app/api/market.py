@@ -14,6 +14,7 @@ from app.services.market import (
     PUBLISHED_STATUSES,
     commodity_snapshot,
     daily_series,
+    series_for,
     market_summary,
     news_rows,
     observations,
@@ -96,7 +97,7 @@ async def commodity_market(
     snapshot = await commodity_snapshot(db, commodity)
     days = PERIOD_DAYS.get(period.upper(), 30)
 
-    docs = daily_series(await observations(db, commodity_id, days=days), days=days)
+    docs = series_for(await observations(db, commodity_id, days=days), (commodity.get("encyclopedia") or {}).get("reference_market"), days)
     chart = [
         {
             "date": d["observed_on"],
@@ -123,7 +124,7 @@ async def commodity_market(
     # Two views of the same history: one representative row per day for the price
     # figures, and every mandi row for the per-mandi table.
     raw = await observations(db, commodity_id, days=400)
-    series = daily_series(raw, (commodity.get("encyclopedia") or {}).get("reference_market"))
+    series = series_for(raw, (commodity.get("encyclopedia") or {}).get("reference_market"))
     prices = [d["modal_price"] for d in series if d.get("modal_price") is not None]
     latest = series[-1] if series else None
 
@@ -228,7 +229,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
     # from the latest day ([:5] = this week, [0] = today).
     full = list(
         reversed(
-            daily_series(
+            series_for(
                 await observations(db, commodity_id, days=400),
                 (commodity.get("encyclopedia") or {}).get("reference_market"),
             )

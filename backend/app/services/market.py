@@ -8,7 +8,7 @@ guessing.
 # Only reviewed data is trader-facing: pending admin review never reaches the app (PRD §65).
 PUBLISHED_STATUSES = ["auto_validated", "admin_approved"]
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -19,14 +19,14 @@ SPARKLINE_POINTS = 24
 HISTORY_DAYS = 45
 #: Rough ceiling on how many mandis report one commodity on a single day. Used only to
 #: size the fetch window so that HISTORY_DAYS distinct days are actually covered.
-MARKETS_PER_DAY_CAP = 8
+MARKETS_PER_DAY_CAP = 40
 
 
 async def observations(
     db: AsyncIOMotorDatabase, commodity_id: str, days: int = HISTORY_DAYS
 ) -> list[dict[str, Any]]:
     """Recent published observations for a commodity, oldest first, every mandi included."""
-    window = days * MARKETS_PER_DAY_CAP
+    window = min(days * MARKETS_PER_DAY_CAP, 30000)
     cursor = (
         db.market_observations.find(
             {"commodity_id": commodity_id, "validation_status": {"$in": PUBLISHED_STATUSES}},
@@ -117,6 +117,62 @@ def top_markets(
     return out
 
 
+def pick_benchmark(docs: list[dict[str, Any]], reference_market: str | None, window_days: int = 45) -> str | None:
+    """The one mandi whose own price history represents the commodity.
+
+    The mandi that reported on the most days recently (the reference mandi wins ties and
+    near-ties). Mixing mandis day to day makes the daily change meaningless.
+    """
+    if not docs:
+        return None
+    last = max(d["observed_on"] for d in docs if d.get("observed_on"))
+    cutoff = (datetime.fromisoformat(last) - timedelta(days=window_days)).date().isoformat()
+    days: dict[str, set[str]] = {}
+    for d in docs:
+        if d.get("observed_on") and d["observed_on"] >= cutoff and d.get("modal_price") is not None:
+            days.setdefault(d.get("market_name") or "", set()).add(d["observed_on"])
+    if not days:
+        return None
+    best = max(days, key=lambda m: len(days[m]))
+    if len(days[best]) < 3:
+        return None
+    if reference_market in days and len(days[reference_market]) >= 0.7 * len(days[best]):
+        return reference_market
+    return best
+
+
+def benchmark_daily(docs: list[dict[str, Any]], market: str) -> list[dict[str, Any]]:
+    """One row per day for a single mandi: median across that day's grades/lines."""
+    import statistics
+
+    by_day: dict[str, list[dict[str, Any]]] = {}
+    for d in docs:
+        if d.get("market_name") == market and d.get("observed_on") and d.get("modal_price") is not None:
+            by_day.setdefault(d["observed_on"], []).append(d)
+    out = []
+    for day in sorted(by_day):
+        rows = by_day[day]
+        out.append({
+            "observed_on": day,
+            "market_name": market,
+            "state": rows[0].get("state"),
+            "modal_price": round(statistics.median(r["modal_price"] for r in rows), 2),
+            "min_price": min((r["min_price"] for r in rows if r.get("min_price")), default=None),
+            "max_price": max((r["max_price"] for r in rows if r.get("max_price")), default=None),
+            "arrivals": max((r["arrivals"] for r in rows if r.get("arrivals")), default=None),
+        })
+    return out
+
+
+def series_for(raw: list[dict[str, Any]], reference_market: str | None, days: int | None = None) -> list[dict[str, Any]]:
+    bench = pick_benchmark(raw, reference_market)
+    if bench:
+        series = benchmark_daily(raw, bench)
+        if len(series) >= 2:
+            return series[-days:] if days else series
+    return daily_series(raw, reference_market, days)
+
+
 def _trend(prices: list[float]) -> str:
     """Deterministic short-vs-medium momentum signal. Not the AI forecast engine."""
     if len(prices) < 12:
@@ -137,7 +193,7 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
     commodity_id = str(commodity["_id"])
     raw = await observations(db, commodity_id)
     reference_market = (commodity.get("encyclopedia") or {}).get("reference_market")
-    docs = daily_series(raw, reference_market, HISTORY_DAYS)
+    docs = series_for(raw, reference_market, HISTORY_DAYS)
     prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]
 
     base = {
@@ -204,7 +260,8 @@ async def snapshots_for(
 
 
 def top_movers(snapshots: list[dict[str, Any]], limit: int = 3) -> dict[str, list[dict]]:
-    tradeable = [s for s in snapshots if s["has_data"] and s["change_pct"] is not None]
+    # A one-day move beyond 30% is far more likely a bad line than a real market move.
+    tradeable = [s for s in snapshots if s["has_data"] and s["change_pct"] is not None and abs(s["change_pct"]) <= 30]
     gainers = sorted(tradeable, key=lambda s: -s["change_pct"])[:limit]
     losers = sorted(tradeable, key=lambda s: s["change_pct"])[:limit]
     return {"gainers": gainers, "losers": [l for l in losers if l["change_pct"] < 0]}
