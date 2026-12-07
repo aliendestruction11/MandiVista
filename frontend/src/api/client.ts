@@ -47,8 +47,10 @@ export function mediaUrl(path?: string | null): string | undefined {
 export async function uploadFile<T>(
   path: string,
   file: { uri: string; name: string; type: string },
+  fields?: Record<string, string>,
 ): Promise<T> {
   const form = new FormData();
+  Object.entries(fields ?? {}).forEach(([key, value]) => form.append(key, value));
   if (Platform.OS === "web") {
     const blob = await (await fetch(file.uri)).blob();
     form.append("file", blob, file.name);

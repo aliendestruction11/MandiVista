@@ -77,13 +77,17 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
     grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
     news_count = await db.market_news.count_documents({"commodity_ids": commodity_id})
     # Seeded grades (coriander) win; otherwise fall back to the general variety guide.
+    slug = commodity.get("slug", "")
+    photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({"key": {"$regex": f"^{slug}::"}})}
     varieties = [
         {"name": g["grade_name"], "description": g.get("description"), "use": g.get("commercial_use")}
         for g in grades
     ] or [
         {"name": n, "description": d, "use": u}
-        for n, d, u in VARIETIES.get(commodity.get("slug", ""), [])
+        for n, d, u in VARIETIES.get(slug, [])
     ]
+    for v in varieties:
+        v["photo_url"] = photos.get(f"{slug}::{v['name'].strip().lower()}")
 
     return {
         **snapshot,

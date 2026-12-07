@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";
@@ -14,6 +15,8 @@ export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [ov, setOv] = useState<any>(null);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -27,6 +30,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     load();
+    api("/admin/overview", { auth: true }).then(setOv).catch(() => {});
   }, [load]);
 
   const runNow = async () => {
@@ -58,6 +62,28 @@ export default function AdminDashboard() {
         <ActivityIndicator color={colors.brand} />
       ) : (
         <>
+          {ov ? (
+            <Panel testID="admin-attention" title="Needs your attention">
+              {[
+                ["Verifications waiting", ov.queues.verifications, "/admin/verifications", "shield"],
+                ["Open trade requests", ov.queues.requests, "/admin/requests", "inbox"],
+                ["Prices to review", ov.queues.pending_prices, "/admin/ingestion", "clock"],
+              ].map(([label, n, href, icon]: any) => (
+                <Pressable key={label} onPress={() => router.replace(href)} style={styles.attn} testID={`attn-${icon}`}>
+                  <Feather name={icon} size={16} color={n > 0 ? colors.gold : colors.brand} />
+                  <Text style={[adminStyles.cellText, { flex: 1 }]}>{label}</Text>
+                  <Text style={[styles.attnN, n > 0 && { color: colors.gold }]}>{n}</Text>
+                  <Feather name="chevron-right" size={16} color={colors.textMuted} />
+                </Pressable>
+              ))}
+              <View style={adminStyles.grid}>
+                <StatCard label="Users" value={ov.users.total} icon="users" hint={`${ov.users.new_7d} new this week`} />
+                <StatCard label="Pro" value={ov.plans.pro} icon="star" tone="gold" hint={`${ov.plans.free} on Free`} />
+                <StatCard label="Without photo" value={ov.content.commodities_without_photo} icon="image" hint={`of ${ov.content.commodities} commodities`} />
+              </View>
+            </Panel>
+          ) : null}
+
           <View style={adminStyles.grid}>
             <StatCard testID="stat-messages" label="Messages Today" value={stats.messages_today} icon="message-circle" hint="Received from groups" />
             <StatCard testID="stat-parsed" label="Parsed Successfully" value={stats.parsed_today} icon="check-circle" hint={stats.success_rate !== null ? `${stats.success_rate}% success rate` : "No messages yet"} />
@@ -67,27 +93,18 @@ export default function AdminDashboard() {
           </View>
 
           <Panel testID="admin-groups-panel" title="WhatsApp Groups Status">
-            <View style={[adminStyles.row, adminStyles.rowBorder]}>
-              <Text style={[adminStyles.headText, styles.colName]}>Group Name</Text>
-              <Text style={[adminStyles.headText, styles.colSmall]}>Status</Text>
-              <Text style={[adminStyles.headText, styles.colSmall]}>Today</Text>
-              <Text style={[adminStyles.headText, styles.colSmall]}>Last Message</Text>
-              <Text style={[adminStyles.headText, styles.colSmall]}>Quality</Text>
-            </View>
             {data.groups.map((group: any) => (
-              <View key={group.id} testID={`admin-group-${group.id}`} style={[adminStyles.row, adminStyles.rowBorder]}>
-                <Text style={[adminStyles.cellText, styles.colName]} numberOfLines={1}>{group.name}</Text>
-                <View style={styles.colSmall}>
+              <View key={group.id} testID={`admin-group-${group.id}`} style={styles.groupCard}>
+                <View style={styles.groupTop}>
+                  <Text style={[adminStyles.cellText, styles.colName]} numberOfLines={1}>{group.name}</Text>
                   <View style={[adminStyles.pill, { backgroundColor: group.status === "connected" ? colors.brandTint : colors.surfaceMuted }]}>
                     <Text style={[adminStyles.pillText, { color: group.status === "connected" ? colors.brand : colors.textSecondary }]}>
                       {group.status}
                     </Text>
                   </View>
                 </View>
-                <Text style={[adminStyles.cellText, styles.colSmall]}>{group.messages_today}</Text>
-                <Text style={[adminStyles.mutedText, styles.colSmall]}>{timeAgo(group.last_message_at)}</Text>
-                <Text style={[adminStyles.cellText, styles.colSmall]}>
-                  {group.quality_score === null ? "—" : `${group.quality_score}%`}
+                <Text style={adminStyles.mutedText}>
+                  {group.messages_today} today · last {timeAgo(group.last_message_at)} · quality {group.quality_score === null ? "—" : `${group.quality_score}%`}
                 </Text>
               </View>
             ))}
@@ -160,6 +177,10 @@ export default function AdminDashboard() {
 
 const styles = StyleSheet.create({
   colName: { flex: 1 },
+  groupCard: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm, gap: 2 },
+  groupTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  attn: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 46, borderTopWidth: 1, borderTopColor: colors.divider },
+  attnN: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.brand },
   colSmall: { width: 90 },
   pipelineRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   pipelineStep: { flexGrow: 1, minWidth: 90, alignItems: "center", gap: 2 },

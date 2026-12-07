@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { placeName } from "@/src/utils/places";
@@ -15,7 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api } from "@/src/api/client";
+import { api, mediaUrl } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { CommodityThumb } from "@/src/components/CommodityThumb";
 import { PriceChart, type ChartPoint } from "@/src/components/PriceChart";
@@ -100,7 +101,7 @@ type GuidePayload = {
   cultivation?: Record<string, string>;
   uses?: { title: string; detail: string }[];
   grades?: { id: string; grade_name: string; description?: string; colour?: string }[];
-  varieties?: { name: string; description?: string | null; use?: string | null }[];
+  varieties?: { name: string; description?: string | null; use?: string | null; photo_url?: string | null }[];
   storage?: string[];
   trade_export?: { available: boolean; reason?: string; hsn_heading?: string };
   nutrition?: { available: boolean; reason?: string };
@@ -667,9 +668,13 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
           </Text>
           {varieties.map((v, i) => (
             <View key={v.name} testID={`guide-variety-${i}`} style={[styles.varietyCard, i > 0 && styles.varietyGap]}>
-              <View style={styles.varietyBadge}>
-                <Text style={styles.varietyBadgeText}>{v.name.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase()}</Text>
-              </View>
+              {v.photo_url ? (
+                <Image source={{ uri: mediaUrl(v.photo_url) }} style={styles.varietyPhoto} contentFit="cover" />
+              ) : (
+                <View style={styles.varietyBadge}>
+                  <Text style={styles.varietyBadgeText}>{v.name.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase()}</Text>
+                </View>
+              )}
               <View style={styles.varietyBody}>
                 <Text style={styles.varietyName}>{v.name}</Text>
                 {v.description ? <Text style={styles.varietyText}>{v.description}</Text> : null}
@@ -1060,6 +1065,7 @@ const baseStyles = StyleSheet.create({
   guideFoot: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textMuted },
   varietyCard: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
   varietyGap: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  varietyPhoto: { width: 64, height: 64, borderRadius: 12, backgroundColor: "#DDEFDD" },
   varietyBadge: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#DDEFDD", alignItems: "center", justifyContent: "center" },
   varietyBadgeText: { fontFamily: fonts.extrabold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
   varietyBody: { flex: 1, minWidth: 0, gap: 2 },

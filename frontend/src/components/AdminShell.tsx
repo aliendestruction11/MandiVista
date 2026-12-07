@@ -8,19 +8,28 @@ import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
 import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 
-const NAV = [
-  { key: "index", label: "Dashboard", icon: "grid", href: "/admin" },
-  { key: "ingestion", label: "WhatsApp Ingestion", icon: "message-circle", href: "/admin/ingestion" },
-  { key: "sources", label: "WhatsApp Connection", icon: "link", href: "/admin/sources" },
-  { key: "reports", label: "Weekly Report", icon: "bar-chart-2", href: "/admin/reports" },
-  { key: "requests", label: "Trade Requests", icon: "inbox", href: "/admin/requests" },
-  { key: "verifications", label: "Traders & Verification", icon: "shield", href: "/admin/verifications" },
-  { key: "businesses", label: "Businesses / Traders", icon: "briefcase", href: "/admin/businesses" },
-  { key: "commodities", label: "Commodity Photos", icon: "image", href: "/admin/commodities" },
-  { key: "subscriptions", label: "Subscriptions", icon: "credit-card", href: "/admin/subscriptions" },
-  { key: "integrations", label: "Integrations", icon: "sliders", href: "/admin/integrations" },
-  { key: "logs", label: "Logs & Activity", icon: "list", href: "/admin/logs" },
-] as const;
+type NavItem = { key: string; label: string; short: string; icon: keyof typeof Feather.glyphMap; href: string };
+
+const NAV: NavItem[] = [
+  { key: "index", label: "Dashboard", short: "Home", icon: "grid", href: "/admin" },
+  { key: "requests", label: "Trade Requests", short: "Requests", icon: "inbox", href: "/admin/requests" },
+  { key: "verifications", label: "Traders & Verification", short: "Verify", icon: "shield", href: "/admin/verifications" },
+  { key: "users", label: "Users & Plans", short: "Users", icon: "users", href: "/admin/users" },
+  { key: "news", label: "Market News", short: "News", icon: "file-text", href: "/admin/news" },
+  { key: "announcements", label: "Announcements", short: "Announce", icon: "bell", href: "/admin/announcements" },
+  { key: "businesses", label: "Businesses / Traders", short: "Businesses", icon: "briefcase", href: "/admin/businesses" },
+  { key: "ingestion", label: "WhatsApp Ingestion", short: "Ingestion", icon: "message-circle", href: "/admin/ingestion" },
+  { key: "sources", label: "WhatsApp Connection", short: "Sources", icon: "link", href: "/admin/sources" },
+  { key: "reports", label: "Weekly Report", short: "Report", icon: "bar-chart-2", href: "/admin/reports" },
+  { key: "commodities", label: "Commodity Photos", short: "Photos", icon: "image", href: "/admin/commodities" },
+  { key: "varieties", label: "Variety Photos", short: "Varieties", icon: "camera", href: "/admin/varieties" },
+  { key: "subscriptions", label: "Subscriptions", short: "Plans", icon: "credit-card", href: "/admin/subscriptions" },
+  { key: "integrations", label: "Integrations", short: "Integrations", icon: "sliders", href: "/admin/integrations" },
+  { key: "logs", label: "Logs & Activity", short: "Logs", icon: "list", href: "/admin/logs" },
+];
+
+/** The four things an owner opens daily; everything else lives behind "More". */
+const PRIMARY = ["index", "requests", "verifications", "users"];
 
 /** Chrome for the admin dashboard: sidebar on desktop, top nav on phones. */
 export function AdminShell({
@@ -44,6 +53,7 @@ export function AdminShell({
 
   const [admin, setAdmin] = useState<any>(null);
   const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -89,19 +99,21 @@ export function AdminShell({
     );
   }
 
-  const nav = (
-    <View style={wide ? styles.sidebarNav : styles.topNavRow}>
+  const go = (href: string) => {
+    setMore(false);
+    router.replace(href as any);
+  };
+
+  const sidebarNav = (
+    <View style={styles.sidebarNav}>
       {NAV.map((item) => {
         const isActive = item.key === active;
         return (
           <Pressable
             key={item.key}
             testID={`admin-nav-${item.key}`}
-            onPress={() => router.replace(item.href as any)}
-            style={[
-              wide ? styles.navItem : styles.navChip,
-              isActive && (wide ? styles.navItemActive : styles.navChipActive),
-            ]}
+            onPress={() => go(item.href)}
+            style={[styles.navItem, isActive && styles.navItemActive]}
           >
             <Feather name={item.icon} size={16} color={isActive ? colors.onBrand : "#CBD5E1"} />
             <Text style={[styles.navLabel, isActive && styles.navLabelActive]} numberOfLines={1}>
@@ -113,6 +125,9 @@ export function AdminShell({
     </View>
   );
 
+  const primary = PRIMARY.map((k) => NAV.find((n) => n.key === k)!);
+  const moreActive = !PRIMARY.includes(active);
+
   return (
     <View style={[styles.root, wide && styles.rootWide]}>
       {wide ? (
@@ -121,7 +136,7 @@ export function AdminShell({
             Mandi<Text style={styles.brandAccent}>Vista</Text>
           </Text>
           <Text style={styles.brandSub}>Admin</Text>
-          {nav}
+          <ScrollView showsVerticalScrollIndicator={false}>{sidebarNav}</ScrollView>
           <View style={styles.sidebarFooter}>
             <Text style={styles.adminName}>{admin?.name}</Text>
             <Text style={styles.adminRole}>{admin?.role?.replace(/_/g, " ")}</Text>
@@ -133,31 +148,69 @@ export function AdminShell({
       ) : null}
 
       <View style={styles.main}>
-        <View style={[styles.header, { paddingTop: wide ? spacing.lg : insets.top + spacing.md }]}>
+        <View style={[styles.header, wide ? styles.headerWide : { paddingTop: insets.top + spacing.sm }]}>
           <View style={styles.headerTexts}>
-            <Text testID={`${testID}-title`} style={styles.title}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            <Text testID={`${testID}-title`} style={styles.title} numberOfLines={1}>{title}</Text>
+            {subtitle ? <Text style={styles.subtitle} numberOfLines={wide ? 2 : 1}>{subtitle}</Text> : null}
           </View>
-          {actions}
+          {wide ? actions : null}
           {!wide ? (
-            <Pressable testID="admin-exit-mobile" onPress={() => router.replace("/home")} hitSlop={8}>
-              <Feather name="log-out" size={18} color={colors.textSecondary} />
+            <Pressable testID="admin-exit-mobile" onPress={() => router.replace("/home")} hitSlop={10} style={styles.exitBtn}>
+              <Feather name="arrow-left" size={16} color={colors.brand} />
+              <Text style={styles.exitBtnText}>App</Text>
             </Pressable>
           ) : null}
         </View>
-        {!wide ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.topNav}>
-            {nav}
-          </ScrollView>
-        ) : null}
+        {!wide && actions ? <View style={styles.actionsRow}>{actions}</View> : null}
 
         <ScrollView
           testID={testID}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+          contentContainerStyle={[styles.content, wide ? null : styles.contentMobile, { paddingBottom: (wide ? insets.bottom : insets.bottom + 72) + spacing.xl }]}
           showsVerticalScrollIndicator={false}
         >
           {children}
         </ScrollView>
+
+        {!wide ? (
+          <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+            {primary.map((item) => {
+              const on = item.key === active;
+              return (
+                <Pressable key={item.key} testID={`admin-tab-${item.key}`} onPress={() => go(item.href)} style={styles.tabItem}>
+                  <Feather name={item.icon} size={20} color={on ? colors.brand : colors.textMuted} />
+                  <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{item.short}</Text>
+                </Pressable>
+              );
+            })}
+            <Pressable testID="admin-tab-more" onPress={() => setMore((v) => !v)} style={styles.tabItem}>
+              <Feather name="menu" size={20} color={more || moreActive ? colors.brand : colors.textMuted} />
+              <Text style={[styles.tabLabel, (more || moreActive) && styles.tabLabelOn]}>More</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!wide && more ? (
+          <Pressable style={styles.sheetScrim} onPress={() => setMore(false)} testID="admin-more-scrim">
+            <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 72 }]} onPress={() => {}}>
+              <Text style={styles.sheetTitle}>Everything</Text>
+              <View style={styles.sheetGrid}>
+                {NAV.filter((n) => !PRIMARY.includes(n.key)).map((item) => {
+                  const on = item.key === active;
+                  return (
+                    <Pressable key={item.key} testID={`admin-more-${item.key}`} onPress={() => go(item.href)} style={[styles.sheetItem, on && styles.sheetItemOn]}>
+                      <Feather name={item.icon} size={20} color={on ? colors.onBrand : colors.brand} />
+                      <Text style={[styles.sheetLabel, on && { color: colors.onBrand }]} numberOfLines={2}>{item.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable testID="admin-exit-sheet" onPress={() => router.replace("/home")} style={styles.sheetExit}>
+                <Feather name="log-out" size={16} color={colors.textSecondary} />
+                <Text style={styles.sheetExitText}>Back to the app · {admin?.name ?? "Admin"}</Text>
+              </Pressable>
+            </Pressable>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -256,16 +309,33 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
     gap: spacing.md,
     backgroundColor: colors.surfaceCard,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
   },
-  headerTexts: { flex: 1, minWidth: 150 },
-  title: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text },
+  headerWide: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  actionsRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm },
+  exitBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.brandTint },
+  exitBtnText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.brand },
+  contentMobile: { padding: spacing.md },
+  tabBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", backgroundColor: colors.surfaceCard, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 6 },
+  tabItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, minHeight: 52 },
+  tabLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textMuted },
+  tabLabelOn: { color: colors.brand },
+  sheetScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: colors.surfaceCard, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: spacing.md, gap: spacing.md },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  sheetGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  sheetItem: { width: "31.5%", minHeight: 76, borderRadius: radius.md, backgroundColor: colors.brandTint, alignItems: "center", justifyContent: "center", gap: 6, padding: 6 },
+  sheetItemOn: { backgroundColor: colors.brand },
+  sheetLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.text, textAlign: "center" },
+  sheetExit: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.divider },
+  sheetExitText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary },
+  headerTexts: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
   topNav: { backgroundColor: "#0F172A", flexGrow: 0, flexShrink: 0, height: 54 },
   topNavRow: { flexDirection: "row", gap: spacing.sm, padding: spacing.sm },
