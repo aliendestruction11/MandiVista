@@ -1,16 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Linking,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api, mediaUrl, uploadFile } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";

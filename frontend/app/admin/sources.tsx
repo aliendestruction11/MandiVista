@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";

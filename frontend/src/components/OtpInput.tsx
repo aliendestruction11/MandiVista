@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";

@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { BrandMark, BrandWordmark } from "@/src/components/BrandLogo";
 import { useI18n } from "@/src/i18n";

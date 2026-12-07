@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";

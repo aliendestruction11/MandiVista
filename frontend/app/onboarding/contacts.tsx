@@ -2,7 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import * as Contacts from "expo-contacts";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
 import { OnboardingStep } from "@/src/components/OnboardingStep";

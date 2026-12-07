@@ -1,7 +1,8 @@
 import { useScale } from "@/src/theme/scale";
 import { Image } from "expo-image";
 import React from "react";
-import { ImageStyle, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { ImageStyle, StyleSheet, View, ViewStyle } from "react-native";
+import { Text } from "@/src/ui/Text";
 import Svg, { Circle } from "react-native-svg";
 
 import { mediaUrl } from "@/src/api/client";

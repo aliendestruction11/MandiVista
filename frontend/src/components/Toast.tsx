@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "@/src/ui/Text";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

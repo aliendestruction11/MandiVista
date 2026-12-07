@@ -1,14 +1,8 @@
 import { Feather } from "@/src/ui/icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api/client";
@@ -171,13 +165,6 @@ function ProfileScreen() {
                 subtitle={t("profile.notificationsSub")}
                 alertCount={data?.unread_notifications}
                 onPress={() => router.push("/notifications?from=profile")}
-              />
-              <Row
-                testID="row-account-settings"
-                icon="settings"
-                title={t("profile.accountSettings")}
-                subtitle={t("profile.accountSettingsSub")}
-                onPress={() => router.push("/settings/preferences")}
               />
               {isAdmin ? (
                 <Row

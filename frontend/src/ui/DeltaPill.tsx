@@ -1,6 +1,7 @@
 import { Feather } from "@/src/ui/icons";
 import React from "react";
-import { StyleSheet, Text, View, ViewStyle } from "react-native";
+import { StyleSheet, View, ViewStyle } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, radius, spacing, type, fonts } from "@/src/theme/tokens";

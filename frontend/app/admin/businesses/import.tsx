@@ -2,7 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, Share, StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api, uploadFile } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";

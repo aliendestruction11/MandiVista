@@ -1,15 +1,8 @@
 import { Feather } from "@/src/ui/icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View, ViewStyle } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";

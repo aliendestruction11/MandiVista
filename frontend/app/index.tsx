@@ -2,7 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
 import { AppButton } from "@/src/components/AppButton";
@@ -11,7 +12,7 @@ import { colors, fonts, spacing } from "@/src/theme/tokens";
 
 export default function PersonalInformationScreen() {
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
   const [data, setData] = useState<any>(null);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -68,7 +69,7 @@ export default function PersonalInformationScreen() {
           label={t("settings.name")}
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Rakesh Sharma"
+          placeholder={p("e.g. Rakesh Sharma")}
           errorText={error}
         />
         <View style={styles.lockedField}>

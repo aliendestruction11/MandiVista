@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import { StyleSheet, TextInput, TextInputProps, View } from "react-native";
+import { Text } from "@/src/ui/Text";
 
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
