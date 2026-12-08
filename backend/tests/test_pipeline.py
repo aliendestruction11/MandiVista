@@ -59,3 +59,28 @@ def test_forecast_needs_data():
     assert forecast_series([("2025-03-01", 100.0)])["direction"] == "unavailable"
     rising = [(f"2025-03-{d:02d}", 7000 + d * 40) for d in range(1, 21)]
     assert forecast_series(rising)["direction"] == "bullish"
+
+
+def test_khoj_rate_update():
+    from datetime import date
+    from app.services.pipeline import parse_khoj_message
+    text = """📊 *तेल Market Rate Update*
+
+━━━━━━━━━━━━━━━━━━
+*Soyabean oil / सोयाबीन तेल*
+━━━━━━━━━━━━━━━━━━
+📍 *Kolkata*
+• Soyabean Oil Refined10 Kg Loose Rate, Delivery 10 Days: *1370 ~ 1380*
+
+📍 *Rs./kg*
+• Soyabean Oil, Cbot Usa, Dec 2026: *124*
+
+━━━━━━━━━━━━━━━━━━
+*Wheat / गेहूँ*
+━━━━━━━━━━━━━━━━━━
+📍 *Indore*
+• Gehu, Mandi Rate: *2595 ~ 2635*
+"""
+    recs = parse_khoj_message(text, date(2026, 12, 3))
+    assert [(r.commodity_slug, r.market) for r in recs] == [("soybean-oil", "Kolkata"), ("wheat", "Indore")]
+    assert recs[0].modal_price == 13750 and recs[1].modal_price == 2615

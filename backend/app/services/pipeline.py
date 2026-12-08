@@ -471,3 +471,54 @@ def compare_markets(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "spread": round(top - bottom, 2),
         "spread_pct": round((top - bottom) / bottom * 100, 1) if bottom else None,
     }
+
+
+# ----------------------------------------------------------------------- Khoj "Market Rate Update" posts
+_KHOJ_PRICE = re.compile(r"\*\s*(\d[\d,]*(?:\.\d+)?)\s*(?:~\s*(\d[\d,]*(?:\.\d+)?))?\s*\*")
+_KHOJ_SKIP = re.compile(r"cbot|support|resistance|nymex|bursa|dalian|future|\bfob\b|\bcif\b|\bc&f\b", re.I)
+_KHOJ_NOT_MARKET = re.compile(r"^(rs\.?|us\b|usd|cents|inr|₹|\$|cny|myr)|/", re.I)
+
+
+def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
+    """Parse one Khoj 'Market Rate Update' post.
+
+    Layout: a divider-wrapped commodity heading (`*Wheat / गेहूँ*`), then `📍 *Mandi*` blocks, then
+    bullet lines `• Grade, Terms: *min ~ max*`. Heading decides the commodity (grade text is noise);
+    📍 lines that are really units (`Rs./q`, `US cents/pound`) and futures lines are skipped.
+    """
+    out: list[PriceRecord] = []
+    lines = [l.strip() for l in text.split("\n")]
+    slug: Optional[str] = None
+    market: Optional[str] = None
+    for i, l in enumerate(lines):
+        if not l:
+            continue
+        if l.startswith("*") and l.endswith("*") and "Market Rate Update" not in l and i and lines[i - 1].startswith("━"):
+            slug, market = find_commodity(l), None
+            continue
+        if l.startswith("📍"):
+            name = l.strip("📍* ").strip()
+            market = None if _KHOJ_NOT_MARKET.search(name) else name
+            continue
+        if not l.startswith("•") or not slug or not market or _KHOJ_SKIP.search(l):
+            continue
+        m = _KHOJ_PRICE.search(l)
+        if not m:
+            continue
+        lo = _num(m.group(1)); hi = _num(m.group(2)) if m.group(2) else None
+        modal = round((lo + hi) / 2, 2) if hi else lo
+        factor = 1.0
+        if slug.endswith("-oil") or slug == "coconut-oil":
+            # Oils are quoted per pack: 10 kg loose, 15 kg/ltr tin, per kg... normalise to Rs/quintal.
+            pk = re.search(r"(\d+(?:\.\d+)?)\s*(?:kg|ltr|litre|l)\b", l, re.I)
+            qty = float(pk.group(1)) if pk else (1.0 if modal < 400 else 10.0)
+            factor = 100.0 / qty if qty else 1.0
+        elif re.search(r"\b10\s*kg\b", l, re.I):
+            factor = 10.0
+        elif re.search(r"\b1\s*kg\b|per kg|/kg", l, re.I):
+            factor = 100.0
+        grade = l.lstrip("• ").split(":*")[0].split(",")[0].strip()[:60] or None
+        packed = bool(re.search(r"\btin\b|\bltr\b|litre|pouch|retail", l, re.I))
+        out.append(PriceRecord(slug, market, None, grade, lo * factor, (hi or lo) * factor, round(modal * factor, 2),
+                               None, on.isoformat(), l[:300], notes=["khoj"] + (["packed"] if packed else [])))
+    return out
