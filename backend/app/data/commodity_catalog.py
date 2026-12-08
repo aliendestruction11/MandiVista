@@ -39,8 +39,7 @@ CATALOG = [
     ("sesame", "Sesame", "तिल", "oilseeds", ["til", "sesame", "तिल"]),
     ("castor-seed", "Castor Seed", "अरंडी", "oilseeds", ["arandi", "castor", "रेंडी", "अरंडी"]),
     ("sunflower", "Sunflower", "सूरजमुखी", "oilseeds", ["sunflower", "surajmukhi", "सूरजमुखी"]),
-    ("cotton", "Cotton", "कपास", "cotton", ["rui", "cotton", "kapas", "narma", "कपास", "नरमा", "रुई"]),
-    ("cottonseed", "Cottonseed", "बिनौला", "cotton", ["binola", "cottonseed", "बिनौला"]),
+    ("cotton", "Cotton", "कपास", "cotton", ["rui", "cotton", "kapas", "narma", "cottonseed", "binola", "कपास", "नरमा", "बिनौला", "रुई"]),
     ("jaggery", "Jaggery", "गुड़", "others", ["gur", "gud", "jaggery", "गुड़"]),
     ("sugar", "Sugar", "चीनी", "others", ["sugar", "chini", "cheeni", "चीनी"]),
     # Daily in the Khoj feed — added after the first coverage review.
