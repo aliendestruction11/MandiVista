@@ -56,8 +56,8 @@ export default function AdminDashboard() {
     <AdminShell
       testID="admin-dashboard"
       title="Dashboard"
-      subtitle="Collect → Parse → Review → Approve → Publish"
-      actions={<AppButton testID="admin-run-now" label="Run Now" leadingIcon="play" loading={running} onPress={runNow} />}
+      subtitle="Import → Auto-review → Publish"
+      actions={<AppButton testID="admin-run-now" label="Auto-review now" leadingIcon="check-square" loading={running} onPress={runNow} />}
     >
       {loading || !data ? (
         <ActivityIndicator color={colors.brand} />
@@ -66,10 +66,10 @@ export default function AdminDashboard() {
           {ov ? (
             <Panel testID="admin-attention" title="Needs your attention">
               {[
+                ["Prices to review", ov.queues.pending_prices, "/admin/ingestion", "clock"],
                 ["Verifications waiting", ov.queues.verifications, "/admin/verifications", "shield"],
                 ["Open trade requests", ov.queues.requests, "/admin/requests", "inbox"],
-                ["Prices to review", ov.queues.pending_prices, "/admin/ingestion", "clock"],
-              ].map(([label, n, href, icon]: any) => (
+              ].filter((row: any) => row[1] > 0).map(([label, n, href, icon]: any) => (
                 <Pressable key={label} onPress={() => router.replace(href)} style={styles.attn} testID={`attn-${icon}`}>
                   <Feather name={icon} size={16} color={n > 0 ? colors.gold : colors.brand} />
                   <Text style={[adminStyles.cellText, { flex: 1 }]}>{label}</Text>
@@ -90,10 +90,10 @@ export default function AdminDashboard() {
             <StatCard testID="stat-parsed" label="Parsed Successfully" value={stats.parsed_today} icon="check-circle" hint={stats.success_rate !== null ? `${stats.success_rate}% success rate` : "No messages yet"} />
             <StatCard testID="stat-pending" label="Pending Review" value={stats.pending_review} icon="clock" tone="gold" hint="Needs attention" />
             <StatCard testID="stat-approved" label="Approved Today" value={stats.approved_today} icon="check" hint="Published to market" />
-            <StatCard testID="stat-rejected" label="Rejected / Failed" value={`${stats.rejected_today} / ${stats.failed_today}`} icon="x-circle" tone="error" hint="Rejected · unparseable" />
+            <StatCard testID="stat-rejected" label="Rejected today" value={stats.rejected_today} icon="x-circle" tone="error" hint="Price looked wrong" />
           </View>
 
-          <Panel testID="admin-groups-panel" title="WhatsApp Groups Status">
+          <Panel testID="admin-groups-panel" title="Price Sources">
             {data.groups.map((group: any) => (
               <View key={group.id} testID={`admin-group-${group.id}`} style={styles.groupCard}>
                 <View style={styles.groupTop}>
@@ -113,45 +113,6 @@ export default function AdminDashboard() {
               Quality score is the share of that group&apos;s messages the parser could read — measured, not estimated.
             </Text>
           </Panel>
-
-          <Panel testID="admin-pipeline-panel" title="Ingestion Pipeline">
-            <View style={styles.pipelineRow}>
-              {[
-                ["Received", data.pipeline.received, "message-circle"],
-                ["Parsed", data.pipeline.parsed, "file-text"],
-                ["Pending", data.pipeline.pending, "clock"],
-                ["Approved", data.pipeline.approved, "check-circle"],
-                ["Published", data.pipeline.published, "globe"],
-              ].map(([label, value, icon]: any) => (
-                <View key={label} style={styles.pipelineStep}>
-                  <View style={styles.pipelineIcon}>
-                    <Feather name={icon} size={16} color={colors.brand} />
-                  </View>
-                  <Text style={styles.pipelineValue}>{value}</Text>
-                  <Text style={adminStyles.mutedText}>{label}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.runRow}>
-              <View style={styles.runBlock}>
-                <Text style={adminStyles.headText}>LAST RUN</Text>
-                <Text style={adminStyles.cellText}>
-                  {data.pipeline.last_run
-                    ? `${timeAgo(data.pipeline.last_run.started_at)} · ${data.pipeline.last_run.parsed} parsed · ${data.pipeline.last_run.duration_seconds}s`
-                    : "Never run"}
-                </Text>
-              </View>
-              <View style={styles.runBlock}>
-                <Text style={adminStyles.headText}>SCHEDULE</Text>
-                <Text style={adminStyles.note}>{data.pipeline.schedule_note}</Text>
-              </View>
-            </View>
-          </Panel>
-
-          <View style={adminStyles.grid}>
-            <StatCard testID="stat-verifications" label="Verification Queue" value={data.queues.verifications} icon="shield" tone="gold" hint="Businesses awaiting review" />
-            <StatCard testID="stat-help" label="Open Help Requests" value={data.queues.help_requests} icon="help-circle" hint="From traders" />
-          </View>
 
           <Panel testID="admin-activity-panel" title="Recent Activity">
             {data.activity.length === 0 ? (

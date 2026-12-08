@@ -400,43 +400,41 @@ function CommodityDetailScreen() {
                   </View>
                 );
               })}
-            </View>
-
-            {market.export_prices && market.export_prices.length > 0 ? (
-              <View style={styles.card} testID="export-prices">
-                <View style={styles.cardHead}>
-                  <View style={styles.titleWithIcon}>
-                    <Ionicons name="boat-outline" size={17} color={colors.upInk} />
-                    <Text style={styles.cardTitle} numberOfLines={1}>Export Prices</Text>
+              {(market.export_prices ?? []).map((row) => (
+                <View key={`${row.basis}-${row.product}`} testID={`export-${row.basis}`} style={styles.mrow}>
+                  <View style={styles.mtop}>
+                    <View style={styles.marketCell}>
+                      <Ionicons name="boat-outline" size={15} color={colors.gold} />
+                      <Text style={styles.mName} numberOfLines={1}>
+                        {t("detail.export")} {row.basis}
+                      </Text>
+                      {row.port ? (
+                        <Text style={styles.mState} numberOfLines={1}>
+                          {placeName(row.port, lang)}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.mPrice} numberOfLines={1}>
+                      {row.unit.startsWith("US") ? "US$ " : "₹"}
+                      {(row.price ?? 0).toLocaleString("en-IN")} /{t("detail.ton")}
+                    </Text>
                   </View>
-                </View>
-                {market.export_prices.map((row) => {
-                  const wk = row.change_week_pct;
-                  const wkTone = wk === null || wk === 0 ? colors.textMuted : wk > 0 ? colors.upInk : colors.downInk;
-                  return (
-                    <View key={`${row.basis}-${row.product}`} style={styles.mrow}>
-                      <View style={styles.mtop}>
-                        <Text style={styles.mName} numberOfLines={1}>
-                          {row.product}
-                        </Text>
-                        <Text style={styles.mPrice} numberOfLines={1}>
-                          {row.unit.startsWith("US") ? "US$ " : "₹"}
-                          {(row.price ?? 0).toLocaleString("en-IN")} / MT
-                        </Text>
-                      </View>
-                      <Text style={[styles.mYest, { color: wkTone }]} numberOfLines={1}>
-                        {`${row.basis}${row.port ? ` ${row.port}` : ""}  ·  `}
-                        {wk === null ? "—" : `${wk > 0 ? "+" : wk < 0 ? "−" : ""}${Math.abs(wk).toFixed(2)}% this week`}
-                        {row.change_year_pct !== null ? `  ·  ${row.change_year_pct > 0 ? "+" : "−"}${Math.abs(row.change_year_pct).toFixed(0)}% vs last year` : ""}
+                  <View style={styles.mbottom}>
+                    <View style={styles.arrPill}>
+                      <Text style={styles.arrText} numberOfLines={1}>{row.source}</Text>
+                    </View>
+                    <Text style={styles.mYest} numberOfLines={1}>{row.as_of}</Text>
+                    <View style={[styles.chg, { backgroundColor: (row.change_week_pct ?? 0) > 0 ? colors.upTint : (row.change_week_pct ?? 0) < 0 ? colors.downTint : colors.surfaceMuted }]}>
+                      <Text style={[styles.chgText, { color: (row.change_week_pct ?? 0) > 0 ? colors.upInk : (row.change_week_pct ?? 0) < 0 ? colors.downInk : colors.textMuted }]} numberOfLines={1}>
+                        {row.change_week_pct === null
+                          ? "—"
+                          : `${row.change_week_pct > 0 ? "+" : row.change_week_pct < 0 ? "−" : ""}${Math.abs(row.change_week_pct).toFixed(2)}%`}
                       </Text>
                     </View>
-                  );
-                })}
-                <Text style={styles.cardUnit}>
-                  Oilmeal export quotes · SEA India · as of {market.export_prices[0].as_of}
-                </Text>
-              </View>
-            ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
 
             <View style={styles.card}>
               <View style={styles.cardHead}>

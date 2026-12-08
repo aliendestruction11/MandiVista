@@ -50,6 +50,7 @@ const CATEGORY_TINT: Record<string, string> = {
   pulses: "#B5651D",
   grains: colors.gold,
   oils: "#C99A2E",
+  meals: "#8E7B5B",
   cotton: "#7C8794",
 };
 
@@ -60,11 +61,12 @@ const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Feather>["name"]
   pulses: "circle",
   grains: "sun",
   oils: "droplet",
+  meals: "package",
   cotton: "cloud",
 };
 
 /** Mockup order (design-references/07-commodities.png); anything unlisted follows. */
-const CATEGORY_ORDER = ["all", "spices", "oilseeds", "pulses", "grains", "oils", "cotton"];
+const CATEGORY_ORDER = ["all", "spices", "oilseeds", "pulses", "grains", "oils", "meals", "cotton"];
 
 const money = (value: number | null | undefined) =>
   value === null || value === undefined

@@ -19,7 +19,7 @@ const NAV: NavItem[] = [
   { key: "news", label: "Market News", short: "News", icon: "file-text", href: "/admin/news" },
   { key: "announcements", label: "Announcements", short: "Announce", icon: "bell", href: "/admin/announcements" },
   { key: "businesses", label: "Businesses / Traders", short: "Businesses", icon: "briefcase", href: "/admin/businesses" },
-  { key: "ingestion", label: "Price Review Queue", short: "Review", icon: "message-circle", href: "/admin/ingestion" },
+  { key: "ingestion", label: "Price Review Queue", short: "Prices", icon: "check-square", href: "/admin/ingestion" },
   { key: "chat-import", label: "Import WhatsApp Chats", short: "Import", icon: "upload", href: "/admin/chat-import" },
   { key: "insights", label: "Forecast & Compare", short: "Insights", icon: "trending-up", href: "/admin/insights" },
   { key: "sources", label: "WhatsApp Connection", short: "Sources", icon: "link", href: "/admin/sources" },
@@ -32,7 +32,7 @@ const NAV: NavItem[] = [
 ];
 
 /** The four things an owner opens daily; everything else lives behind "More". */
-const PRIMARY = ["index", "requests", "verifications", "users"];
+const PRIMARY = ["index", "ingestion", "chat-import", "users"];
 
 /** Chrome for the admin dashboard: sidebar on desktop, top nav on phones. */
 export function AdminShell({

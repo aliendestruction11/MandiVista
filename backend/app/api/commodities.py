@@ -16,6 +16,7 @@ CATEGORY_LABELS = {
     "pulses": "Pulses",
     "grains": "Grains",
     "oils": "Edible Oils",
+    "meals": "Oilmeal & DOC",
     "cotton": "Others",
 }
 

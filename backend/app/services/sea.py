@@ -17,10 +17,10 @@ LIST_URL = f"{BASE}/category/statistical-update/daily-rate/"
 
 # SEA product -> our commodity (the oilmeal is a by-product of this commodity).
 PRODUCTS = [
-    (re.compile(r"soya?bean\s*ext", re.I), "soybean", "Soyabean meal"),
-    (re.compile(r"rapeseed\s*ext", re.I), "mustard", "Rapeseed meal"),
-    (re.compile(r"groundnut\s*ext", re.I), "groundnut", "Groundnut meal"),
-    (re.compile(r"castor\s*meal", re.I), "castor-seed", "Castor meal"),
+    (re.compile(r"soya?bean\s*ext", re.I), "soya-doc", "Soya DOC"),
+    (re.compile(r"rapeseed\s*ext", re.I), "mustard-doc", "Mustard DOC"),
+    (re.compile(r"groundnut\s*ext", re.I), "groundnut-doc", "Groundnut DOC"),
+    (re.compile(r"castor\s*meal", re.I), "castor-doc", "Castor DOC"),
 ]
 _ROW = re.compile(r"^\s*\d+\.\s+(?P<label>.+?)\s{2,}(?P<vals>(?:(?:NQ|-?[\d,]+(?:\.\d+)?|--)\s+){3,}.*)$")
 _NUM = r"-?[\d,]+(?:\.\d+)?|NQ|--"

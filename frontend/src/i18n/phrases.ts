@@ -211,8 +211,9 @@ export function translatePhrase(text: string): string {
 // Added after a Hindi audit of every screen: labels that come from the API, the legal /
 // help copy, plans, and the strings built at run time.
 Object.assign(PHRASES_HI, {
-  "Export Prices": "निर्यात भाव",
-  "Soyabean meal": "सोयाबीन खली", "Rapeseed meal": "सरसों खली", "Groundnut meal": "मूंगफली खली", "Castor meal": "अरंडी खली",
+  "Export Prices": "निर्यात भाव", "SEA India": "SEA इंडिया",
+  "Soya DOC": "सोया डीओसी", "Mustard DOC": "सरसों डीओसी", "Groundnut DOC": "मूंगफली डीओसी", "Castor DOC": "अरंडी खली",
+  "Oilmeal & DOC": "खली और डीओसी",
 
   // categories
   All: "सभी", Spices: "मसाले", Oilseeds: "तिलहन", Pulses: "दालें", Grains: "अनाज", Others: "अन्य",
