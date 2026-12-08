@@ -213,7 +213,7 @@ export function translatePhrase(text: string): string {
 Object.assign(PHRASES_HI, {
   // categories
   All: "सभी", Spices: "मसाले", Oilseeds: "तिलहन", Pulses: "दालें", Grains: "अनाज", Others: "अन्य",
-  grains: "अनाज", spices: "मसाले", pulses: "दालें", oilseeds: "तिलहन", others: "अन्य", ALL: "सभी",
+  grains: "अनाज", spices: "मसाले", pulses: "दालें", oilseeds: "तिलहन", oils: "तेल", others: "अन्य", ALL: "सभी",
   "MandiVista Desk": "मंडीविस्टा डेस्क", Source: "स्रोत",
   // months on charts
   Oct: "अक्टू॰", Nov: "नव॰", Dec: "दिस॰",

@@ -22,6 +22,7 @@ const PALETTE: Record<string, [string, string]> = {
   grains: ["#A98336", "#DFC07A"],
   pulses: ["#7E8A3C", "#BCC77E"],
   oilseeds: ["#8A6A2B", "#D3B26A"],
+  oils: ["#B8860B", "#E6C666"],
   cotton: ["#7C8794", "#D5DBE2"],
 };
 

@@ -27,6 +27,7 @@ CATEGORIES = [
     {"key": "spices", "label": "Spices", "label_hi": "मसाले"},
     {"key": "pulses", "label": "Pulses", "label_hi": "दालें"},
     {"key": "oilseeds", "label": "Oilseeds", "label_hi": "तिलहन"},
+    {"key": "oils", "label": "Edible Oils", "label_hi": "तेल"},
     {"key": "cotton", "label": "Cotton", "label_hi": "कपास"},
 ]
 
