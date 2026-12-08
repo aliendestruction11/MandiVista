@@ -60,6 +60,7 @@ type MarketPayload = {
   chart: ChartPoint[];
   mandis: Mandi[];
   export_prices?: ExportPrice[];
+  price_unit?: Unit;
   stats: {
     period_high: number | null;
     period_low: number | null;
@@ -114,9 +115,9 @@ type GuidePayload = {
   nutrition?: { available: boolean; reason?: string };
 };
 
-const money = (value: number | null | undefined, unit: Unit = "quintal") => {
+const money = (value: number | null | undefined, unit: Unit = "quintal", already: Unit = "quintal") => {
   if (value === null || value === undefined) return "—";
-  const scaled = unit === "ton" ? value * 10 : value;
+  const scaled = unit === "ton" && already !== "ton" ? value * 10 : value;
   return `₹${Math.round(scaled).toLocaleString("en-IN")}`;
 };
 
@@ -169,7 +170,7 @@ function CommodityDetailScreen() {
     tab === "intelligence" || tab === "guide" ? (tab as Tab) : "overview",
   );
   const [period, setPeriod] = useState("3M");
-  const [unit, setUnit] = useState<Unit>("quintal");
+  const [rawUnit, setUnit] = useState<Unit>("quintal");
 
   const [market, setMarket] = useState<MarketPayload | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisPayload | null>(null);
@@ -240,6 +241,9 @@ function CommodityDetailScreen() {
   }
 
   const name = lang === "hi" && market.name_hi ? market.name_hi : market.name;
+  const perTon = market.price_unit === "ton";
+  const unit: Unit = perTon ? "ton" : rawUnit;
+  const already: Unit = perTon ? "ton" : "quintal";
   const unitLabel = unit === "ton" ? "₹/Ton" : "₹/Quintal";
 
   return (
@@ -297,7 +301,7 @@ function CommodityDetailScreen() {
           testID="commodity-share"
           accessibilityRole="button"
           accessibilityLabel={t("common.share")}
-          onPress={() => Share.share({ message: `${market.name} — ${money(market.price)}/qtl` })}
+          onPress={() => Share.share({ message: `${market.name} — ${money(market.price, unit, already)}/${unit}` })}
           style={styles.iconButton}
         >
           <Feather name="share-2" size={20} color={colors.text} />
@@ -344,7 +348,7 @@ function CommodityDetailScreen() {
                   <Text style={styles.cardTitle}>{t("detail.pricesArrivals")}</Text>
                   <Feather name="info" size={14} color={colors.textSecondary} />
                 </View>
-                <Text style={styles.cardUnit}>₹ / Quintal</Text>
+                <Text style={styles.cardUnit}>{unitLabel.replace("/", " / ")}</Text>
               </View>
 
               <View style={styles.tableHead}>
@@ -370,7 +374,7 @@ function CommodityDetailScreen() {
                         ) : null}
                       </View>
                       <Text style={styles.mPrice} numberOfLines={1}>
-                        {money(mandi.price, unit)}
+                        {money(mandi.price, unit, already)}
                       </Text>
                     </View>
                     <View style={styles.mbottom}>
@@ -383,7 +387,7 @@ function CommodityDetailScreen() {
                         </Text>
                       </View>
                       <Text style={styles.mYest} numberOfLines={1}>
-                        {t("detail.yesterday")} {money(mandi.yesterday_price, unit)}
+                        {t("detail.yesterday")} {money(mandi.yesterday_price, unit, already)}
                       </Text>
                       <View style={[styles.chg, { backgroundColor: up ? colors.upTint : down ? colors.downTint : colors.surfaceMuted }]}>
                         <Text style={[styles.chgText, { color: tone }]} numberOfLines={1}>
@@ -468,15 +472,16 @@ function CommodityDetailScreen() {
                 ))}
               </View>
               <PriceChart
+                unitSuffix={perTon ? "/ton" : "/qtl"}
                 testID="commodity-chart"
                 points={market.chart}
                 valueKey="price"
                 positive={(market.stats.period_change_pct ?? 0) >= 0}
               />
               <View style={styles.statRow}>
-                <Stat label={`${t("detail.highest")} (${market.period})`} value={money(market.stats.period_high, unit)} />
-                <Stat label={`${t("detail.lowest")} (${market.period})`} value={money(market.stats.period_low, unit)} />
-                <Stat label={`${t("detail.average")} (${market.period})`} value={money(market.stats.period_average, unit)} />
+                <Stat label={`${t("detail.highest")} (${market.period})`} value={money(market.stats.period_high, unit, already)} />
+                <Stat label={`${t("detail.lowest")} (${market.period})`} value={money(market.stats.period_low, unit, already)} />
+                <Stat label={`${t("detail.average")} (${market.period})`} value={money(market.stats.period_average, unit, already)} />
                 <Stat
                   label={`${t("detail.change")} (${market.period})`}
                   value={

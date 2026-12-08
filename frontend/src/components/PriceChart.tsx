@@ -52,6 +52,7 @@ export function PriceChart({
   height = 170,
   positive = true,
   testID,
+  unitSuffix = "/qtl",
 }: {
   points: ChartPoint[];
   valueKey: "price" | "arrivals";
@@ -60,6 +61,8 @@ export function PriceChart({
   height?: number;
   positive?: boolean;
   testID?: string;
+  /** "/qtl" by default; oilmeal and DOC trade per ton. */
+  unitSuffix?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const [outer, setOuter] = useState(0);
@@ -211,7 +214,7 @@ export function PriceChart({
             <View testID={testID ? `${testID}-tooltip` : undefined} style={[styles.tooltip, { left: tipLeft, width: tipWidth }]}>
               <Text style={styles.tipDate}>{shortDate(activePoint.date)}</Text>
               <Text style={[styles.tipValue, { color: stroke }]}>
-                {valueKey === "price" ? `${money(activePoint.price)} /qtl` : `${num(activePoint.arrivals)} bags`}
+                {valueKey === "price" ? `${money(activePoint.price)} ${unitSuffix}` : `${num(activePoint.arrivals)} bags`}
               </Text>
               {valueKey === "price" && (activePoint.min_price != null || activePoint.max_price != null) ? (
                 <Text style={styles.tipMeta}>

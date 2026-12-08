@@ -200,6 +200,7 @@ async def commodity_market(
         },
         "mandis": mandis,
         "export_prices": await export_prices_for(db, commodity.get("slug")),
+        "price_unit": "ton" if commodity.get("category") == "meals" else "quintal",
         "grades": [
             {
                 "id": str(g["_id"]),

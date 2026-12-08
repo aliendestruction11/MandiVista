@@ -237,7 +237,7 @@ function HomeScreen() {
                   <View style={styles.watchPrice}>
                     <Text style={styles.priceText} numberOfLines={1}>
                       {money(item.price)}
-                      <Text style={styles.unit}> /qtl</Text>
+                      <Text style={styles.unit}> {item.category === "meals" ? "/ton" : "/qtl"}</Text>
                     </Text>
                     <DeltaPill changePct={item.change_pct} size="sm" style={styles.watchPill} />
                   </View>

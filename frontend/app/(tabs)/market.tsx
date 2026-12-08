@@ -221,7 +221,7 @@ function MarketScreen() {
                 <View style={styles.rightCol}>
                   <Text style={styles.price} numberOfLines={1}>
                     {money(item.price)}
-                    <Text style={styles.unit}> /qtl</Text>
+                    <Text style={styles.unit}> {item.category === "meals" ? "/ton" : "/qtl"}</Text>
                   </Text>
                   <DeltaPill
                     changePct={item.change_pct}

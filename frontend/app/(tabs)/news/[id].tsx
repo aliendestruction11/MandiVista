@@ -246,7 +246,7 @@ function NewsDetailScreen() {
                     </Text>
                     <Text style={styles.relatedPrice}>
                       {money(commodity.price)}
-                      <Text style={styles.unit}> /qtl</Text>
+                      <Text style={styles.unit}> {commodity.category === "meals" ? "/ton" : "/qtl"}</Text>
                     </Text>
                   </View>
                   <DeltaPill changePct={commodity.change_pct} size="sm" />
