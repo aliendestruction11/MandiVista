@@ -84,3 +84,21 @@ def test_khoj_rate_update():
     recs = parse_khoj_message(text, date(2026, 12, 3))
     assert [(r.commodity_slug, r.market) for r in recs] == [("soybean-oil", "Kolkata"), ("wheat", "Indore")]
     assert recs[0].modal_price == 13750 and recs[1].modal_price == 2615
+
+
+def test_sea_export_rows():
+    from app.services.sea import parse_sea_text
+    text = """COMPARATIVE RATE AS REGISTERED AS ON
+ 4th Dec 2026, A WEEK BEFORE
+(B)  EXPORT (FAS) (US$ / MT)
+1.  Soyabean Ext(Bulk)Yellow (Ex-Kandla)48/2.5      700   0.00    700   5.74   662   76.77   396
+3.  Groundnut Ext.(Bulk) (Ex-Mundra) 45/2.5      NQ   --   NQ   --   NQ   --   NQ
+(C)  EXPORT (FOR) Ports (Rs./MT)
+4.  Castormeal(Bulk) (Ex-Kandla)      10,450   -0.95   10,550   -5.43   11,050   23.71   8,447
+V.  INTERNATIONAL OILS(US$/M.T)
+1.  RBD Palmolein FOB Malaysia/Indonesia      1,025   -2.84   1,055   -7.24   1,105   -0.49   1,030
+"""
+    rows = parse_sea_text(text)
+    assert [(r["commodity_slug"], r["basis"], r["price"]) for r in rows] == [
+        ("soybean", "FAS", 700.0), ("groundnut", "FAS", None), ("castor-seed", "FOR", 10450.0)]
+    assert rows[0]["as_of"] == "2026-12-04" and rows[0]["change_year_pct"] == 76.77

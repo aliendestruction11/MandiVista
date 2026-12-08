@@ -476,7 +476,7 @@ def compare_markets(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # ----------------------------------------------------------------------- Khoj "Market Rate Update" posts
 _KHOJ_PRICE = re.compile(r"\*\s*(\d[\d,]*(?:\.\d+)?)\s*(?:~\s*(\d[\d,]*(?:\.\d+)?))?\s*\*")
 _KHOJ_SKIP = re.compile(r"cbot|support|resistance|nymex|bursa|dalian|future|\bfob\b|\bcif\b|\bc&f\b", re.I)
-_KHOJ_NOT_MARKET = re.compile(r"^(rs\.?|us\b|usd|cents|inr|₹|\$|cny|myr)|/", re.I)
+_KHOJ_NOT_MARKET = re.compile(r"^(rs\.?|us\b|usd|cents|inr|₹|\$|cny|myr|ncdex|mandi rate)|/", re.I)
 
 
 def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
@@ -521,4 +521,21 @@ def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
         packed = bool(re.search(r"\btin\b|\bltr\b|litre|pouch|retail", l, re.I))
         out.append(PriceRecord(slug, market, None, grade, lo * factor, (hi or lo) * factor, round(modal * factor, 2),
                                None, on.isoformat(), l[:300], notes=["khoj"] + (["packed"] if packed else [])))
+    return out
+
+
+def collapse_khoj(records: list[PriceRecord]) -> list[PriceRecord]:
+    """One row per commodity/mandi/day: Khoj lists many grades and bidders for the same mandi."""
+    groups: dict[tuple, list[PriceRecord]] = {}
+    for r in records:
+        if "khoj" in r.notes and "packed" not in r.notes:
+            groups.setdefault((r.commodity_slug, r.market, r.observed_on), []).append(r)
+    out = []
+    for rows in groups.values():
+        mods = sorted(x.modal_price for x in rows)
+        base = rows[0]
+        out.append(PriceRecord(base.commodity_slug, base.market, base.state, None,
+                               min(x.min_price or x.modal_price for x in rows), max(x.max_price or x.modal_price for x in rows),
+                               _median(mods), None, base.observed_on, base.source_text, notes=["khoj"]))
+    out.extend(r for r in records if "khoj" not in r.notes)
     return out

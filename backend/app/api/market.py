@@ -10,6 +10,7 @@ from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import User
 from app.services.ai import get_ai_provider
+from app.services.sea import export_prices_for
 from app.services.market import (
     PUBLISHED_STATUSES,
     commodity_snapshot,
@@ -198,6 +199,7 @@ async def commodity_market(
             "unit": "bags",
         },
         "mandis": mandis,
+        "export_prices": await export_prices_for(db, commodity.get("slug")),
         "grades": [
             {
                 "id": str(g["_id"]),

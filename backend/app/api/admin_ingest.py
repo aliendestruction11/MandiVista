@@ -18,7 +18,9 @@ from app.services.pipeline import (
     PriceRecord,
     compare_markets,
     forecast_series,
+    collapse_khoj,
     parse_chat_export,
+    parse_khoj_message,
     parse_message_text,
     review_batch,
 )
@@ -129,7 +131,10 @@ async def chat_import(
             summary["groups"].append({"name": gname, "messages": len(messages)})
             for m in messages:
                 summary["messages"] += 1
-                recs = parse_message_text(m.text, m.ts.date(), default_market)
+                if "Market Rate Update" in m.text:
+                    recs = collapse_khoj(parse_khoj_message(m.text, m.ts.date()))
+                else:
+                    recs = parse_message_text(m.text, m.ts.date(), default_market)
                 if not recs:
                     continue
                 summary["messages_with_prices"] += 1
@@ -275,3 +280,17 @@ async def insights(admin=Depends(require_admin)):
                       "spread_pct": cmp_.get("spread_pct")})
     flagged = await db.market_observations.count_documents({"validation_status": "flagged"})
     return {"items": items, "flagged": flagged}
+
+
+@router.post("/sea/refresh")
+async def sea_refresh(user=Depends(require_super_admin)):
+    """Fetch SEA India's latest weekly rate sheet and store its export prices."""
+    from app.services import sea
+
+    db = get_db()
+    try:
+        result = await sea.refresh(db)
+    except Exception as exc:  # network / layout change — tell the admin instead of failing silently
+        raise HTTPException(status_code=502, detail=f"Could not read SEA rate sheet: {exc}")
+    await _audit(db, user.id, "sea.refresh", "export_prices", None, result)
+    return result
