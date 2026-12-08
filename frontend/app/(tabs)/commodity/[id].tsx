@@ -417,7 +417,7 @@ function CommodityDetailScreen() {
                     <View key={`${row.basis}-${row.product}`} style={styles.mrow}>
                       <View style={styles.mtop}>
                         <Text style={styles.mName} numberOfLines={1}>
-                          {row.product} · {row.basis === "FAS" ? "FAS" : "FOR"} {row.port ?? ""}
+                          {row.product}
                         </Text>
                         <Text style={styles.mPrice} numberOfLines={1}>
                           {row.unit.startsWith("US") ? "US$ " : "₹"}
@@ -425,6 +425,7 @@ function CommodityDetailScreen() {
                         </Text>
                       </View>
                       <Text style={[styles.mYest, { color: wkTone }]} numberOfLines={1}>
+                        {`${row.basis}${row.port ? ` ${row.port}` : ""}  ·  `}
                         {wk === null ? "—" : `${wk > 0 ? "+" : wk < 0 ? "−" : ""}${Math.abs(wk).toFixed(2)}% this week`}
                         {row.change_year_pct !== null ? `  ·  ${row.change_year_pct > 0 ? "+" : "−"}${Math.abs(row.change_year_pct).toFixed(0)}% vs last year` : ""}
                       </Text>
