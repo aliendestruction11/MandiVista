@@ -15,9 +15,7 @@ CATALOG = [
     ("ajwain", "Ajwain", "अजवाइन", "spices", ["ajwain", "ajwayan", "carom", "अजवाइन"]),
     ("methi", "Methi", "मेथी", "spices", ["methi", "fenugreek", "मेथी"]),
     ("black-pepper", "Black Pepper", "काली मिर्च", "spices", ["kali mirch", "black pepper", "pepper", "काली मिर्च"]),
-    ("cardamom", "Cardamom", "इलायची", "spices", ["elaichi", "cardamom", "इलायची"]),
     ("dry-ginger", "Dry Ginger", "सौंठ", "spices", ["sonth", "saunth", "dry ginger", "सौंठ"]),
-    ("garlic", "Garlic", "लहसुन", "spices", ["lahsun", "lehsun", "garlic", "लहसुन"]),
     ("isabgol", "Isabgol", "इसबगोल", "spices", ["isabgol", "psyllium", "इसबगोल"]),
     ("wheat", "Wheat", "गेहूं", "grains", ["gehu", "gehun", "wheat", "गेहूं", "गेहूँ"]),
     ("maize", "Maize", "मक्का", "grains", ["makka", "maize", "corn", "मक्का"]),
@@ -44,7 +42,6 @@ CATALOG = [
     ("cotton", "Cotton", "रुई", "cotton", ["rui", "cotton", "रुई"]),
     ("kapas-narma", "Kapas", "कपास", "cotton", ["kapas", "narma", "कपास", "नरमा"]),
     ("cottonseed", "Cottonseed", "बिनौला", "cotton", ["binola", "cottonseed", "बिनौला"]),
-    ("onion", "Onion", "प्याज", "others", ["pyaz", "onion", "प्याज"]),
     ("jaggery", "Jaggery", "गुड़", "others", ["gur", "gud", "jaggery", "गुड़"]),
     ("sugar", "Sugar", "चीनी", "others", ["sugar", "chini", "cheeni", "चीनी"]),
 ]

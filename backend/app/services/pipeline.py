@@ -56,7 +56,7 @@ _DEV = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
 # Quoted per kg in the trade even when the message does not say so.
-PER_KG_SLUGS = {"cardamom", "black-pepper"}
+PER_KG_SLUGS = {"black-pepper", "dry-ginger", "turmeric"}
 
 # ----------------------------------------------------------------------- chat export
 @dataclass
