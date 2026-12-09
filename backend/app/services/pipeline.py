@@ -385,18 +385,41 @@ def review_batch(records: list[PriceRecord], history: dict[str, list[tuple[str, 
     ±10 days (from history ∪ batch). Needs ≥3 neighbours, else the commodity-wide median of
     the batch if it has ≥8 prices, else the record is flagged for a human.
     """
+    from bisect import bisect_left, bisect_right
+
     history = history or {}
-    by_slug: dict[str, list[tuple[date, float, int]]] = {}
+    # Sorted (ordinal day, price, record index) lists per commodity and per commodity+mandi, so a
+    # ±10-day window is a binary search instead of a scan over every price.
+    by_slug: dict[str, list[tuple[int, float, int]]] = {}
+    by_mandi: dict[tuple[str, str], list[tuple[int, float, int]]] = {}
     for i, r in enumerate(records):
-        by_slug.setdefault(r.commodity_slug, []).append((date.fromisoformat(r.observed_on), r.modal_price, i))
+        row = (date.fromisoformat(r.observed_on).toordinal(), r.modal_price, i)
+        by_slug.setdefault(r.commodity_slug, []).append(row)
+        if r.market:
+            by_mandi.setdefault((r.commodity_slug, r.market), []).append(row)
+    for rows in list(by_slug.values()) + list(by_mandi.values()):
+        rows.sort()
+    keys = {id(rows): [x[0] for x in rows] for rows in list(by_slug.values()) + list(by_mandi.values())}
+
+    def window(rows: list[tuple[int, float, int]], day: int, skip: int) -> list[float]:
+        ks = keys[id(rows)]
+        lo, hi = bisect_left(ks, day - 10), bisect_right(ks, day + 10)
+        return [p for (_d, p, j) in rows[lo:hi] if j != skip]
+
     out: list[tuple[PriceRecord, Verdict]] = []
     for i, r in enumerate(records):
         d = date.fromisoformat(r.observed_on)
-        pool = [p for (dd, p, j) in by_slug[r.commodity_slug] if j != i and abs((dd - d).days) <= 10]
-        pool += [p for (ds, p) in history.get(r.commodity_slug, []) if abs((date.fromisoformat(ds) - d).days) <= 10]
-        ref = _median(pool) if len(pool) >= 3 else None
+        day = d.toordinal()
+        # Mandis differ (Delhi vs Indore can be 10% apart), so a mandi is first judged against its OWN
+        # recent prices; the all-market median is only the fallback for a mandi with no history.
+        own = window(by_mandi[(r.commodity_slug, r.market)], day, i) if r.market else []
+        ref = _median(own) if len(own) >= 3 else None
         if ref is None:
-            allp = [p for (_dd, p, j) in by_slug[r.commodity_slug] if j != i]
+            pool = window(by_slug[r.commodity_slug], day, i)
+            pool += [p for (ds, p) in history.get(r.commodity_slug, []) if abs((date.fromisoformat(ds) - d).days) <= 10]
+            ref = _median(pool) if len(pool) >= 3 else None
+        if ref is None:
+            allp = [p for (_d, p, j) in by_slug[r.commodity_slug] if j != i]
             ref = _median(allp) if len(allp) >= 8 else None
         out.append((r, review_record(r, ref)))
     return out
