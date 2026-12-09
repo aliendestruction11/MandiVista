@@ -100,5 +100,5 @@ V.  INTERNATIONAL OILS(US$/M.T)
 """
     rows = parse_sea_text(text)
     assert [(r["commodity_slug"], r["basis"], r["price"]) for r in rows] == [
-        ("soybean", "FAS", 700.0), ("groundnut", "FAS", None), ("castor-seed", "FOR", 10450.0)]
+        ("soya-doc", "FAS", 700.0), ("groundnut-doc", "FAS", None), ("castor-doc", "FOR", 10450.0)]
     assert rows[0]["as_of"] == "2026-12-04" and rows[0]["change_year_pct"] == 76.77
