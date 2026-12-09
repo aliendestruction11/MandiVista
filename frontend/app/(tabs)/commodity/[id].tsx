@@ -200,6 +200,17 @@ function CommodityDetailScreen() {
     }
   }, [id, period]);
 
+  // The tab stack reuses this screen when a trader opens a different commodity, so state from the
+  // previous one (open tab, cached analysis and guide, period) must not carry over.
+  useEffect(() => {
+    setActive(tab === "intelligence" || tab === "guide" ? (tab as Tab) : "overview");
+    setAnalysis(null);
+    setGuide(null);
+    setMarket(null);
+    setPeriod("3M");
+    setLoading(true);
+  }, [id, tab]);
+
   useEffect(() => {
     loadMarket();
   }, [loadMarket]);
