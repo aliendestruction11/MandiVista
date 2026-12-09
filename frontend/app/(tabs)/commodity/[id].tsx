@@ -123,6 +123,25 @@ type GuidePayload = {
   storage?: string[];
   trade_export?: { available: boolean; reason?: string; hsn_heading?: string };
   nutrition?: { available: boolean; reason?: string };
+  reference?: GuideReference | null;
+};
+
+type GuideShare = { state?: string; country?: string; share_pct: number };
+type GuideReference = {
+  local_name?: string;
+  hs_code?: string;
+  futures?: string;
+  benchmark_markets?: { market: string; state?: string; note?: string }[];
+  grade_specs?: string[];
+  producing_regions?: string;
+  top_states?: GuideShare[];
+  top_states_basis?: string;
+  top_states_confidence?: string;
+  top_countries?: GuideShare[];
+  top_countries_basis?: string;
+  top_countries_confidence?: string;
+  calendar?: { season?: string; sowing?: string; harvesting?: string; arrivals?: string };
+  cultivars?: string[];
 };
 
 const money = (value: number | null | undefined, unit: Unit = "quintal", already: Unit = "quintal") => {
@@ -722,7 +741,7 @@ const FLAGS: Record<string, string> = {
 // Bars show the order of importance, not a measured share.
 const BAR_STEPS = [100, 80, 62, 48, 38, 30, 24];
 
-function RankBars({ rows, flags }: { rows: string[]; flags?: boolean }) {
+function RankBars({ rows, flags, shares }: { rows: string[]; flags?: boolean; shares?: number[] }) {
   const styles = useScaledStyles(baseStyles);
   const { lang } = useI18n();
   return (
@@ -735,9 +754,18 @@ function RankBars({ rows, flags }: { rows: string[]; flags?: boolean }) {
             <View style={styles.rankBadge}><Text style={styles.rankText}>{i + 1}</Text></View>
           )}
           <View style={styles.rankBody}>
-            <Text style={styles.rankName} numberOfLines={1}>{flags ? name : placeName(name, lang)}</Text>
+            <View style={styles.rankHead}>
+              <Text style={[styles.rankName, styles.rankNameFlex]} numberOfLines={1}>{flags ? name : placeName(name, lang)}</Text>
+              {shares ? <Text style={styles.rankShare}>{`${shares[i]}%`}</Text> : null}
+            </View>
             <View style={styles.barTrack}>
-              <View style={[styles.barFill, i === 0 && styles.barFillTop, { width: `${BAR_STEPS[Math.min(i, BAR_STEPS.length - 1)]}%` }]} />
+              <View
+                style={[
+                  styles.barFill,
+                  i === 0 && styles.barFillTop,
+                  { width: `${shares ? Math.max(4, Math.round((shares[i] / Math.max(shares[0], 1)) * 100)) : BAR_STEPS[Math.min(i, BAR_STEPS.length - 1)]}%` },
+                ]}
+              />
             </View>
           </View>
         </View>
@@ -750,14 +778,19 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
   const styles = useScaledStyles(baseStyles);
   const { p } = useI18n();
   const name = market?.name ?? "";
-  const states = splitList(guide.quick_facts?.growing_states);
-  const countries = guide.major_producers ?? [];
-  const sowing = guide.cultivation?.sowing_season;
-  const harvest = guide.cultivation?.harvesting ?? guide.quick_facts?.harvest_season;
+  const ref = guide.reference ?? null;
+  const stateShares = (ref?.top_states ?? []).filter((r) => r.state);
+  const countryShares = (ref?.top_countries ?? []).filter((r) => r.country);
+  const states = stateShares.length ? stateShares.map((r) => r.state as string) : splitList(guide.quick_facts?.growing_states);
+  const countries = countryShares.length ? countryShares.map((r) => r.country as string) : guide.major_producers ?? [];
+  const confidence = (c?: string) => (c ? ` · ${c}` : "");
+  const sowing = ref?.calendar?.sowing ?? guide.cultivation?.sowing_season;
+  const harvest = ref?.calendar?.harvesting ?? guide.cultivation?.harvesting ?? guide.quick_facts?.harvest_season;
   const shelf = guide.quick_facts?.shelf_life;
   const cycle = [
     { icon: "droplet" as const, label: p("Sowing"), value: sowing },
     { icon: "scissors" as const, label: p("Harvesting"), value: harvest },
+    { icon: "truck" as const, label: p("Arrivals"), value: ref?.calendar?.arrivals },
   ].filter((s) => s.value);
   const varieties = guide.varieties ?? [];
   return (
@@ -820,16 +853,24 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
       {states.length > 0 ? (
         <View testID="guide-states" style={styles.guideSection}>
           <SectionTitle>{p("Producing Regions in India")}</SectionTitle>
-          <RankBars rows={states} />
-          <Text style={styles.guideFoot}>{p("Ordered by importance. Exact production shares are not shown.")}</Text>
+          <RankBars rows={states} shares={stateShares.length ? stateShares.map((r) => r.share_pct) : undefined} />
+          <Text style={styles.guideFoot}>
+            {stateShares.length
+              ? `${ref?.top_states_basis ?? ""}${confidence(ref?.top_states_confidence)}`
+              : p("Ordered by importance. Exact production shares are not shown.")}
+          </Text>
         </View>
       ) : null}
 
       {countries.length > 0 ? (
         <View testID="guide-countries" style={styles.guideSection}>
           <SectionTitle>{p("Major Producing Countries")}</SectionTitle>
-          <RankBars rows={countries} flags />
-          <Text style={styles.guideFoot}>{p("Ordered by importance. Exact production shares are not shown.")}</Text>
+          <RankBars rows={countries} flags shares={countryShares.length ? countryShares.map((r) => r.share_pct) : undefined} />
+          <Text style={styles.guideFoot}>
+            {countryShares.length
+              ? `${ref?.top_countries_basis ?? ""}${confidence(ref?.top_countries_confidence)}`
+              : p("Ordered by importance. Exact production shares are not shown.")}
+          </Text>
         </View>
       ) : null}
 
@@ -850,6 +891,42 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
               </React.Fragment>
             ))}
           </View>
+        </View>
+      ) : null}
+
+      {(ref?.grade_specs?.length ?? 0) > 0 || (ref?.cultivars?.length ?? 0) > 0 ? (
+        <View testID="guide-specs" style={styles.guideSection}>
+          <SectionTitle>{p("Grades, Specs & Cultivars")}</SectionTitle>
+          {(ref?.grade_specs ?? []).map((t) => (
+            <View key={t} style={styles.gBulletRow}>
+              <Feather name="sliders" size={14} color={colors.brand} style={styles.tipIcon} />
+              <Text style={styles.gBulletText}>{t}</Text>
+            </View>
+          ))}
+          {(ref?.cultivars ?? []).map((t) => (
+            <View key={t} style={styles.gBulletRow}>
+              <Feather name="tag" size={14} color={colors.brand} style={styles.tipIcon} />
+              <Text style={styles.gBulletText}>{t}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {(ref?.benchmark_markets?.length ?? 0) > 0 || ref?.futures ? (
+        <View testID="guide-markets" style={styles.guideSection}>
+          <SectionTitle>{p("Key Markets & Futures")}</SectionTitle>
+          {(ref?.benchmark_markets ?? []).map((m) => (
+            <View key={m.market} style={styles.refRow}>
+              <Text style={styles.refTitle}>{m.market}{m.state ? `, ${m.state}` : ""}</Text>
+              {m.note ? <Text style={styles.refNote}>{m.note}</Text> : null}
+            </View>
+          ))}
+          {ref?.futures ? (
+            <View style={styles.refRow}>
+              <Text style={styles.refTitle}>{p("Futures")}</Text>
+              <Text style={styles.refNote}>{ref.futures}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -898,7 +975,7 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
             <Text style={styles.provenance}>
               {guide.botanical_name}
               {guide.family ? ` · ${guide.family}` : ""}
-              {guide.quick_facts?.hsn_heading ? ` · HSN ${guide.quick_facts.hsn_heading}` : ""}
+              {ref?.hs_code || guide.quick_facts?.hsn_heading ? ` · HSN ${ref?.hs_code ?? guide.quick_facts?.hsn_heading}` : ""}
             </Text>
           ) : null}
         </View>
@@ -1237,6 +1314,12 @@ const baseStyles = StyleSheet.create({
   guideNoteText: { flex: 1, fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
   rankBadge: { width: 22, height: 22, borderRadius: 11, backgroundColor: "#DDEFDD", alignItems: "center", justifyContent: "center" },
   rankText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.upInk },
+  rankHead: { flexDirection: "row", alignItems: "center" },
+  rankNameFlex: { flex: 1 },
+  rankShare: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: 18, color: colors.textMuted },
+  refRow: { paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  refTitle: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  refNote: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.textMuted },
   rankName: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   countryWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   countryChip: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#EAF6EA", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

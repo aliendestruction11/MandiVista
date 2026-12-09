@@ -114,3 +114,61 @@ STORAGE_BY_CATEGORY: dict[str, list[str]] = {
         "Cover bales and keep them off the ground.",
     ],
 }
+
+
+# --- Uploaded guide (app/data/commodity_guide.json) ---------------------------------------
+import json as _json
+from pathlib import Path as _Path
+
+# guide id -> app slug(s). Ids that already match are not listed.
+GUIDE_ALIASES: dict[str, list[str]] = {
+    "dhaniya": ["coriander-seed"],
+    "saunf": ["fennel"],
+    "kalonji": ["nigella"],
+    "ragi": ["finger-millet"],
+    "tur": ["tur-arhar"],
+    "moth": ["moth-beans"],
+    "castor": ["castor-seed"],
+    "cotton-kapas": ["cotton", "kapas-narma"],
+}
+
+
+def _load_guide() -> dict[str, dict]:
+    path = _Path(__file__).with_name("commodity_guide.json")
+    if not path.exists():
+        return {}
+    out: dict[str, dict] = {}
+    for item in _json.loads(path.read_text(encoding="utf-8")).get("commodities", []):
+        for slug in GUIDE_ALIASES.get(item["id"], [item["id"]]):
+            out[slug] = item
+    return out
+
+
+GUIDE: dict[str, dict] = _load_guide()
+
+
+def _split_dash(text: str) -> tuple[str, str | None]:
+    for sep in (" \u2013 ", " - ", ": "):
+        if sep in text:
+            a, b = text.split(sep, 1)
+            return a.strip(), b.strip()
+    return text.strip(), None
+
+
+def guide_varieties(item: dict) -> list[dict]:
+    rows = []
+    for v in item.get("varieties", []):
+        name, desc = _split_dash(v)
+        # "GC-1, GC-2 – Gujarat series": keep the list as the title, the explanation below it.
+        rows.append({"name": name, "description": desc, "use": None})
+    return rows
+
+
+def guide_uses(item: dict) -> list[dict]:
+    rows = []
+    for u in item.get("uses", []):
+        title, detail = _split_dash(u)
+        if detail is None and " (" in u and u.endswith(")"):
+            title, detail = u.split(" (", 1)[0].strip(), u.split(" (", 1)[1][:-1].strip()
+        rows.append({"title": title, "detail": detail or ""})
+    return rows

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
-from app.data.commodity_guide import STORAGE_BY_CATEGORY, VARIETIES
+from app.data.commodity_guide import GUIDE, STORAGE_BY_CATEGORY, VARIETIES, guide_uses, guide_varieties
 from app.models.entities import User
 from app.services.market import commodity_snapshot, snapshots_for
 
@@ -88,6 +88,9 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
         {"name": n, "description": d, "use": u}
         for n, d, u in VARIETIES.get(slug, [])
     ]
+    g = GUIDE.get(slug)
+    if g and not varieties:  # curated trade grades win; the uploaded guide fills the gaps
+        varieties = guide_varieties(g)
     for v in varieties:
         v["photo_url"] = photos.get(f"{slug}::{v['name'].strip().lower()}")
 
@@ -105,7 +108,7 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
         "highlights": enc.get("highlights", []),
         "quick_facts": enc.get("quick_facts", {}),
         "cultivation": enc.get("cultivation", {}),
-        "uses": enc.get("uses", []),
+        "uses": enc.get("uses") or (guide_uses(g) if g else []),
         "grades": [
             {
                 "id": str(g["_id"]),
@@ -130,7 +133,30 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
             "reason": "Nutrition data source not connected",
         },
         "varieties": varieties,
-        "storage": STORAGE_BY_CATEGORY.get(commodity.get("category", ""), []),
+        "storage": (g or {}).get("storage_handling") or STORAGE_BY_CATEGORY.get(commodity.get("category", ""), []),
+        "reference": _reference(g),
         "news_count": news_count,
         "has_encyclopedia": bool(enc.get("about")),
+    }
+
+
+def _reference(g: dict | None) -> dict | None:
+    """Trade reference from the uploaded guide: shares carry their own basis and confidence."""
+    if not g:
+        return None
+    return {
+        "local_name": g.get("local_name"),
+        "hs_code": g.get("hs_code"),
+        "futures": g.get("futures"),
+        "benchmark_markets": g.get("benchmark_markets", []),
+        "grade_specs": g.get("grades_and_specs", []),
+        "producing_regions": g.get("producing_regions"),
+        "top_states": g.get("top_states", []),
+        "top_states_basis": g.get("top_states_basis"),
+        "top_states_confidence": g.get("top_states_confidence"),
+        "top_countries": g.get("top_countries", []),
+        "top_countries_basis": g.get("top_countries_basis"),
+        "top_countries_confidence": g.get("top_countries_confidence"),
+        "calendar": g.get("crop_calendar", {}),
+        "cultivars": g.get("varieties", []),
     }
