@@ -145,30 +145,3 @@ def _load_guide() -> dict[str, dict]:
 
 
 GUIDE: dict[str, dict] = _load_guide()
-
-
-def _split_dash(text: str) -> tuple[str, str | None]:
-    for sep in (" \u2013 ", " - ", ": "):
-        if sep in text:
-            a, b = text.split(sep, 1)
-            return a.strip(), b.strip()
-    return text.strip(), None
-
-
-def guide_varieties(item: dict) -> list[dict]:
-    rows = []
-    for v in item.get("varieties", []):
-        name, desc = _split_dash(v)
-        # "GC-1, GC-2 – Gujarat series": keep the list as the title, the explanation below it.
-        rows.append({"name": name, "description": desc, "use": None})
-    return rows
-
-
-def guide_uses(item: dict) -> list[dict]:
-    rows = []
-    for u in item.get("uses", []):
-        title, detail = _split_dash(u)
-        if detail is None and " (" in u and u.endswith(")"):
-            title, detail = u.split(" (", 1)[0].strip(), u.split(" (", 1)[1][:-1].strip()
-        rows.append({"title": title, "detail": detail or ""})
-    return rows

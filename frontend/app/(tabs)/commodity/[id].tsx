@@ -117,9 +117,10 @@ type GuidePayload = {
   highlights?: string[];
   quick_facts?: Record<string, string>;
   cultivation?: Record<string, string>;
-  uses?: { title: string; detail: string }[];
+  uses?: { title?: string | null; detail?: string | null }[];
   grades?: { id: string; grade_name: string; description?: string; colour?: string }[];
-  varieties?: { name: string; description?: string | null; use?: string | null; photo_url?: string | null }[];
+  varieties?: { name: string; qualifier?: string | null; description?: string | null; use?: string | null; photo_url?: string | null }[];
+  cultivar_groups?: CultivarGroup[];
   storage?: string[];
   trade_export?: { available: boolean; reason?: string; hsn_heading?: string };
   nutrition?: { available: boolean; reason?: string };
@@ -127,12 +128,16 @@ type GuidePayload = {
 };
 
 type GuideShare = { state?: string; country?: string; share_pct: number };
+type CultivarGroup = { label?: string | null; codes: string[]; notes: string[] };
+type SpecBlock =
+  | { kind: "table"; title?: string | null; columns: string[]; rows: { label: string; qualifier?: string | null; values: string[] }[]; notes: string[] }
+  | { kind: "list"; label?: string | null; items: string[] };
 type GuideReference = {
   local_name?: string;
   hs_code?: string;
   futures?: string;
   benchmark_markets?: { market: string; state?: string; note?: string }[];
-  grade_specs?: string[];
+  grade_specs?: SpecBlock[];
   producing_regions?: string;
   top_states?: GuideShare[];
   top_states_basis?: string;
@@ -141,7 +146,6 @@ type GuideReference = {
   top_countries_basis?: string;
   top_countries_confidence?: string;
   calendar?: { season?: string; sowing?: string; harvesting?: string; arrivals?: string };
-  cultivars?: string[];
 };
 
 const money = (value: number | null | undefined, unit: Unit = "quintal", already: Unit = "quintal") => {
@@ -716,12 +720,13 @@ function CommodityDetailScreen() {
 }
 
 const USE_ICONS: [RegExp, keyof typeof Feather.glyphMap][] = [
-  [/culinar|food|cook|spice|masala/i, "coffee"],
-  [/medic|health|ayurved/i, "heart"],
-  [/oil|extract/i, "droplet"],
-  [/industr|process|manufact|feed|meal/i, "settings"],
-  [/export|trade/i, "globe"],
-  [/fibre|fiber|textile|cloth/i, "layers"],
+  [/culinar|food|cook|spice|masala|sweet|baker|snack|beverage|confection/i, "coffee"],
+  [/medic|health|ayurved|pharma|cosmetic/i, "heart"],
+  [/export|import|shipment/i, "globe"],
+  [/feed|fodder|poultry|cattle|aqua|stover|meal|cake|doc\b/i, "package"],
+  [/oil|oleoresin|extract|ethanol|biodiesel/i, "droplet"],
+  [/fibre|fiber|textile|yarn|cloth|lint/i, "layers"],
+  [/industr|process|manufact|starch|dye|paint|soap/i, "settings"],
 ];
 const useIcon = (title: string): keyof typeof Feather.glyphMap =>
   USE_ICONS.find(([re]) => re.test(title))?.[1] ?? "check-circle";
@@ -774,6 +779,51 @@ function RankBars({ rows, flags, shares }: { rows: string[]; flags?: boolean; sh
   );
 }
 
+/** A graded-range table, or a labelled list — whichever shape the guide line carries. */
+function SpecBlockView({ block }: { block: SpecBlock }) {
+  const styles = useScaledStyles(baseStyles);
+  if (block.kind === "table") {
+    return (
+      <View style={styles.specBlock}>
+        {block.title ? <Text style={styles.subHead}>{block.title}</Text> : null}
+        <View style={styles.table}>
+          <View style={styles.specHead}>
+            <Text style={[styles.tableParam, styles.specHeadText]}>{" "}</Text>
+            {block.columns.map((c) => (
+              <Text key={c} style={[styles.tableCell, styles.specHeadText]} numberOfLines={2}>{c}</Text>
+            ))}
+          </View>
+          {block.rows.map((row, i) => (
+            <View key={row.label} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
+              <Text style={styles.tableParam}>
+                {row.label}
+                {row.qualifier ? <Text style={styles.tableQual}>{` ${row.qualifier}`}</Text> : null}
+              </Text>
+              {row.values.map((v, j) => (
+                <Text key={j} style={styles.tableCell}>{v}</Text>
+              ))}
+            </View>
+          ))}
+        </View>
+        {block.notes.map((n) => (
+          <Text key={n} style={styles.specNote}>{n}</Text>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.specBlock}>
+      {block.label ? <Text style={styles.subHead}>{block.label}</Text> : null}
+      {block.items.map((item) => (
+        <View key={item} style={styles.gBulletRow}>
+          <View style={styles.bulletDot} />
+          <Text style={styles.gBulletText}>{item}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPayload | null }) {
   const styles = useScaledStyles(baseStyles);
   const { p } = useI18n();
@@ -793,6 +843,8 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
     { icon: "truck" as const, label: p("Arrivals"), value: ref?.calendar?.arrivals },
   ].filter((s) => s.value);
   const varieties = guide.varieties ?? [];
+  const cultivars = guide.cultivar_groups ?? [];
+  const specs = ref?.grade_specs ?? [];
   return (
     <>
       <View testID="guide-hero" style={styles.guideHero}>
@@ -820,12 +872,14 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
         ) : null}
       </View>
 
-      {varieties.length > 0 ? (
+      {varieties.length > 0 || cultivars.length > 0 ? (
         <View testID="guide-varieties" style={styles.guideSection}>
           <SectionTitle>{p("Varieties & Grades")}</SectionTitle>
-          <Text style={styles.guideLead}>
-            {p("These are the types you will hear traders ask for. Price depends on the grade.")}
-          </Text>
+          {varieties.length > 0 ? (
+            <Text style={styles.guideLead}>
+              {p("These are the types you will hear traders ask for. Price depends on the grade.")}
+            </Text>
+          ) : null}
           {varieties.map((v, i) => (
             <View key={v.name} testID={`guide-variety-${i}`} style={[styles.varietyCard, i > 0 && styles.varietyGap]}>
               {v.photo_url ? (
@@ -836,7 +890,10 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
                 </View>
               )}
               <View style={styles.varietyBody}>
-                <Text style={styles.varietyName}>{v.name}</Text>
+                <View style={styles.varietyHead}>
+                  <Text style={styles.varietyName}>{v.name}</Text>
+                  {v.qualifier ? <Text style={styles.varietyTag}>{v.qualifier}</Text> : null}
+                </View>
                 {v.description ? <Text style={styles.varietyText}>{v.description}</Text> : null}
                 {v.use ? (
                   <View style={styles.useTag}>
@@ -847,6 +904,26 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
               </View>
             </View>
           ))}
+          {cultivars.length > 0 ? (
+            <View testID="guide-cultivars" style={styles.chipBlock}>
+              <Text style={styles.subHead}>{p("Seed varieties")}</Text>
+              {cultivars.map((group, gi) => (
+                <View key={group.label ?? gi} style={styles.chipGroup}>
+                  {group.label ? <Text style={styles.chipGroupLabel}>{group.label}</Text> : null}
+                  <View style={styles.chipWrap}>
+                    {group.codes.map((code) => (
+                      <View key={code} style={styles.chip}>
+                        <Text style={styles.chipText}>{code}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {group.notes.map((note) => (
+                    <Text key={note} style={styles.chipNote}>{note}</Text>
+                  ))}
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -877,37 +954,36 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
       {cycle.length > 0 ? (
         <View testID="guide-cycle" style={styles.guideSection}>
           <SectionTitle>{p("Crop Cycle")}</SectionTitle>
-          <View style={styles.cycleRow}>
+          {ref?.calendar?.season ? (
+            <View style={styles.seasonPill}>
+              <Feather name="sun" size={12} color={colors.upInk} />
+              <Text style={styles.seasonText}>{ref.calendar.season}</Text>
+            </View>
+          ) : null}
+          <View>
             {cycle.map((step, i) => (
-              <React.Fragment key={step.label}>
-                {i > 0 ? <Feather name="chevron-right" size={18} color={colors.textMuted} /> : null}
-                <View style={styles.cycleStep}>
+              <View key={step.label} style={styles.stepRow}>
+                <View style={styles.stepRail}>
                   <View style={styles.cycleIcon}>
-                    <Feather name={step.icon} size={16} color={colors.brand} />
+                    <Feather name={step.icon} size={14} color={colors.brand} />
                   </View>
+                  {i < cycle.length - 1 ? <View style={styles.stepLine} /> : null}
+                </View>
+                <View style={styles.stepBody}>
                   <Text style={styles.cycleLabel}>{step.label}</Text>
                   <Text style={styles.cycleValue}>{step.value}</Text>
                 </View>
-              </React.Fragment>
+              </View>
             ))}
           </View>
         </View>
       ) : null}
 
-      {(ref?.grade_specs?.length ?? 0) > 0 || (ref?.cultivars?.length ?? 0) > 0 ? (
+      {specs.length > 0 ? (
         <View testID="guide-specs" style={styles.guideSection}>
-          <SectionTitle>{p("Grades, Specs & Cultivars")}</SectionTitle>
-          {(ref?.grade_specs ?? []).map((t) => (
-            <View key={t} style={styles.gBulletRow}>
-              <Feather name="sliders" size={14} color={colors.brand} style={styles.tipIcon} />
-              <Text style={styles.gBulletText}>{t}</Text>
-            </View>
-          ))}
-          {(ref?.cultivars ?? []).map((t) => (
-            <View key={t} style={styles.gBulletRow}>
-              <Feather name="tag" size={14} color={colors.brand} style={styles.tipIcon} />
-              <Text style={styles.gBulletText}>{t}</Text>
-            </View>
+          <SectionTitle>{p("Grades & Quality Specs")}</SectionTitle>
+          {specs.map((block, bi) => (
+            <SpecBlockView key={bi} block={block} />
           ))}
         </View>
       ) : null}
@@ -953,14 +1029,16 @@ function GuideView({ guide, market }: { guide: GuidePayload; market: MarketPaylo
       {guide.uses && guide.uses.length > 0 ? (
         <View testID="guide-uses" style={styles.guideSection}>
           <SectionTitle>{p("Uses & Applications")}</SectionTitle>
-          <View style={styles.useGrid}>
-            {guide.uses.map((use) => (
-              <View key={use.title} style={styles.useCard}>
+          <View>
+            {guide.uses.map((use, i) => (
+              <View key={`${use.title ?? ""}-${i}`} style={[styles.useRow, i > 0 && styles.useRowGap]}>
                 <View style={styles.useIcon}>
-                  <Feather name={useIcon(use.title)} size={16} color={colors.brand} />
+                  <Feather name={useIcon(use.title ?? use.detail ?? "")} size={14} color={colors.brand} />
                 </View>
-                <Text style={styles.useTitle}>{use.title}</Text>
-                <Text style={styles.useText}>{use.detail}</Text>
+                <View style={styles.useBody}>
+                  {use.title ? <Text style={styles.useTitle}>{use.title}</Text> : null}
+                  {use.detail ? <Text style={use.title ? styles.useText : styles.useLine}>{use.detail}</Text> : null}
+                </View>
               </View>
             ))}
           </View>
@@ -1324,17 +1402,48 @@ const baseStyles = StyleSheet.create({
   countryWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   countryChip: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#EAF6EA", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   countryText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
+  subHead: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 17, color: colors.text },
+  varietyHead: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  varietyTag: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 15, color: colors.textSecondary, backgroundColor: colors.surfaceMuted, borderRadius: 6, paddingHorizontal: 6, overflow: "hidden" },
+  chipBlock: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  chipGroup: { gap: 6 },
+  chipGroupLabel: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, letterSpacing: 0.6, color: colors.textMuted, textTransform: "uppercase" },
+  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { backgroundColor: "#EEF5EF", borderWidth: 1, borderColor: "#DCE9DD", borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  chipText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, color: colors.upInk },
+  chipNote: { fontFamily: fonts.regular, fontSize: 10.5, lineHeight: 15, color: colors.textMuted },
+  specBlock: { gap: 6 },
+  table: { borderWidth: 1, borderColor: colors.divider, borderRadius: radius.md, overflow: "hidden" },
+  specHead: { flexDirection: "row", alignItems: "flex-end", backgroundColor: "#EEF5EF", paddingVertical: 5, paddingHorizontal: 8 },
+  specHeadText: { fontFamily: fonts.semibold, fontSize: 9.5, lineHeight: 13, color: colors.textMuted, letterSpacing: 0.4, textTransform: "uppercase" },
+  tableRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, paddingHorizontal: 8 },
+  tableRowAlt: { backgroundColor: "#FAFBFA" },
+  tableParam: { flex: 1, minWidth: 0, fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, color: colors.text },
+  tableQual: { fontFamily: fonts.regular, fontSize: 9.5, color: colors.textMuted },
+  tableCell: { width: 54, textAlign: "center", fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, color: colors.text },
+  specNote: { fontFamily: fonts.regular, fontSize: 10.5, lineHeight: 15, color: colors.textMuted },
+  bulletDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.brand, marginTop: 6 },
+  seasonPill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "#EAF6EA", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  seasonText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, color: colors.upInk },
+  stepRow: { flexDirection: "row", gap: spacing.sm },
+  stepRail: { width: 28, alignItems: "center" },
+  stepLine: { flex: 1, width: 1.5, backgroundColor: colors.divider, marginVertical: 2 },
+  stepBody: { flex: 1, minWidth: 0, paddingBottom: spacing.sm, gap: 1 },
+  useRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", paddingVertical: 7 },
+  useRowGap: { borderTopWidth: 1, borderTopColor: colors.divider },
+  useBody: { flex: 1, minWidth: 0, gap: 1 },
+  useLine: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.text },
   cycleRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   cycleStep: { flex: 1, minWidth: 0, alignItems: "center", gap: 3, backgroundColor: "#EAF6EA", borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: 4 },
   cycleStepGap: {},
-  cycleIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surfaceCard, alignItems: "center", justifyContent: "center" },
-  cycleLabel: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.upInk },
-  cycleValue: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.text, textAlign: "center" },
+  cycleIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#EAF6EA", alignItems: "center", justifyContent: "center" },
+  cycleLabel: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, letterSpacing: 0.6, color: colors.textMuted, textTransform: "uppercase" },
+  cycleValue: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17, color: colors.text },
   useGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   useCard: { width: "48%", flexGrow: 1, gap: 3, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm, borderWidth: 1, borderColor: colors.divider },
-  useIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#EAF6EA", alignItems: "center", justifyContent: "center" },
-  useTitle: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.text },
-  useText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: colors.textSecondary },
+  useIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#EAF6EA", alignItems: "center", justifyContent: "center" },
+  useTitle: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 17, color: colors.text },
+  useText: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colors.textSecondary },
   gBulletRow: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
   gBullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.brand, marginTop: 6 },
   gBulletText: { flex: 1, fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.text },
