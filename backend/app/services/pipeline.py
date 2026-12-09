@@ -361,7 +361,9 @@ def review_record(rec: PriceRecord, reference: Optional[float]) -> Verdict:
     """Decide what happens to one parsed price. `reference` = median of nearby real prices."""
     if rec.modal_price <= 0:
         return Verdict("rejected", "Price is zero or negative")
-    if rec.min_price and rec.max_price and rec.max_price > rec.min_price * 1.6:
+    # Khoj rows merge several grades, so a wide range is a grade spread, not a typo; the
+    # modal-vs-neighbours check below still guards them.
+    if "khoj" not in rec.notes and rec.min_price and rec.max_price and rec.max_price > rec.min_price * 1.6:
         return Verdict("flagged", "Price range is unusually wide (max over 160% of min)", reference)
     if not rec.market:
         return Verdict("flagged", "Market not named in the message", reference)
@@ -533,7 +535,12 @@ def collapse_khoj(records: list[PriceRecord]) -> list[PriceRecord]:
     out = []
     for rows in groups.values():
         mods = sorted(x.modal_price for x in rows)
+        med = _median(mods)
+        # Khoj lists many grades per mandi (e.g. Unjha saunf from ordinary to premium Gulfood).
+        # Keep the grades near the typical one so the day's range isn't stretched by outliers.
+        core = [x for x in rows if 0.6 * med <= x.modal_price <= 1.6 * med] or rows
         base = rows[0]
+        rows = core
         out.append(PriceRecord(base.commodity_slug, base.market, base.state, None,
                                min(x.min_price or x.modal_price for x in rows), max(x.max_price or x.modal_price for x in rows),
                                _median(mods), None, base.observed_on, base.source_text, notes=["khoj"]))
