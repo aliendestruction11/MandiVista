@@ -539,3 +539,44 @@ def collapse_khoj(records: list[PriceRecord]) -> list[PriceRecord]:
                                _median(mods), None, base.observed_on, base.source_text, notes=["khoj"]))
     out.extend(r for r in records if "khoj" not in r.notes)
     return out
+
+
+# ----------------------------------------------------------------------- NCDEX futures
+_NCDEX_HEAD = re.compile(r"NCDEX", re.I)
+_NCDEX_COMMODITY = re.compile(r"^[🌐*\s]*\*?([A-Za-z][A-Za-z ()/&.]{2,40})\*?\s*$")
+_NCDEX_CONTRACT = re.compile(
+    r"^[🔸*\s]*\*?\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*(?:\((\d{4})\))?\s*\*?\s*:?\s*"
+    r"\*?\s*(?:(NOT\s*OPEN)|([\d,]+(?:\.\d+)?)\s*\(?([+-][\d,.]+)?\)?)", re.I)
+_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+
+
+def parse_ncdex_message(text: str, on: date) -> list[dict]:
+    """Closing futures quotes from an 'NCDEX CLOSE' block: commodity heading, then month lines."""
+    if not _NCDEX_HEAD.search(text):
+        return []
+    out: list[dict] = []
+    slug: Optional[str] = None
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line or _NCDEX_HEAD.search(line):
+            continue
+        if line.startswith("🌐") or (line.startswith("*") and line.endswith("*") and not line.startswith("🔸")):
+            found = find_commodity(line)
+            head = _NCDEX_COMMODITY.match(line)
+            slug = found if (found and head) else None
+            continue
+        if not slug:
+            continue
+        m = _NCDEX_CONTRACT.match(line)
+        if not m or m.group(3):  # "NOT OPEN"
+            continue
+        month, year, _na, price, change = m.group(1).upper(), m.group(2), m.group(3), m.group(4), m.group(5)
+        value = _num(price)
+        if slug in PER_KG_SLUGS and value < 8000:
+            value *= 100
+        y = int(year) if year else (on.year + (1 if _MONTHS.index(month) < on.month - 1 else 0))
+        out.append({
+            "commodity_slug": slug, "contract": f"{month} {y}", "sort_key": f"{y}-{_MONTHS.index(month) + 1:02d}",
+            "close": round(value, 2), "change": _num(change) if change else None, "observed_on": on.isoformat(),
+        })
+    return out

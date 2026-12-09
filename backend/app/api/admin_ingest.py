@@ -21,6 +21,7 @@ from app.services.pipeline import (
     collapse_khoj,
     parse_chat_export,
     parse_khoj_message,
+    parse_ncdex_message,
     parse_message_text,
     review_batch,
 )
@@ -127,6 +128,7 @@ async def chat_import(
                "auto_validated": 0, "flagged": 0, "rejected": 0, "commodities": {}, "markets": {},
                "first_date": None, "last_date": None, "groups": []}
     batch: list[tuple[PriceRecord, dict]] = []  # (record, provenance)
+    futures: list[dict] = []
     raws: dict[str, dict] = {}
 
     for upload in files:
@@ -150,6 +152,7 @@ async def chat_import(
             summary["groups"].append({"name": gname, "messages": len(messages)})
             for m in messages:
                 summary["messages"] += 1
+                futures.extend(parse_ncdex_message(m.text, m.ts.date()))
                 if "Market Rate Update" in m.text:
                     recs = collapse_khoj(parse_khoj_message(m.text, m.ts.date()))
                 else:
@@ -161,6 +164,22 @@ async def chat_import(
                 raws[digest] = {"source_id": source_id, "ts": m.ts, "text": m.text, "sender": m.sender}
                 for r in recs:
                     batch.append((r, {"digest": digest, "source_id": source_id, "group": gname}))
+
+    if futures and not dry_run:
+        seen_f: set[tuple] = set()
+        rows = []
+        for f in futures:
+            key = (f["commodity_slug"], f["contract"], f["observed_on"])
+            if key in seen_f:
+                continue
+            seen_f.add(key)
+            rows.append(f)
+        existing = {(d["commodity_slug"], d["contract"], d["observed_on"])
+                    for d in await db.futures_quotes.find({}, {"commodity_slug": 1, "contract": 1, "observed_on": 1}).to_list(200000)}
+        fresh = [r for r in rows if (r["commodity_slug"], r["contract"], r["observed_on"]) not in existing]
+        for i in range(0, len(fresh), 2000):
+            await db.futures_quotes.insert_many(fresh[i:i + 2000])
+        summary["futures"] = len(fresh)
 
     slugs = {r.commodity_slug for r, _ in batch}
     ids = await ensure_commodities(db, slugs) if not dry_run else {

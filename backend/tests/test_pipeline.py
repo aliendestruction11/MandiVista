@@ -102,3 +102,25 @@ V.  INTERNATIONAL OILS(US$/M.T)
     assert [(r["commodity_slug"], r["basis"], r["price"]) for r in rows] == [
         ("soya-doc", "FAS", 700.0), ("groundnut-doc", "FAS", None), ("castor-doc", "FOR", 10450.0)]
     assert rows[0]["as_of"] == "2026-12-04" and rows[0]["change_year_pct"] == 76.77
+
+
+def test_ncdex_close():
+    from datetime import date
+    from app.services.pipeline import parse_ncdex_message
+    text = """*NCDEX CLOSE*
+
+🌐 *DHANIA (CORIANDER SEEDS)*
+
+🔸DEC : *14794(-616)*
+📈HIGH : *15770*
+
+🔸APR (2027): *13350(-106)*
+
+🌐 *JEERA (CUMIN)*
+
+🔸MAR : *NOT OPEN*
+"""
+    rows = parse_ncdex_message(text, date(2026, 12, 7))
+    assert [(r["commodity_slug"], r["contract"], r["close"], r["change"]) for r in rows] == [
+        ("coriander-seed", "DEC 2026", 14794.0, -616.0),
+        ("coriander-seed", "APR 2027", 13350.0, -106.0)]

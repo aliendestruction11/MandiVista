@@ -117,3 +117,16 @@ async def refresh(db) -> dict:
         saved += 1
     return {"source": url, "as_of": rows[0]["as_of"] if rows else None, "rows": saved,
             "quoted": sum(1 for r in rows if r["price"] is not None)}
+
+
+async def futures_for(db, slug: Optional[str]) -> list[dict]:
+    """The two nearest NCDEX contracts for a commodity, from the latest session we have."""
+    if not slug:
+        return []
+    rows = await db.futures_quotes.find({"commodity_slug": slug}).sort("observed_on", -1).to_list(400)
+    if not rows:
+        return []
+    latest = rows[0]["observed_on"]
+    keep = sorted([r for r in rows if r["observed_on"] == latest], key=lambda r: r.get("sort_key") or "")
+    return [{"contract": r["contract"], "close": r["close"], "change": r.get("change"),
+             "observed_on": r["observed_on"], "source": "NCDEX"} for r in keep[:2]]

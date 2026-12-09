@@ -10,7 +10,7 @@ from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import User
 from app.services.ai import get_ai_provider
-from app.services.sea import export_prices_for
+from app.services.sea import export_prices_for, futures_for
 from app.services.market import (
     PUBLISHED_STATUSES,
     commodity_snapshot,
@@ -166,7 +166,7 @@ async def commodity_market(
     bench = (commodity.get("encyclopedia") or {}).get("reference_market")
     coverage = {name: len({d.get("observed_on") for d in rows}) for name, rows in by_market.items()}
     mandis.sort(key=lambda m: (m["market_name"] != bench, -coverage.get(m["market_name"], 0)))
-    mandis = mandis[:8]
+    mandis = mandis[:4]
 
     # Stats describe the SELECTED period, which is what the screen labels them with.
     period_prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]
@@ -205,6 +205,7 @@ async def commodity_market(
         },
         "mandis": mandis,
         "export_prices": await export_prices_for(db, commodity.get("slug")),
+        "futures": await futures_for(db, commodity.get("slug")),
         "price_unit": "ton" if commodity.get("category") == "meals" else "quintal",
         "grades": [
             {

@@ -36,6 +36,14 @@ type ExportPrice = {
   source: string;
 };
 
+type Future = {
+  contract: string;
+  close: number;
+  change: number | null;
+  observed_on: string;
+  source: string;
+};
+
 type Mandi = {
   market_name: string;
   state: string | null;
@@ -60,6 +68,7 @@ type MarketPayload = {
   chart: ChartPoint[];
   mandis: Mandi[];
   export_prices?: ExportPrice[];
+  futures?: Future[];
   price_unit?: Unit;
   stats: {
     period_high: number | null;
@@ -399,6 +408,34 @@ function CommodityDetailScreen() {
                                   ? `₹${Math.abs(Math.round(mandi.price - mandi.yesterday_price)).toLocaleString("en-IN")} (`
                                   : "("
                               }${Math.abs(mandi.change_pct).toFixed(2)}%)${up ? " ↗" : down ? " ↘" : ""}`}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+              {(market.futures ?? []).map((row) => {
+                const ch = row.change;
+                const up = (ch ?? 0) > 0;
+                const down = (ch ?? 0) < 0;
+                return (
+                  <View key={row.contract} testID={`ncdex-${row.contract}`} style={styles.mrow}>
+                    <View style={styles.mtop}>
+                      <View style={styles.marketCell}>
+                        <Ionicons name="trending-up-outline" size={15} color={colors.gold} />
+                        <Text style={styles.mName} numberOfLines={1}>NCDEX</Text>
+                        <Text style={styles.mState} numberOfLines={1}>{row.contract}</Text>
+                      </View>
+                      <Text style={styles.mPrice} numberOfLines={1}>{money(row.close, unit, already)}</Text>
+                    </View>
+                    <View style={styles.mbottom}>
+                      <View style={styles.arrPill}>
+                        <Text style={styles.arrText} numberOfLines={1}>{t("detail.futures")}</Text>
+                      </View>
+                      <Text style={styles.mYest} numberOfLines={1}>{row.observed_on}</Text>
+                      <View style={[styles.chg, { backgroundColor: up ? colors.upTint : down ? colors.downTint : colors.surfaceMuted }]}>
+                        <Text style={[styles.chgText, { color: up ? colors.upInk : down ? colors.downInk : colors.textMuted }]} numberOfLines={1}>
+                          {ch === null ? "—" : `${up ? "+" : down ? "−" : ""}₹${Math.abs(Math.round(ch)).toLocaleString("en-IN")}`}
                         </Text>
                       </View>
                     </View>
