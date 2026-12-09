@@ -337,3 +337,35 @@ async def remove_variety_photo(slug: str, name: str, admin: User = Depends(requi
     await db.variety_photos.delete_one({"key": _vkey(slug, name)})
     await _audit(db, admin.id, "variety_photo_removed", "variety", _vkey(slug, name), None)
     return {"success": True}
+
+
+# ------------------------------------------------------------------ stop published prices
+class UnpublishIn(BaseModel):
+    commodity_id: Optional[str] = None
+    market_name: Optional[str] = None
+    source_id: Optional[str] = None
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    note: Optional[str] = None
+
+
+@router.post("/ingestion/unpublish")
+async def unpublish(payload: UnpublishIn, admin: User = Depends(require_super_admin)):
+    """Pull back published prices matching a filter (a commodity, a mandi, a source, a date range)."""
+    query: dict = {"validation_status": {"$in": ["auto_validated", "admin_approved"]}}
+    if payload.commodity_id:
+        query["commodity_id"] = payload.commodity_id
+    if payload.market_name:
+        query["market_name"] = payload.market_name
+    if payload.source_id:
+        query["source_id"] = payload.source_id
+    if payload.date_from or payload.date_to:
+        query["observed_on"] = {k: v for k, v in (("$gte", payload.date_from), ("$lte", payload.date_to)) if v}
+    if len(query) == 1:
+        raise HTTPException(status_code=422, detail="Give at least one filter (commodity, mandi, source or dates)")
+    now = datetime.now(timezone.utc)
+    res = await get_db().market_observations.update_many(
+        query, {"$set": {"validation_status": "rejected", "reviewed_by": admin.id, "reviewer_note": payload.note,
+                         "reviewed_at": now, "updated_at": now}})
+    await _audit(get_db(), admin.id, "prices_unpublished", "market_observation", None, {"count": res.modified_count, **payload.model_dump(exclude_none=True)})
+    return {"success": True, "unpublished": res.modified_count}
