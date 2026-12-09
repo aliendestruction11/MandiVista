@@ -192,6 +192,16 @@ async def chat_import(
     ids = {k: str(v) for k, v in ids.items()}
     history = await _history(db, ids) if not dry_run else {}
     reviewed = review_batch([r for r, _ in batch], history)
+    # The imported groups are trusted sources: a price that is merely unusual is published (and tagged
+    # low-confidence) instead of queued for a human. Far-off prices stay out as "rejected", and so does
+    # a price with no mandi name, which would otherwise be shown as "Unknown".
+    for idx, (r, verdict) in enumerate(reviewed):
+        if verdict.status == "flagged":
+            if not r.market:
+                reviewed[idx] = (r, type(verdict)("rejected", "Mandi not named in the message", verdict.reference))
+            else:
+                r.notes.append("low_confidence")
+                reviewed[idx] = (r, type(verdict)("auto_validated", f"Trusted group, published: {verdict.reason}", verdict.reference))
 
     seen: set[tuple] = set()
     docs = []
