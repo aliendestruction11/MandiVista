@@ -21,6 +21,7 @@ from app.services.pipeline import (
     collapse_khoj,
     parse_chat_export,
     parse_khoj_message,
+    khoj_variants,
     parse_ncdex_message,
     parse_message_text,
     review_batch,
@@ -129,6 +130,7 @@ async def chat_import(
                "first_date": None, "last_date": None, "groups": []}
     batch: list[tuple[PriceRecord, dict]] = []  # (record, provenance)
     futures: dict[tuple, dict] = {}
+    khoj_all: list = []
     raws: dict[str, dict] = {}
 
     for upload in files:
@@ -155,7 +157,9 @@ async def chat_import(
                 for fq in parse_ncdex_message(m.text, m.ts.date()):
                     futures[(fq["commodity_slug"], fq["contract"], fq["observed_on"])] = fq
                 if "Market Rate Update" in m.text:
-                    recs = collapse_khoj(parse_khoj_message(m.text, m.ts.date()))
+                    parsed = parse_khoj_message(m.text, m.ts.date())
+                    khoj_all.extend(parsed)
+                    recs = collapse_khoj(parsed)
                 else:
                     recs = parse_message_text(m.text, m.ts.date(), default_market)
                 if not recs:
@@ -165,6 +169,14 @@ async def chat_import(
                 raws[digest] = {"source_id": source_id, "ts": m.ts, "text": m.text, "sender": m.sender}
                 for r in recs:
                     batch.append((r, {"digest": digest, "source_id": source_id, "group": gname}))
+
+    if khoj_all and not dry_run:
+        have_v = {(d["commodity_slug"], d["market_name"], d["observed_on"], d["variant"]) for d in
+                  await db.price_variants.find({}, {"commodity_slug": 1, "market_name": 1, "observed_on": 1, "variant": 1}).to_list(900000)}
+        fresh_v = [v for v in khoj_variants(khoj_all) if (v["commodity_slug"], v["market_name"], v["observed_on"], v["variant"]) not in have_v]
+        for i in range(0, len(fresh_v), 2000):
+            await db.price_variants.insert_many(fresh_v[i:i + 2000])
+        summary["variants"] = len(fresh_v)
 
     if futures and not dry_run:
         have = {(d["commodity_slug"], d["contract"], d["observed_on"]) for d in

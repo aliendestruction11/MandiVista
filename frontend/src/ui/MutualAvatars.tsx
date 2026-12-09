@@ -1,17 +1,16 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/src/ui/Text";
+import { DoodleAvatar } from "@/src/ui/DoodleAvatar";
 
 import { useScaledStyles } from "@/src/theme/scale";
 import { colors, radius, type } from "@/src/theme/tokens";
 
-const TINTS = [colors.brandTint, colors.goldTint, "#E6EEF8", "#F0E8F6"];
-const INKS = [colors.brand, colors.goldInk, "#2557C8", "#6B3FA0"];
 
 /**
  * Stacked circles for mutual contacts.
  *
- * Initials, never faces: matching is done on SHA-256 hashes of phone numbers and
+ * Doodle people, never faces: matching is done on SHA-256 hashes of phone numbers and
  * the people counted are not MandiVista users, so no photograph of them exists.
  */
 export function MutualAvatars({
@@ -41,15 +40,12 @@ export function MutualAvatars({
               width: size,
               height: size,
               borderRadius: size / 2,
-              backgroundColor: TINTS[index % TINTS.length],
               marginLeft: index === 0 ? 0 : -size / 4,
               zIndex: shown.length - index,
             },
           ]}
         >
-          <Text style={[styles.initials, { color: INKS[index % INKS.length], fontSize: size * 0.36 }]}>
-            {value || "•"}
-          </Text>
+          <DoodleAvatar seed={value || `p${index}`} size={size - 3} />
         </View>
       ))}
       {overflow > 0 ? (

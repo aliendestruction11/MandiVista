@@ -124,3 +124,11 @@ def test_ncdex_close():
     assert [(r["commodity_slug"], r["contract"], r["close"], r["change"]) for r in rows] == [
         ("coriander-seed", "DEC 2026", 14794.0, -616.0),
         ("coriander-seed", "APR 2027", 13350.0, -106.0)]
+
+
+def test_khoj_variant_labels():
+    from app.services.pipeline import khoj_variant
+    assert khoj_variant("• Mung Talai Red: *10350*") == "Moong Talai Red"
+    assert khoj_variant("• Wheat, Rajasthan-line: *2900 ~ 2910*") == "Wheat Rajasthan Line"
+    assert khoj_variant("• Soybean, Plus Gst, Kirti Group: *7830*") is None
+    assert khoj_variant("• Gram Flour Besan Balay Balay: *3300*") is None

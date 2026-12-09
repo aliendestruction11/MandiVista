@@ -14,6 +14,7 @@ import { placeName } from "@/src/utils/places";
 import { ScalePage, useScaledStyles } from "@/src/theme/scale";
 import { colors, control, fonts, radius, shadow, spacing, type } from "@/src/theme/tokens";
 import { BusinessTile, TILE_WIDTH, type Business } from "@/src/ui/BusinessCard";
+import { DoodleAvatar } from "@/src/ui/DoodleAvatar";
 import { MutualAvatars } from "@/src/ui/MutualAvatars";
 import { AppHeader } from "@/src/components/AppHeader";
 
@@ -377,9 +378,7 @@ function BusinessProfileScreen() {
             </Text>
             {(mutualOpen?.items ?? []).map((item, i) => (
               <View key={i} testID={`mutual-row-${i}`} style={styles.sheetRow}>
-                <View style={styles.sheetAvatar}>
-                  <Text style={styles.sheetInitials}>{item.initials ?? "•"}</Text>
-                </View>
+                <DoodleAvatar seed={item.initials ?? `p${i}`} size={40} />
                 {mutualOpen?.identities_visible && item.name ? (
                   <Text style={styles.sheetName}>{item.name}</Text>
                 ) : (

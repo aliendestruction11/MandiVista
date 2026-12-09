@@ -51,6 +51,7 @@ type Mandi = {
   yesterday_price: number | null;
   change_pct: number | null;
   arrivals: number | null;
+  grades?: { grade: string; price: number; change_pct: number | null }[];
 };
 
 type MarketPayload = {
@@ -185,6 +186,7 @@ function CommodityDetailScreen() {
   const [analysis, setAnalysis] = useState<AnalysisPayload | null>(null);
   const [guide, setGuide] = useState<GuidePayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [openGrades, setOpenGrades] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   const loadMarket = useCallback(async () => {
@@ -422,6 +424,36 @@ function CommodityDetailScreen() {
                         </Text>
                       </View>
                     </View>
+                    {mandi.grades && mandi.grades.length > 1 ? (
+                      <>
+                        <Pressable
+                          testID={`grades-toggle-${mandi.market_name}`}
+                          accessibilityRole="button"
+                          onPress={() => setOpenGrades(openGrades === mandi.market_name ? null : mandi.market_name)}
+                          style={styles.gradeToggle}
+                        >
+                          <Text style={styles.gradeToggleText}>
+                            {openGrades === mandi.market_name ? "Hide" : "See"} {mandi.grades.length} grades
+                          </Text>
+                          <Ionicons name={openGrades === mandi.market_name ? "chevron-up" : "chevron-down"} size={14} color={colors.brand} />
+                        </Pressable>
+                        {openGrades === mandi.market_name
+                          ? mandi.grades.map((g) => {
+                              const gUp = (g.change_pct ?? 0) > 0;
+                              const gDown = (g.change_pct ?? 0) < 0;
+                              return (
+                                <View key={g.grade} testID={`grade-${g.grade}`} style={styles.gRow}>
+                                  <Text style={styles.gName} numberOfLines={1}>{g.grade}</Text>
+                                  <Text style={[styles.gChg, { color: gUp ? colors.upInk : gDown ? colors.downInk : colors.textMuted }]}>
+                                    {g.change_pct === null ? "" : `${gUp ? "+" : gDown ? "−" : ""}${Math.abs(g.change_pct).toFixed(1)}%`}
+                                  </Text>
+                                  <Text style={styles.gPrice}>{money(g.price, unit, already)}</Text>
+                                </View>
+                              );
+                            })
+                          : null}
+                      </>
+                    ) : null}
                   </View>
                 );
               })}
@@ -999,6 +1031,12 @@ function BrokerageBanner({
 
 const baseStyles = StyleSheet.create({
   backButton: { width: 32, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -4 },
+  gradeToggle: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingVertical: 2 },
+  gradeToggleText: { ...type.caption, fontFamily: fonts.semibold, color: colors.brand },
+  gRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5, paddingLeft: 21, borderTopWidth: 1, borderTopColor: colors.divider },
+  gName: { ...type.caption, color: colors.text, flex: 1 },
+  gChg: { ...type.caption, fontFamily: fonts.semibold, minWidth: 46, textAlign: "right" },
+  gPrice: { ...type.caption, fontFamily: fonts.semibold, color: colors.text, minWidth: 70, textAlign: "right" },
   mrow: { paddingVertical: 9, gap: 6, borderTopWidth: 1, borderTopColor: colors.divider },
   mtop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   mbottom: { flexDirection: "row", alignItems: "center", gap: 8 },

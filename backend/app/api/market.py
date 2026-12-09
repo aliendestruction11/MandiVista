@@ -167,6 +167,28 @@ async def commodity_market(
     coverage = {name: len({d.get("observed_on") for d in rows}) for name, rows in by_market.items()}
     mandis.sort(key=lambda m: (m["market_name"] != bench, -coverage.get(m["market_name"], 0)))
     mandis = mandis[:4]
+    # Grade-level quotes (Khoj lists them regularly for dals, wheat, chana...): newest day's most
+    # regularly quoted variants per mandi, so a row can expand to show them.
+    for m in mandis:
+        vrows = await db.price_variants.find(
+            {"commodity_slug": commodity.get("slug"), "market_name": m["market_name"]}
+        ).sort("observed_on", -1).to_list(2500)
+        if not vrows:
+            continue
+        latest = vrows[0]["observed_on"]
+        freq: dict[str, int] = {}
+        for v in vrows:
+            freq[v["variant"]] = freq.get(v["variant"], 0) + 1
+        todays = [v for v in vrows if v["observed_on"] == latest]
+        todays.sort(key=lambda v: -freq[v["variant"]])
+        grades = []
+        for v in todays[:6]:
+            prev = next((p for p in vrows if p["variant"] == v["variant"] and p["observed_on"] < latest), None)
+            chg = round((v["modal_price"] - prev["modal_price"]) / prev["modal_price"] * 100, 2) if prev and prev["modal_price"] else None
+            grades.append({"grade": v["variant"], "price": v["modal_price"], "min_price": v["min_price"],
+                           "max_price": v["max_price"], "change_pct": chg})
+        if len(grades) >= 2 and latest == m.get("observed_on"):
+            m["grades"] = sorted(grades, key=lambda g: -g["price"])
 
     # Stats describe the SELECTED period, which is what the screen labels them with.
     period_prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]

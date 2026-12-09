@@ -515,14 +515,68 @@ def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
             pk = re.search(r"(\d+(?:\.\d+)?)\s*(?:kg|ltr|litre|l)\b", l, re.I)
             qty = float(pk.group(1)) if pk else (1.0 if modal < 400 else 10.0)
             factor = 100.0 / qty if qty else 1.0
-        elif re.search(r"\b10\s*kg\b", l, re.I):
+        elif re.search(r"\b10\s*kg\b", l, re.I) and modal < 3000:
             factor = 10.0
-        elif re.search(r"\b1\s*kg\b|per kg|/kg", l, re.I):
-            factor = 100.0
+        elif re.search(r"\b1\s*kg\b|per kg|/kg", l, re.I) and modal < 1500:
+            factor = 100.0   # a quintal price is never this low; "rebate per kg" lines are not per-kg quotes
         grade = l.lstrip("• ").split(":*")[0].split(",")[0].strip()[:60] or None
         packed = bool(re.search(r"\btin\b|\bltr\b|litre|pouch|retail", l, re.I))
         out.append(PriceRecord(slug, market, None, grade, lo * factor, (hi or lo) * factor, round(modal * factor, 2),
                                None, on.isoformat(), l[:300], notes=["khoj"] + (["packed"] if packed else [])))
+    return out
+
+
+_VARIANT_CUT = re.compile(
+    r"\s*[,:(]?\s*\b(mandi rate|bilty rate|motor rate|payment|delivery|del\b|condition|conditions|plus gst|\+gst|gst\b|"
+    r"moisture|w to w|war to war|w2w|wxw|trade|rebate|net weight|advance|cd\b|sand|quality|period|seed rate)\b.*$", re.I)
+_VARIANT_BAD = re.compile(r"\b(group|days?|kirti|kisanmitra|kisan mitra|adm|arihant|dhanraj|include|10-2)\b|flour|besan|ncdex|futures|\d\s*%|\d{2,}\s*kg|\bpp bag\b|\bdal\b.*\bmill\b", re.I)
+
+
+def khoj_variant(text: str) -> Optional[str]:
+    """Short grade/line label from a Khoj bullet ('Mung Talai Red', 'Chana Rajasthan Line'), or None if it is
+    really a buyer/terms line. Buyer names and payment terms are cut off; what is left must be short."""
+    t = text.lstrip("• ").split(":*")[0]
+    t = re.sub(r"\*", "", t)
+    t = re.sub(r"\s*:.*$", "", t)                       # a price that leaked into the label
+    t = re.sub(r"[^\w\s/()&.,-]", " ", t, flags=re.UNICODE)  # emoji, +, stars
+    t = _VARIANT_CUT.sub("", t).strip(" ,:-")
+    t = re.sub(r"\s*,\s*", " ", t)
+    t = re.sub(r"\s+", " ", t)
+    if not t or t.split()[-1].lower() in {"seed", "bean", "soyabean"} or len(t) > 38 or len(t.split()) < 2 or _VARIANT_BAD.search(t):
+        return None
+    t = t.title().replace("-", " ")
+    for a, b in ((r"\bGehu\b", "Wheat"), (r"\bMadhya Pradesh\b|\bMp\b|\bM\.P\b", "MP"), (r"\bUttar Pradesh\b|\bUp\b", "UP"),
+                 (r"\bRaj\b", "Rajasthan"), (r"\bNaya\b", "New"), (r"\bJaipur\b", ""), (r"\bMung\b", "Moong"),
+                 (r"\bToor\b", "Tur"), (r"\bSarso\b", "Mustard"), (r"\bSoya\b", "Soy"), (r"\bQm\b", "QM")):
+        t = re.sub(a, b, t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+# Soybean/oilseed lines are quoted per buyer (plant), not per grade.
+VARIANT_SKIP = {"soybean", "mustard", "groundnut", "sunflower"}
+
+
+def khoj_variants(records: list[PriceRecord], min_days: int = 20) -> list[dict]:
+    """Grade-level quotes: one row per commodity/mandi/day/variant, keeping only variants Khoj quotes
+    regularly (min_days distinct days), so one-off lines and buyer names never reach the app."""
+    cell: dict[tuple, list[PriceRecord]] = {}
+    for r in records:
+        if "khoj" not in r.notes or "packed" in r.notes or r.commodity_slug in VARIANT_SKIP:
+            continue
+        label = khoj_variant(r.source_text)
+        if label:
+            cell.setdefault((r.commodity_slug, r.market, r.observed_on, label), []).append(r)
+    days: dict[tuple, set] = {}
+    for (slug, mk, d, label) in cell:
+        days.setdefault((slug, mk, label), set()).add(d)
+    out = []
+    for (slug, mk, d, label), rs in cell.items():
+        if len(days[(slug, mk, label)]) < min_days:
+            continue
+        out.append({"commodity_slug": slug, "market_name": mk, "observed_on": d, "variant": label,
+                    "modal_price": _median([x.modal_price for x in rs]),
+                    "min_price": min(x.min_price or x.modal_price for x in rs),
+                    "max_price": max(x.max_price or x.modal_price for x in rs)})
     return out
 
 
