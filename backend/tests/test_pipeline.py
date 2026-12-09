@@ -132,3 +132,14 @@ def test_khoj_variant_labels():
     assert khoj_variant("• Wheat, Rajasthan-line: *2900 ~ 2910*") == "Wheat Rajasthan Line"
     assert khoj_variant("• Soybean, Plus Gst, Kirti Group: *7830*") is None
     assert khoj_variant("• Gram Flour Besan Balay Balay: *3300*") is None
+
+
+def test_clean_market_names():
+    from app.services.pipeline import clean_market
+    assert clean_market("Ganj Basoda", "chana") == "Ganjbasoda"
+    assert clean_market("Madhya Pradesh", "chana") is None
+    assert clean_market("Sep 2026", "chana") is None
+    assert clean_market("Neemuch Line Plant", "soybean") is None
+    assert clean_market("Sneha Foods", "chana") is None
+    assert clean_market("Sneha Foods", "soybean-oil") == "Sneha Foods"
+    assert clean_market("Kandla Port", "palm-oil") == "Kandla"

@@ -504,6 +504,41 @@ _KHOJ_SKIP = re.compile(r"cbot|support|resistance|nymex|bursa|dalian|future|\bfo
 _KHOJ_NOT_MARKET = re.compile(r"^(rs\.?|us\b|usd|cents|inr|₹|\$|cny|myr|ncdex|mandi rate)|/", re.I)
 
 
+_STATES = {"madhya pradesh", "rajasthan", "maharashtra", "gujarat", "karnataka", "punjab", "haryana", "uttar pradesh",
+           "andhra pradesh", "telangana", "tamil nadu", "bihar", "west bengal", "odisha", "chhattisgarh", "kerala",
+           "assam", "jharkhand", "india", "uttarakhand", "himachal pradesh", "delhi ncr"}
+# Not a place: dates, payment terms, rate/plant labels, ports.
+_NOT_A_PLACE = re.compile(
+    r"\d|\(|\)|&|\b(fob|cif|port|rate|rates|plant|line|days?|payment|delivery|quality|prices?|mill|cd|"
+    r"jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|"
+    r"september|october|november|december)\b", re.I)
+# A business, not a mandi. Only meaningful as a "market" for oils and oilmeals, which are quoted by plant.
+_COMPANY = re.compile(
+    r"\b(pvt|ltd|limited|private|foods?|feeds?|agro|agri|trading|traders?|corporation|corp|company|proteins?|group|"
+    r"industr(y|ies)|starch|refinery|oils?|chemicals?|enterprises?|canvassing|agent|solution|exports?|mills?|tech|"
+    r"sugar|solvex|extractions?|biotech|ethanol|canvass\w*|commodity|fpo|cfr|loading|claim|moister|edible|ambuja)\b", re.I)
+
+
+_MARKET_ALIASES = {"ganj basoda": "Ganjbasoda", "shri ganganagar": "Sri Ganganagar", "sri ganganagar": "Sri Ganganagar",
+                   "chh sambhajinagar": "Chhatrapati Sambhajinagar", "dohad": "Dahod", "dhulia": "Dhule",
+                   "bangalore": "Bengaluru", "bareli": "Bareilly", "gujrat ambuja": "Gujrat Ambuja"}
+
+
+def clean_market(name: str, slug: Optional[str]) -> Optional[str]:
+    """A real mandi/city name, or None. Khoj also files states, dates, payment terms and company names
+    under the same 📍 marker; those are not markets (companies are kept only for plant-quoted oils/meals)."""
+    n = re.sub(r"\s+", " ", name).strip(" .,-")
+    n = re.sub(r"\s+(port|mandi)$", "", n, flags=re.I) if n.lower().endswith((" port", " mandi")) and len(n.split()) == 2 else n
+    if not n or n.lower() in _STATES or _NOT_A_PLACE.search(n):
+        return None
+    plant_quoted = bool(slug) and (slug.endswith("-oil") or slug.endswith("-doc") or slug == "coconut-oil")
+    if _COMPANY.search(n) and not plant_quoted:
+        return None
+    if len(n.split()) > 3 or len(n) > 30:
+        return None
+    return _MARKET_ALIASES.get(n.lower(), n)
+
+
 def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
     """Parse one Khoj 'Market Rate Update' post.
 
@@ -523,7 +558,7 @@ def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
             continue
         if l.startswith("📍"):
             name = l.strip("📍* ").strip()
-            market = None if _KHOJ_NOT_MARKET.search(name) else name
+            market = None if _KHOJ_NOT_MARKET.search(name) else clean_market(name, slug)
             continue
         if not l.startswith("•") or not slug or not market or _KHOJ_SKIP.search(l):
             continue
