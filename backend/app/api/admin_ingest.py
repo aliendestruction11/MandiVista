@@ -3,7 +3,7 @@
 import hashlib
 import io
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -117,6 +117,7 @@ async def chat_import(
     default_market: Optional[str] = Form(default=None),
     dry_run: bool = Form(default=False),
     replace_sample: bool = Form(default=True),
+    full: bool = Form(default=False),
     admin=Depends(require_super_admin),
 ):
     """Import WhatsApp 'Export chat' files (.txt or .zip) as dated price history.
@@ -131,6 +132,7 @@ async def chat_import(
     batch: list[tuple[PriceRecord, dict]] = []  # (record, provenance)
     futures: dict[tuple, dict] = {}
     khoj_all: list = []
+    touched: list = []  # (source _id, newest message time) updated after a real import
     raws: dict[str, dict] = {}
 
     for upload in files:
@@ -151,6 +153,17 @@ async def chat_import(
             messages = parse_chat_export(text)
             if not messages:
                 raise HTTPException(status_code=422, detail=f"No WhatsApp messages found in {fname}. Use 'Export chat → Without media'.")
+            newest = max(m.ts for m in messages)
+            seen_up_to = source.get("last_message_at") if source else None
+            if seen_up_to and not full:
+                # An export always carries the whole chat. Only look at what arrived since the last
+                # import (two days of overlap for safety; duplicates are skipped anyway), so a
+                # twice-a-day upload takes seconds, not minutes.
+                before = len(messages)
+                messages = [m for m in messages if m.ts >= seen_up_to - timedelta(days=2)]
+                summary["skipped_old"] = summary.get("skipped_old", 0) + before - len(messages)
+            if source and not dry_run:
+                touched.append((source["_id"], newest))
             summary["groups"].append({"name": gname, "messages": len(messages)})
             for m in messages:
                 summary["messages"] += 1
@@ -271,11 +284,33 @@ async def chat_import(
                     {"source_id": str(agmark["_id"]), "commodity_id": {"$in": list(ids.values())}}
                 )
                 summary["sample_rows_removed"] = res.deleted_count
+        now = datetime.now(timezone.utc)
+        for sid, newest in touched:
+            await db.market_sources.update_one(
+                {"_id": sid}, {"$set": {"last_import_at": now}, "$max": {"last_message_at": newest}})
         await _audit(db, admin.id, "chat_import", "pipeline", None,
                      {k: summary[k] for k in ("files", "messages", "observations", "auto_validated", "flagged", "rejected")})
     summary["dry_run"] = dry_run
     summary["unknown_market_rows"] = summary["markets"].get("—", 0)
     return summary
+
+
+@router.get("/import/status")
+async def import_status(admin=Depends(require_admin)):
+    """When each group was last imported, so the owner knows which ones are due."""
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    rows = []
+    async for src in db.market_sources.find({"source_type": "whatsapp_report"}):
+        last = src.get("last_import_at")
+        if last and last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+        hours = round((now - last).total_seconds() / 3600, 1) if last else None
+        rows.append({"id": str(src["_id"]), "name": src["name"], "last_import_at": last,
+                     "last_message_at": src.get("last_message_at"), "hours_ago": hours,
+                     "due": hours is None or hours >= 8})
+    rows.sort(key=lambda r: (not r["due"], r["name"]))
+    return {"groups": rows}
 
 
 @router.post("/review/auto")

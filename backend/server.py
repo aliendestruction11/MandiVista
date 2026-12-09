@@ -5,6 +5,7 @@ the AI engine and the WhatsApp ingestion module can be swapped or extended
 without touching the app surface (PRD §1, §82).
 """
 
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -55,6 +56,20 @@ logging.basicConfig(
 logger = logging.getLogger("mandivista")
 
 
+async def _sea_daily():
+    """Fetch SEA's weekly export prices once a day (the PDF changes weekly; re-saving is harmless)."""
+    from app.services import sea
+
+    while True:
+        try:
+            await sea.refresh(get_db())
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # the source being down must never take the API with it
+            logger.warning("SEA refresh failed: %s", exc)
+        await asyncio.sleep(24 * 3600)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await ensure_indexes()
@@ -65,7 +80,9 @@ async def lifespan(_app: FastAPI):
     logger.info(
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
     )
+    sea_task = asyncio.create_task(_sea_daily())
     yield
+    sea_task.cancel()
     close_client()
 
 
