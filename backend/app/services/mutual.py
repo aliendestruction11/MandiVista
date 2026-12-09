@@ -49,6 +49,14 @@ async def mutual_for_business(
     return {"count": len(hashes), "hashes": hashes}
 
 
+def initials_of(name: str | None) -> str:
+    """'Rajesh Kumar' -> 'RK'. Initials only: no face exists for a phonebook contact."""
+    words = [w for w in (name or "").replace(".", " ").split() if w[:1].isalnum()]
+    if not words:
+        return "•"
+    return (words[0][0] + (words[1][0] if len(words) > 1 else "")).upper()
+
+
 async def mutual_names(
     db: AsyncIOMotorDatabase, user_id: str, business_id: str, limit: int = 50
 ) -> list[dict]:

@@ -28,6 +28,7 @@ export type Business = {
   trusted_by_mandivista: boolean;
   featured: boolean;
   mutual_contacts: number;
+  mutual_initials?: string[];
   commodities: BusinessCommodity[];
 };
 
@@ -93,16 +94,15 @@ export function BusinessCard({
             </View>
           ))}
         </View>
+        {business.mutual_contacts > 0 ? (
+          <View style={styles.mutualInline}>
+            <MutualAvatars count={business.mutual_contacts} initials={business.mutual_initials} size={19} />
+            <Text style={styles.mutualText} numberOfLines={1}>
+              {business.mutual_contacts} {mutualLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
-
-      {business.mutual_contacts > 0 ? (
-        <View style={styles.mutualCol}>
-          <Text style={styles.mutualText} numberOfLines={2}>
-            {business.mutual_contacts} {mutualLabel}
-          </Text>
-          <MutualAvatars count={business.mutual_contacts} size={19} />
-        </View>
-      ) : null}
 
       <Feather name="chevron-right" size={16} color={colors.text} />
     </Pressable>
@@ -175,7 +175,7 @@ export function BusinessTile({
       </View>
       {business.mutual_contacts > 0 ? (
         <View style={styles.tileFoot}>
-          <MutualAvatars count={business.mutual_contacts} size={19} />
+          <MutualAvatars count={business.mutual_contacts} initials={business.mutual_initials} size={19} />
           <Text style={styles.mutualText} numberOfLines={1}>
             {business.mutual_contacts} {mutualLabel}
           </Text>
@@ -225,16 +225,7 @@ const baseStyles = StyleSheet.create({
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
   tag: { backgroundColor: "#E8F6E8", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
   tagText: { ...type.tiny, fontFamily: fonts.medium, fontSize: 10, lineHeight: 14, color: colors.upInk },
-  // Right-hand column: hairline divider, mutual count over the avatar stack.
-  mutualCol: {
-    width: 84,
-    alignSelf: "stretch",
-    justifyContent: "center",
-    gap: 5,
-    paddingLeft: 8,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.divider,
-  },
+  mutualInline: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 5 },
   tile: { width: TILE_WIDTH, padding: 10, gap: 7 },
   tileTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   tileFoot: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 7, borderTopWidth: 1, borderTopColor: colors.divider },

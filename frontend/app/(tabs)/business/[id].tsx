@@ -1,7 +1,7 @@
 import { Feather } from "@/src/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -46,8 +46,8 @@ type Payload = {
   contacts_visible: boolean;
   commodities: { id: string; slug: string; name: string; name_hi: string | null; photo_url: string | null }[];
   contacts: Contact[];
-  mutual_contacts: { count: number; identities_visible: boolean; items: { name: string | null }[] };
-  contact_mutuals?: { count: number; identities_visible: boolean; items: { name: string | null }[] }[];
+  mutual_contacts: { count: number; identities_visible: boolean; items: { name?: string | null; initials?: string; source?: string }[] };
+  contact_mutuals?: { count: number; identities_visible: boolean; items: { name?: string | null; initials?: string; source?: string }[] }[];
   related: Business[];
   saved: boolean;
   contact_access: { plan: string; remaining_today: number | null; unlimited: boolean };
@@ -64,6 +64,7 @@ function BusinessProfileScreen() {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [mutualOpen, setMutualOpen] = useState<Payload["mutual_contacts"] | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -256,7 +257,13 @@ function BusinessProfileScreen() {
                   ) : null}
                 </View>
 
-                <View testID={`business-mutual-${index}`} style={styles.mutualStrip}>
+                <Pressable
+                  testID={`business-mutual-${index}`}
+                  accessibilityRole="button"
+                  disabled={!mutual || mutual.count === 0}
+                  onPress={() => setMutualOpen(mutual)}
+                  style={styles.mutualStrip}
+                >
                   <Feather name="users" size={14} color={colors.upInk} />
                   <Text style={styles.mutualStripText} numberOfLines={1}>
                     {mutual && mutual.count > 0
@@ -266,13 +273,12 @@ function BusinessProfileScreen() {
                   {mutual && mutual.count > 0 ? (
                     <MutualAvatars
                       count={mutual.count}
-                      initials={mutual.items
-                        .map((item) => (item.name ?? "").slice(0, 2).toUpperCase())
-                        .filter(Boolean)}
+                      initials={mutual.items.map((item) => item.initials ?? "").filter(Boolean)}
                       size={22}
                     />
                   ) : null}
-                </View>
+                  {mutual && mutual.count > 0 ? <Feather name="chevron-right" size={15} color={colors.upInk} /> : null}
+                </Pressable>
               </View>
             );
           })}
@@ -362,6 +368,38 @@ function BusinessProfileScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <Modal transparent animationType="slide" visible={!!mutualOpen} onRequestClose={() => setMutualOpen(null)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setMutualOpen(null)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.cardTitle}>{t("bp.mutualTitle")}</Text>
+            <Text style={styles.mutualLabel}>
+              {mutualOpen?.count ?? 0} {t("connect.mutualConnections")} · from your phone contacts
+            </Text>
+            {(mutualOpen?.items ?? []).map((item, i) => (
+              <View key={i} testID={`mutual-row-${i}`} style={styles.sheetRow}>
+                <View style={styles.sheetAvatar}>
+                  <Text style={styles.sheetInitials}>{item.initials ?? "•"}</Text>
+                </View>
+                {mutualOpen?.identities_visible && item.name ? (
+                  <Text style={styles.sheetName}>{item.name}</Text>
+                ) : (
+                  <View style={styles.sheetLocked}>
+                    <Feather name="lock" size={12} color={colors.gold} />
+                    <Text style={styles.sheetLockedText}>Name hidden</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+            {mutualOpen && !mutualOpen.identities_visible ? (
+              <AppButton
+                testID="mutual-sheet-upgrade"
+                label="Upgrade to Pro to see names"
+                onPress={() => { setMutualOpen(null); router.push("/settings/plans"); }}
+              />
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -476,6 +514,14 @@ const baseStyles = StyleSheet.create({
   contactActions: { flexDirection: "row", gap: 8 },
   mutualStrip: { flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#EAF3EA", borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
   mutualStripText: { ...type.caption, fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.upInk, flex: 1 },
+  sheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: colors.surfaceCard, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, gap: 10, maxHeight: "70%" },
+  sheetRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.divider },
+  sheetAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.brandTint, alignItems: "center", justifyContent: "center" },
+  sheetInitials: { ...type.caption, fontFamily: fonts.semibold, color: colors.brand },
+  sheetName: { ...type.body, flex: 1 },
+  sheetLocked: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  sheetLockedText: { ...type.caption, color: colors.textMuted },
   mutualHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   mutualEmpty: { ...type.caption, color: colors.textMuted },
   mutualLabel: { ...type.caption, color: colors.textMuted },

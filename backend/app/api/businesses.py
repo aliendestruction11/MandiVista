@@ -18,7 +18,7 @@ from app.services.directory import (
     mutual_count,
     relevance_score,
 )
-from app.services.mutual import my_contact_map, mutual_names, mutual_with_user
+from app.services.mutual import initials_of, my_contact_map, mutual_names, mutual_with_user
 from app.services.entitlements import (
     FEATURES,
     effective_plan,
@@ -45,8 +45,13 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
 
     mutual_total = await mutual_count(db, user.id, business_id)
     mutual_items: list[dict[str, Any]] = []
-    if identities_visible and mutual_total:
-        mutual_items = await mutual_names(db, user.id, business_id)
+    if mutual_total:
+        # Everyone sees initials (they hint, not identify); full names are a Pro feature.
+        for item in await mutual_names(db, user.id, business_id):
+            mutual_items.append(
+                {"initials": initials_of(item["name"]),
+                 **({"name": item["name"], "source": item["source"]} if identities_visible else {})}
+            )
 
     contacts = await db.business_contacts.find(
         {"business_id": business_id, "status": "active"}

@@ -83,6 +83,7 @@ async def card(
         "featured": doc.get("featured", False),
         "commodities": await commodity_names(db, business_id),
         "mutual_contacts": await mutual_count(db, user_id, business_id) if with_mutual else 0,
+        "mutual_initials": await _mutual_initials(db, user_id, business_id) if with_mutual else [],
     }
 
 
@@ -99,3 +100,8 @@ def relevance_score(
     if doc.get("trusted_by_mandivista"):
         score += 2
     return score
+
+
+async def _mutual_initials(db, user_id: str, business_id: str) -> list[str]:
+    from app.services.mutual import initials_of, mutual_names
+    return [initials_of(i["name"]) for i in (await mutual_names(db, user_id, business_id, limit=3))]
