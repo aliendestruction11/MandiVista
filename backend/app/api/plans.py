@@ -18,6 +18,8 @@ from app.services.entitlements import (
     start_pro_trial,
 )
 from app.services.integrations import get_active_config
+from app.services.pricing import get_pricing, quote
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -41,7 +43,7 @@ PLAN_CATALOGUE = [
         "key": "pro",
         "name": "MandiVista Pro",
         "tagline": "Everything available here",
-        "monthly": PLAN_PRICING["pro"]["monthly"],
+        "monthly": PLAN_PRICING["pro"]["monthly"],  # overwritten from the database in list_plans
         "yearly": PLAN_PRICING["pro"]["yearly"],
         "features": [
             "Full contact details for every business",
@@ -64,7 +66,15 @@ async def list_plans(user: User = Depends(get_current_user)):
     sub = await get_or_create_subscription(db, user.id)
     ent = entitlements(sub)
     payments_enabled = bool(await get_active_config(db, "razorpay"))
+    pricing = await get_pricing(db)
+    quotes = {c: await quote(db, c) for c in ("monthly", "yearly")}
+    catalogue = [
+        {**p, "monthly": pricing["monthly"], "yearly": pricing["yearly"],
+         "offer_monthly": quotes["monthly"], "offer_yearly": quotes["yearly"]} if p["key"] == "pro" else p
+        for p in PLAN_CATALOGUE
+    ]
     return {
+        "trial_days": pricing["trial_days"],
         "current_plan": effective_plan(sub),
         "declared_plan": sub.plan,
         "billing_cycle": sub.billing_cycle,
@@ -73,7 +83,7 @@ async def list_plans(user: User = Depends(get_current_user)):
         "trial_expiry": sub.trial_expiry,
         "expiry_date": sub.expiry_date,
         "auto_renew": sub.auto_renew,
-        "plans": PLAN_CATALOGUE,
+        "plans": catalogue,
         "trial_available": sub.trial_status == "eligible",
         "payments_enabled": payments_enabled,
         "payments_note": (
@@ -104,3 +114,16 @@ async def upgrade(user: User = Depends(get_current_user)):
             "can be purchased in-app."
         ),
     )
+
+
+class QuoteIn(BaseModel):
+    cycle: str
+    code: str | None = None
+
+
+@router.post("/quote")
+async def price_quote(payload: QuoteIn, user: User = Depends(get_current_user)):
+    """Price after any offer or the typed coupon code. The server is the only place this is worked out."""
+    if payload.cycle not in ("monthly", "yearly"):
+        raise HTTPException(status_code=422, detail="Unknown billing cycle")
+    return await quote(get_db(), payload.cycle, payload.code)

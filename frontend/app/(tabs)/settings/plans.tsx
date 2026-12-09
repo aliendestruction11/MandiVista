@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
@@ -18,6 +18,9 @@ export default function PlansScreen() {
   const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
+  const [code, setCode] = useState("");
+  const [coupon, setCoupon] = useState<any>(null); // server quote for the typed code
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,7 +40,7 @@ export default function PlansScreen() {
     setWorking(true);
     try {
       await api("/plans/trial", { method: "POST", auth: true });
-      toast.show("Your 7-day Pro trial has started", "success");
+      toast.show(`Your ${data?.trial_days ?? 7}-day Pro trial has started`, "success");
       load();
     } catch (error: any) {
       toast.show(error?.message ?? t("common.error"), "error");
@@ -46,13 +49,33 @@ export default function PlansScreen() {
     }
   };
 
+  const applyCode = async () => {
+    setCouponError(null);
+    setCoupon(null);
+    if (!code.trim()) return;
+    try {
+      const q = await api<any>("/plans/quote", { method: "POST", auth: true, body: { cycle, code } });
+      if (q.error) setCouponError(q.error);
+      else setCoupon(q);
+    } catch (error: any) {
+      setCouponError(error?.message ?? t("common.error"));
+    }
+  };
+
+  // A code belongs to the cycle it was checked for; switching cycle asks again.
+  useEffect(() => {
+    setCoupon(null);
+    setCouponError(null);
+    if (code.trim()) applyCode();
+  }, [cycle]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const upgrade = async (planKey: string) => {
     setWorking(true);
     try {
       const order = await api<any>("/payments/subscribe", {
         method: "POST",
         auth: true,
-        body: { plan: planKey, cycle },
+        body: { plan: planKey, cycle, coupon: coupon ? code : null },
       });
       if (!order.checkout_url) throw new Error("Payment link unavailable");
 
@@ -134,7 +157,9 @@ export default function PlansScreen() {
 
           {data.plans.map((plan: any) => {
             const current = plan.key === data.current_plan;
-            const price = cycle === "monthly" ? plan.monthly : plan.yearly;
+            const list = cycle === "monthly" ? plan.monthly : plan.yearly;
+            const offer = plan.key === "pro" ? (coupon ?? (cycle === "monthly" ? plan.offer_monthly : plan.offer_yearly)) : null;
+            const price = offer && offer.final_price < list ? offer.final_price : list;
             return (
               <SettingsCard key={plan.key} testID={`plan-card-${plan.key}`}>
                 <View style={styles.planHead}>
@@ -156,6 +181,36 @@ export default function PlansScreen() {
                     </Text>
                   )}
                 </Text>
+                {price < list ? (
+                  <View testID="plan-offer" style={styles.offerRow}>
+                    <Text style={styles.offerWas}>₹{list.toLocaleString("en-IN")}</Text>
+                    <View style={styles.offerTag}>
+                      <Text style={styles.offerTagText}>
+                        {offer?.offer?.title ?? "Offer"} · save ₹{(list - price).toLocaleString("en-IN")}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+                {plan.key === "pro" && !current ? (
+                  <View style={styles.codeBlock}>
+                    <View style={styles.codeRow}>
+                      <TextInput
+                        testID="plan-coupon-input"
+                        value={code}
+                        onChangeText={(v) => { setCode(v.toUpperCase()); setCoupon(null); setCouponError(null); }}
+                        placeholder="Have a coupon code?"
+                        placeholderTextColor={colors.textMuted}
+                        autoCapitalize="characters"
+                        style={styles.codeInput}
+                      />
+                      <Pressable testID="plan-coupon-apply" accessibilityRole="button" onPress={applyCode} style={styles.codeApply}>
+                        <Text style={styles.codeApplyText}>Apply</Text>
+                      </Pressable>
+                    </View>
+                    {couponError ? <Text style={styles.codeError}>{couponError}</Text> : null}
+                    {coupon ? <Text style={styles.codeOk}>Code applied · you pay ₹{coupon.final_price.toLocaleString("en-IN")}</Text> : null}
+                  </View>
+                ) : null}
                 {plan.features.map((feature: string) => (
                   <View key={feature} style={styles.featureRow}>
                     <Feather name="check-circle" size={14} color={colors.brand} />
@@ -223,6 +278,17 @@ const styles = StyleSheet.create({
   planTagline: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   currentTag: { backgroundColor: colors.brand, borderRadius: radius.pill, paddingVertical: 3, paddingHorizontal: 9 },
   currentTagText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 14, color: colors.onBrand },
+  offerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  offerWas: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textDecorationLine: "line-through" },
+  offerTag: { backgroundColor: colors.goldTint, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
+  offerTagText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.goldInk },
+  codeBlock: { gap: 4 },
+  codeRow: { flexDirection: "row", gap: 8 },
+  codeInput: { flex: 1, minHeight: 40, borderWidth: 1, borderColor: colors.divider, borderRadius: radius.sm, paddingHorizontal: 10, fontFamily: fonts.medium, fontSize: 13, color: colors.text },
+  codeApply: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.brand, alignItems: "center", justifyContent: "center" },
+  codeApplyText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brand },
+  codeError: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.downInk },
+  codeOk: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.upInk },
   planPrice: { fontFamily: fonts.extrabold, fontSize: 24, lineHeight: 32, color: colors.text },
   planCycle: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   featureRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },

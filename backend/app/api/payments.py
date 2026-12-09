@@ -24,6 +24,7 @@ from app.core.db import get_db
 from app.models.entities import Notification, User
 from app.services.entitlements import PLAN_PRICING, get_or_create_subscription
 from app.services.integrations import get_active_config
+from app.services.pricing import quote
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +32,6 @@ router = APIRouter(prefix="/payments", tags=["payments"])
 
 RAZORPAY_API = "https://api.razorpay.com/v1"
 # Razorpay works in paise.
-AMOUNTS = {
-    ("pro", "monthly"): PLAN_PRICING["pro"]["monthly"] * 100,
-    ("pro", "yearly"): PLAN_PRICING["pro"]["yearly"] * 100,
-}
 CYCLE_DAYS = {"monthly": 31, "yearly": 366}
 
 
@@ -60,11 +57,10 @@ async def razorpay_request(method: str, path: str, config: dict[str, Any], **kwa
 
 
 # ---------------------------------------------------------------- plans
-async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str) -> str:
+async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str, amount: int) -> str:
     """Razorpay plans are created once per mode and reused."""
     mode = config.get("mode", "test")
-    amount = AMOUNTS[(plan, cycle)]
-    existing = await db.razorpay_plans.find_one({"mode": mode, "plan": plan, "cycle": cycle})
+    existing = await db.razorpay_plans.find_one({"mode": mode, "plan": plan, "cycle": cycle, "amount": amount})
     # Only reuse a cached plan that still carries the current price: when pricing
     # changes, a stale row would keep charging the old amount.
     if existing and existing.get("amount") == amount:
@@ -85,7 +81,7 @@ async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str) -> str:
         },
     )
     await db.razorpay_plans.update_one(
-        {"mode": mode, "plan": plan, "cycle": cycle},
+        {"mode": mode, "plan": plan, "cycle": cycle, "amount": amount},
         {"$set": {"razorpay_plan_id": created["id"], "amount": amount, "created_at": datetime.now(timezone.utc)}},
         upsert=True,
     )
@@ -95,6 +91,7 @@ async def ensure_plan(db, config: dict[str, Any], plan: str, cycle: str) -> str:
 class SubscribeIn(BaseModel):
     plan: Literal["pro"]
     cycle: Literal["monthly", "yearly"]
+    coupon: str | None = None
 
 
 @router.post("/subscribe")
@@ -102,7 +99,11 @@ async def subscribe(payload: SubscribeIn, user: User = Depends(get_current_user)
     """Create a Razorpay subscription and hand back its hosted checkout link."""
     db = get_db()
     config = await razorpay_credentials()
-    plan_id = await ensure_plan(db, config, payload.plan, payload.cycle)
+    priced = await quote(db, payload.cycle, payload.coupon)
+    if priced["error"]:
+        raise HTTPException(status_code=422, detail=priced["error"])
+    amount = priced["final_price"] * 100  # paise; worked out here, never taken from the app
+    plan_id = await ensure_plan(db, config, payload.plan, payload.cycle, amount)
 
     checkout_id = uuid.uuid4().hex
     created = await razorpay_request(
@@ -124,7 +125,8 @@ async def subscribe(payload: SubscribeIn, user: User = Depends(get_current_user)
             "user_id": user.id,
             "plan": payload.plan,
             "cycle": payload.cycle,
-            "amount": AMOUNTS[(payload.plan, payload.cycle)],
+            "amount": amount,
+            "offer_id": priced["offer"]["id"] if priced["offer"] else None,
             "mode": config.get("mode", "test"),
             "subscription_id": created["id"],
             "status": "created",
@@ -132,11 +134,14 @@ async def subscribe(payload: SubscribeIn, user: User = Depends(get_current_user)
             "created_at": datetime.now(timezone.utc),
         }
     )
+    if priced["offer"]:
+        from bson import ObjectId
+        await db.offers.update_one({"_id": ObjectId(priced["offer"]["id"])}, {"$inc": {"used": 1}})
     return {
         "checkout_id": checkout_id,
         "subscription_id": created["id"],
         "checkout_url": created.get("short_url"),
-        "amount": AMOUNTS[(payload.plan, payload.cycle)] / 100,
+        "amount": amount / 100,
         "mode": config.get("mode", "test"),
     }
 

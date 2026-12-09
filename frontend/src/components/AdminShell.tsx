@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { key: "reports", label: "Weekly Report", short: "Report", icon: "bar-chart-2", href: "/admin/reports" },
   { key: "commodities", label: "Commodity Photos", short: "Photos", icon: "image", href: "/admin/commodities" },
   { key: "varieties", label: "Variety Photos", short: "Varieties", icon: "camera", href: "/admin/varieties" },
+  { key: "pricing", label: "Plans & Pricing", short: "Pricing", icon: "tag", href: "/admin/pricing" },
   { key: "subscriptions", label: "Subscriptions", short: "Plans", icon: "credit-card", href: "/admin/subscriptions" },
   { key: "integrations", label: "Integrations", short: "Integrations", icon: "sliders", href: "/admin/integrations" },
   { key: "logs", label: "Logs & Activity", short: "Logs", icon: "list", href: "/admin/logs" },
