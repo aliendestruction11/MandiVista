@@ -48,3 +48,5 @@ photo takes precedence over the bundled one.
 | `urad-dal` | [உழுந்து 3.JPG](https://commons.wikimedia.org/wiki/File:%E0%AE%89%E0%AE%B4%E0%AF%81%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AF%81_3.JPG) | CC BY-SA 3.0 | AMALAN619 |
 | `wheat` | [Wheat close-up.JPG](https://commons.wikimedia.org/wiki/File:Wheat_close-up.JPG) | CC BY-SA 3.0 | User:Bluemoose |
 | `yellow-peas` | [Goya yellow split peas.jpg](https://commons.wikimedia.org/wiki/File:Goya_yellow_split_peas.jpg) | CC0 | Mx. Granger |
+
+> **Superseded:** the app now ships the v9 photo set. See `PHOTO_CREDITS_v9.csv` for current credits; the rows above are the earlier Wikimedia set.
