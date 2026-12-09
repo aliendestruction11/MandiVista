@@ -117,7 +117,7 @@ def top_markets(
     return out
 
 
-def pick_benchmark(docs: list[dict[str, Any]], reference_market: str | None, window_days: int = 45) -> str | None:
+def pick_benchmark(docs: list[dict[str, Any]], reference_market: str | None, window_days: int = 90) -> str | None:
     """The one mandi whose own price history represents the commodity.
 
     The mandi that reported on the most days recently (the reference mandi wins ties and
@@ -133,11 +133,13 @@ def pick_benchmark(docs: list[dict[str, Any]], reference_market: str | None, win
             days.setdefault(d.get("market_name") or "", set()).add(d["observed_on"])
     if not days:
         return None
+    # A pinned benchmark mandi wins as soon as it has a usable history of its own, even if it
+    # has not quoted in the last few days; swapping to another mandi makes the change meaningless.
+    if reference_market in days and len(days[reference_market]) >= 3:
+        return reference_market
     best = max(days, key=lambda m: len(days[m]))
     if len(days[best]) < 3:
         return None
-    if reference_market in days and len(days[reference_market]) >= 0.7 * len(days[best]):
-        return reference_market
     return best
 
 
@@ -226,6 +228,11 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
     previous = prices[-2] if len(prices) > 1 else price
     change = round(price - previous, 2)
     change_pct = round((change / previous * 100) if previous else 0, 2)
+    pinned = pick_benchmark(raw, reference_market)
+    if not pinned or len(benchmark_daily(raw, pinned)) < 2:
+        # No single mandi to follow: consecutive points come from different mandis, so a
+        # "change" between them is not a market move. Show the price, not a made-up change.
+        change, change_pct = None, None
 
     step = max(1, len(prices) // SPARKLINE_POINTS)
     sparkline = [round(p, 2) for p in prices[::step]][-SPARKLINE_POINTS:]
@@ -260,8 +267,15 @@ async def snapshots_for(
 
 
 def top_movers(snapshots: list[dict[str, Any]], limit: int = 3) -> dict[str, list[dict]]:
-    # A one-day move beyond 30% is far more likely a bad line than a real market move.
-    tradeable = [s for s in snapshots if s["has_data"] and s["change_pct"] is not None and abs(s["change_pct"]) <= 30]
+    # Only fresh, like-for-like moves: quoted within 5 days of the newest price, and a one-day move
+    # beyond 15% is far more likely a bad line than a real market move.
+    dates = [s["last_updated"] for s in snapshots if s.get("last_updated")]
+    newest = max(dates) if dates else None
+    def fresh(s: dict) -> bool:
+        if not newest or not s.get("last_updated"):
+            return False
+        return (datetime.fromisoformat(newest) - datetime.fromisoformat(s["last_updated"])).days <= 5
+    tradeable = [s for s in snapshots if s["has_data"] and s["change_pct"] is not None and abs(s["change_pct"]) <= 15 and fresh(s)]
     gainers = sorted(tradeable, key=lambda s: -s["change_pct"])[:limit]
     losers = sorted(tradeable, key=lambda s: s["change_pct"])[:limit]
     return {"gainers": gainers, "losers": [l for l in losers if l["change_pct"] < 0]}
@@ -272,7 +286,7 @@ def market_summary(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
 
     Replaced by the LLM-authored MandiVista summary once an AI provider key is set.
     """
-    tradeable = [s for s in snapshots if s["has_data"]]
+    tradeable = [s for s in snapshots if s["has_data"] and s["change_pct"] is not None]
     if not tradeable:
         return {
             "available": False,

@@ -26,12 +26,12 @@ async def home(user: User = Depends(get_current_user)):
     movers = top_movers(all_snapshots, limit=3)
     summary = market_summary(watchlist or all_snapshots)
 
-    up = [s for s in watchlist if s["has_data"] and s["change_pct"] > 0]
-    down = [s for s in watchlist if s["has_data"] and s["change_pct"] < 0]
+    up = [s for s in watchlist if s["has_data"] and (s["change_pct"] or 0) > 0]
+    down = [s for s in watchlist if s["has_data"] and (s["change_pct"] or 0) < 0]
     positive_pool = [s for s in all_snapshots if s["has_data"]]
     market_positive = (
         round(
-            len([s for s in positive_pool if s["change_pct"] > 0]) / len(positive_pool) * 100
+            len([s for s in positive_pool if (s["change_pct"] or 0) > 0]) / len(positive_pool) * 100
         )
         if positive_pool
         else 0
@@ -45,7 +45,7 @@ async def home(user: User = Depends(get_current_user)):
     explore = [
         s for s in all_snapshots if s["id"] not in set(watch_ids) and s["has_data"]
     ]
-    explore.sort(key=lambda s: -abs(s["change_pct"]))
+    explore.sort(key=lambda s: -abs(s["change_pct"] or 0))
 
     last_updated = max(
         (s["last_updated"] for s in all_snapshots if s["last_updated"]), default=None
