@@ -80,13 +80,13 @@ BENCHMARKS: dict[str, tuple[str, str | None]] = {
     "turmeric": ("Nizamabad", "Telangana"), "red-chilli": ("Guntur", "Andhra Pradesh"),
     "ajwain": ("Neemuch", "Madhya Pradesh"),
     # grains
-    "wheat": ("Delhi", "Delhi"), "maize": ("Sangli", "Maharashtra"), "jowar": ("Rajkot", "Gujarat"),
-    "bajra": ("Dahod", "Gujarat"), "paddy": ("Sirsa", "Haryana"), "rice": ("Ahmedabad", "Gujarat"),
+    "wheat": ("Delhi", "Delhi"), "maize": ("Sangli", "Maharashtra"), "jowar": ("Lucknow", "Uttar Pradesh"),
+    "bajra": ("Dahod", "Gujarat"), "paddy": ("Sirsa", "Haryana"), "rice": ("Kolkata", "West Bengal"),
     "barley": ("Jodhpur", "Rajasthan"), "finger-millet": ("Lucknow", "Uttar Pradesh"),
     # pulses
     "chana": ("Delhi", "Delhi"), "kabuli-chana": ("Indore", "Madhya Pradesh"),
     "tur-arhar": ("Akola", "Maharashtra"), "moong": ("Delhi", "Delhi"), "urad": ("Delhi", "Delhi"),
-    "masoor": ("Delhi", "Delhi"), "rajma": ("Delhi", "Delhi"), "moth-beans": ("Delhi", "Delhi"),
+    "masoor": ("Delhi", "Delhi"), "rajma": ("Lucknow", "Uttar Pradesh"), "moth-beans": ("Delhi", "Delhi"),
     "cowpea": ("Jaipur", "Rajasthan"), "green-peas": ("Kanpur", "Uttar Pradesh"),
     "yellow-peas": ("Kanpur", "Uttar Pradesh"), "guar-seed": ("Nohar", "Rajasthan"),
     "chana-dal": ("Delhi", "Delhi"), "tur-dal": ("Delhi", "Delhi"), "urad-dal": ("Delhi", "Delhi"),
@@ -94,7 +94,7 @@ BENCHMARKS: dict[str, tuple[str, str | None]] = {
     # oilseeds
     "mustard": ("Kota", "Rajasthan"), "soybean": ("Neemuch", "Madhya Pradesh"),
     "groundnut": ("Rajkot", "Gujarat"), "sesame": ("Rajkot", "Gujarat"),
-    "castor-seed": ("Rajkot", "Gujarat"), "sunflower": ("Latur", "Maharashtra"),
+    "castor-seed": ("Rajkot", "Gujarat"), "sunflower": ("Yadgir", "Karnataka"),
     "safflower": ("Latur", "Maharashtra"), "flaxseed": ("Ashta", "Madhya Pradesh"),
     "taramira": ("Sumerpur", "Rajasthan"),
     # edible oils (quoted by plant, not mandi)
