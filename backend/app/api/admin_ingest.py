@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from app.api.admin import _audit, require_admin, require_super_admin
 from app.api.deps import to_object_id
 from app.core.db import get_db
-from app.data.commodity_catalog import CATALOG
+from app.data.commodity_catalog import BENCHMARKS, CATALOG
 from app.models.entities import Commodity, MarketObservation, MarketSource, RawMarketInput
 from app.services.pipeline import (
     KNOWN_MARKETS,
@@ -43,7 +43,26 @@ async def ensure_commodities(db, slugs: set[str]) -> dict[str, str]:
             ids[slug] = str(result.inserted_id)
         else:
             ids[slug] = str(doc["_id"])
+    await apply_benchmarks(db, slugs)
     return ids
+
+
+async def apply_benchmarks(db, slugs: set[str] | None = None) -> int:
+    """Pin each commodity's reference mandi, so its chart and daily change follow one market."""
+    updated = 0
+    for slug, (market, state) in BENCHMARKS.items():
+        if slugs is not None and slug not in slugs:
+            continue
+        doc = await db.commodities.find_one({"slug": slug})
+        if not doc:
+            continue
+        enc = dict(doc.get("encyclopedia") or {})
+        if enc.get("reference_market") == market and enc.get("reference_state") == state:
+            continue
+        enc["reference_market"], enc["reference_state"] = market, state
+        await db.commodities.update_one({"_id": doc["_id"]}, {"$set": {"encyclopedia": enc}})
+        updated += 1
+    return updated
 
 
 def _decode(data: bytes) -> str:
@@ -280,6 +299,15 @@ async def insights(admin=Depends(require_admin)):
                       "spread_pct": cmp_.get("spread_pct")})
     flagged = await db.market_observations.count_documents({"validation_status": "flagged"})
     return {"items": items, "flagged": flagged}
+
+
+@router.post("/benchmarks/apply")
+async def benchmarks_apply(user=Depends(require_super_admin)):
+    """Re-pin every commodity's reference mandi from the catalog's benchmark table."""
+    db = get_db()
+    updated = await apply_benchmarks(db)
+    await _audit(db, user.id, "benchmarks.apply", "commodities", None, {"updated": updated})
+    return {"updated": updated, "benchmarks": len(BENCHMARKS)}
 
 
 @router.post("/sea/refresh")

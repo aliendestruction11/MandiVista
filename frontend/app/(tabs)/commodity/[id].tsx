@@ -244,6 +244,7 @@ function CommodityDetailScreen() {
   const perTon = market.price_unit === "ton";
   const unit: Unit = perTon ? "ton" : rawUnit;
   const already: Unit = perTon ? "ton" : "quintal";
+  const byPlant = market.category === "meals" || market.category === "oils";
   const unitLabel = unit === "ton" ? "₹/Ton" : "₹/Quintal";
 
   return (
@@ -352,7 +353,7 @@ function CommodityDetailScreen() {
               </View>
 
               <View style={styles.tableHead}>
-                <Text style={styles.th}>{t("detail.market")}</Text>
+                <Text style={styles.th}>{byPlant ? t("detail.plant") : t("detail.market")}</Text>
                 <Text style={styles.th}>{t("detail.today")}</Text>
               </View>
               {market.mandis.map((mandi) => {

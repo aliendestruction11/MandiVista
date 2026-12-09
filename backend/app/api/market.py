@@ -161,7 +161,12 @@ async def commodity_market(
                 "observed_on": today_row.get("observed_on"),
             }
         )
-    mandis.sort(key=lambda m: -(m.get("arrivals") or 0))
+    # Show the benchmark mandi first, then the markets that actually quote this commodity most
+    # often. A long tail of one-off markets is noise, so the table stops at eight.
+    bench = (commodity.get("encyclopedia") or {}).get("reference_market")
+    coverage = {name: len({d.get("observed_on") for d in rows}) for name, rows in by_market.items()}
+    mandis.sort(key=lambda m: (m["market_name"] != bench, -coverage.get(m["market_name"], 0)))
+    mandis = mandis[:8]
 
     # Stats describe the SELECTED period, which is what the screen labels them with.
     period_prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]

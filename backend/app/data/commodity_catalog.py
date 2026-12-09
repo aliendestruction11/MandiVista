@@ -66,3 +66,43 @@ CATALOG = [
     ("groundnut-oil", "Groundnut Oil", "मूंगफली तेल", "oils", ["groundnut oil", "peanut oil", "मूँगफली तेल", "मूंगफली तेल"]),
     ("cottonseed-oil", "Cottonseed Oil", "बिनौला तेल", "oils", ["cottonseed oil", "बिनौला तेल"]),
 ]
+
+
+# The one mandi (or plant hub) whose own series represents each commodity in the app.
+# Chosen from how many of the last 90 days each market actually quoted the commodity in the
+# connected groups — see admin → Forecast & Compare. `pick_benchmark()` falls back to the
+# densest market of the moment if the one named here goes quiet.
+BENCHMARKS: dict[str, tuple[str, str | None]] = {
+    # spices
+    "coriander-seed": ("Rajkot", "Gujarat"), "jeera": ("Unjha", "Gujarat"),
+    "fennel": ("Unjha", "Gujarat"), "isabgol": ("Unjha", "Gujarat"),
+    "methi": ("Rajkot", "Gujarat"), "nigella": ("Rajkot", "Gujarat"),
+    "turmeric": ("Nizamabad", "Telangana"), "red-chilli": ("Guntur", "Andhra Pradesh"),
+    "ajwain": ("Neemuch", "Madhya Pradesh"),
+    # grains
+    "wheat": ("Delhi", "Delhi"), "maize": ("Sangli", "Maharashtra"), "jowar": ("Rajkot", "Gujarat"),
+    "bajra": ("Dahod", "Gujarat"), "paddy": ("Sirsa", "Haryana"), "rice": ("Ahmedabad", "Gujarat"),
+    "barley": ("Jodhpur", "Rajasthan"), "finger-millet": ("Lucknow", "Uttar Pradesh"),
+    # pulses
+    "chana": ("Delhi", "Delhi"), "kabuli-chana": ("Indore", "Madhya Pradesh"),
+    "tur-arhar": ("Akola", "Maharashtra"), "moong": ("Delhi", "Delhi"), "urad": ("Delhi", "Delhi"),
+    "masoor": ("Delhi", "Delhi"), "rajma": ("Delhi", "Delhi"), "moth-beans": ("Delhi", "Delhi"),
+    "cowpea": ("Jaipur", "Rajasthan"), "green-peas": ("Kanpur", "Uttar Pradesh"),
+    "yellow-peas": ("Kanpur", "Uttar Pradesh"), "guar-seed": ("Nohar", "Rajasthan"),
+    "chana-dal": ("Delhi", "Delhi"), "tur-dal": ("Delhi", "Delhi"), "urad-dal": ("Delhi", "Delhi"),
+    "moong-dal": ("Delhi", "Delhi"), "masoor-dal": ("Delhi", "Delhi"),
+    # oilseeds
+    "mustard": ("Kota", "Rajasthan"), "soybean": ("Neemuch", "Madhya Pradesh"),
+    "groundnut": ("Rajkot", "Gujarat"), "sesame": ("Rajkot", "Gujarat"),
+    "castor-seed": ("Rajkot", "Gujarat"), "sunflower": ("Latur", "Maharashtra"),
+    "safflower": ("Latur", "Maharashtra"), "flaxseed": ("Ashta", "Madhya Pradesh"),
+    "taramira": ("Sumerpur", "Rajasthan"),
+    # edible oils (quoted by plant, not mandi)
+    "soybean-oil": ("Dhule", "Maharashtra"), "mustard-oil": ("Kota", "Rajasthan"),
+    "sunflower-oil": ("Dhule", "Maharashtra"), "palm-oil": ("Kandla", "Gujarat"),
+    "groundnut-oil": ("Jamnagar", "Gujarat"), "cottonseed-oil": ("Dhule", "Maharashtra"),
+    # oilmeal / DOC (quoted by plant)
+    "soya-doc": ("Kota", "Rajasthan"), "mustard-doc": ("Kota", "Rajasthan"),
+    # cotton & others
+    "cotton": ("Rajkot", "Gujarat"), "sugar": ("Mumbai", "Maharashtra"),
+}
