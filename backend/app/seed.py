@@ -168,7 +168,7 @@ async def run_seed() -> None:
                             source_id=source_id,
                             validation_status="auto_validated",
                         ).to_mongo()
-                        | {"is_demo": True}
+                        | {"is_demo": True, "arrivals_unit": "bags"}
                     )
         if docs:
             await db.market_observations.insert_many(docs)

@@ -261,6 +261,8 @@ async def chat_import(
             source_id=prov["source_id"],
             validation_status=verdict.status,
         ).to_mongo()
+        if rec.arrivals_unit:
+            obs["arrivals_unit"] = rec.arrivals_unit
         obs.update({"auto_reviewed": True, "review_reason": verdict.reason, "reference_price": verdict.reference,
                     "source_text": rec.source_text[:300], "import_digest": prov["digest"], "notes": rec.notes})
         docs.append(obs)
@@ -353,7 +355,8 @@ async def auto_review_pending(admin=Depends(require_admin)):
         slug = id_to_slug.get(str(o["commodity_id"]))
         records.append(PriceRecord(slug or "", o.get("market_name") if o.get("market_name") != "Unknown" else None,
                                    o.get("state"), o.get("grade"), o.get("min_price"), o.get("max_price"),
-                                   o.get("modal_price") or 0, o.get("arrivals"), o["observed_on"], "", []))
+                                   o.get("modal_price") or 0, o.get("arrivals"), o.get("arrivals_unit"),
+                                   o["observed_on"], "", []))
     wanted = {r.commodity_slug for r in records}
     history = await _history(db, {s: cid for cid, s in id_to_slug.items() if s in wanted})
     verdicts = review_batch(records, history)

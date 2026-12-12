@@ -92,7 +92,7 @@ async def parse_message(db, text: str) -> dict:
     result: dict = {
         "commodity_id": None, "commodity_name": None, "market_name": None, "state": None,
         "grade": None, "min_price": None, "max_price": None, "modal_price": None,
-        "arrivals": None, "matched_fields": [], "unmatched": [],
+        "arrivals": None, "arrivals_unit": None, "matched_fields": [], "unmatched": [],
     }
     lowered = text.lower()
 
@@ -141,6 +141,7 @@ async def parse_message(db, text: str) -> dict:
     arrivals = re.search(r"(\d{2,6})\s*(?:bags|bori|kaat)", lowered)
     if arrivals:
         result["arrivals"] = float(arrivals.group(1))
+        result["arrivals_unit"] = "bags"  # the three words this looks for all name a sack
 
     for field in ("commodity_id", "market_name", "modal_price", "grade"):
         (result["matched_fields"] if result[field] else result["unmatched"]).append(field)
@@ -396,6 +397,8 @@ async def run_pipeline(admin: User = Depends(require_admin)):
             raw_input_id=str(raw["_id"]),
             validation_status="pending",
         ).to_mongo()
+        if parsed_data.get("arrivals_unit"):
+            observation["arrivals_unit"] = parsed_data["arrivals_unit"]
         observation["confidence"] = parsed_data["confidence"]
         observation["confidence_band"] = parsed_data["confidence_band"]
         observation["unmatched"] = parsed_data["unmatched"]

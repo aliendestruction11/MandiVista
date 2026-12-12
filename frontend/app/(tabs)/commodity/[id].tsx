@@ -51,6 +51,7 @@ type Mandi = {
   yesterday_price: number | null;
   change_pct: number | null;
   arrivals: number | null;
+  arrivals_unit: "bags" | "quintal" | "ton" | null;
   grades?: { grade: string; price: number; change_pct: number | null }[];
 };
 
@@ -82,7 +83,7 @@ type MarketPayload = {
 type Factor = {
   key: string;
   label: string;
-  signal: "bullish" | "bearish" | "neutral" | "unavailable";
+  signal: "bullish" | "bearish" | "neutral" | "context" | "unavailable";
   detail: string;
 };
 
@@ -100,6 +101,7 @@ type AnalysisPayload = {
   outlook: {
     direction: string;
     basis?: string;
+    as_of?: string | null;
     observed_range?: { low: number | null; high: number | null };
     days_of_history?: number;
   };
@@ -427,9 +429,9 @@ function CommodityDetailScreen() {
                       <View style={styles.arrPill}>
                         <Ionicons name="cube-outline" size={13} color={colors.upInk} />
                         <Text style={styles.arrText} numberOfLines={1}>
-                          {mandi.arrivals === null
+                          {mandi.arrivals === null || !mandi.arrivals_unit
                             ? "—"
-                            : `${Math.round(mandi.arrivals).toLocaleString("en-IN")} ${t("detail.bags")}`}
+                            : `${Math.round(mandi.arrivals).toLocaleString("en-IN")} ${t(`measure.${mandi.arrivals_unit}` as any)}`}
                         </Text>
                       </View>
                       <Text style={styles.mYest} numberOfLines={1}>
@@ -636,16 +638,29 @@ function CommodityDetailScreen() {
                     >
                       {t(`trend.${analysis.outlook.direction}` as any)}
                     </Text>
-                    {analysis.summary?.body ? (
-                      <Text style={styles.outlookBody}>{analysis.summary.body}</Text>
-                    ) : null}
+                    <Text style={styles.outlookBody}>{t("detail.outlookBasis")}</Text>
                   </View>
                   <OutlookArt direction={analysis.outlook.direction} />
                 </View>
                 {analysis.outlook.basis ? (
                   <Text style={styles.provenance}>{analysis.outlook.basis}</Text>
                 ) : null}
+                {analysis.outlook.as_of ? (
+                  <Text style={styles.provenance} testID="outlook-asof">
+                    {t("detail.readingsTo")} {analysis.outlook.as_of}
+                  </Text>
+                ) : null}
               </View>
+
+              {analysis.ai_commentary?.available && analysis.ai_commentary.commentary ? (
+                <View style={styles.card} testID="ai-commentary">
+                  <View style={styles.titleWithIcon}>
+                    <Ionicons name="sparkles-outline" size={18} color={colors.upInk} />
+                    <Text style={styles.cardTitle}>{t("detail.commentary")}</Text>
+                  </View>
+                  <Text style={styles.outlookBody}>{analysis.ai_commentary.commentary}</Text>
+                </View>
+              ) : null}
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>{t("detail.keyFactors")}</Text>
@@ -1128,6 +1143,7 @@ function SignalPill({ signal, t }: { signal: Factor["signal"]; t: (key: any) => 
     bullish: { label: t("detail.supportive"), bg: colors.upTint, fg: colors.upInk },
     bearish: { label: t("detail.negative"), bg: colors.downTint, fg: colors.downInk },
     neutral: { label: t("detail.neutral"), bg: colors.surfaceMuted, fg: colors.textSecondary },
+    context: { label: t("detail.context"), bg: colors.surfaceMuted, fg: colors.textSecondary },
     unavailable: { label: t("detail.unavailable"), bg: colors.surfaceMuted, fg: colors.textMuted },
   }[signal];
   return (

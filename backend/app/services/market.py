@@ -36,6 +36,7 @@ async def observations(
                 "min_price": 1,
                 "max_price": 1,
                 "arrivals": 1,
+                "arrivals_unit": 1,
                 "market_name": 1,
                 "state": 1,
             },
@@ -151,9 +152,16 @@ def benchmark_daily(docs: list[dict[str, Any]], market: str) -> list[dict[str, A
     for d in docs:
         if d.get("market_name") == market and d.get("observed_on") and d.get("modal_price") is not None:
             by_day.setdefault(d["observed_on"], []).append(d)
+
+    # One mandi can be quoted in sacks on one day and quintals on another. Mixing the two
+    # would make the arrivals line meaningless, so the series keeps only the measure this
+    # mandi reports most often and says which one it is.
+    unit = dominant_arrivals_unit(d for rows in by_day.values() for d in rows)
+
     out = []
     for day in sorted(by_day):
         rows = by_day[day]
+        same_unit = [r["arrivals"] for r in rows if r.get("arrivals") and r.get("arrivals_unit") == unit]
         out.append({
             "observed_on": day,
             "market_name": market,
@@ -161,9 +169,82 @@ def benchmark_daily(docs: list[dict[str, Any]], market: str) -> list[dict[str, A
             "modal_price": round(statistics.median(r["modal_price"] for r in rows), 2),
             "min_price": min((r["min_price"] for r in rows if r.get("min_price")), default=None),
             "max_price": max((r["max_price"] for r in rows if r.get("max_price")), default=None),
-            "arrivals": max((r["arrivals"] for r in rows if r.get("arrivals")), default=None),
+            "arrivals": max(same_unit, default=None),
+            "arrivals_unit": unit if same_unit else None,
         })
     return out
+
+
+def dominant_arrivals_unit(docs) -> str | None:
+    """The measure a set of observations reports arrivals in most often, if any does."""
+    counts: dict[str, int] = {}
+    for d in docs:
+        unit = d.get("arrivals_unit")
+        if unit and d.get("arrivals") is not None:
+            counts[unit] = counts.get(unit, 0) + 1
+    if not counts:
+        return None
+    return max(counts, key=lambda u: (counts[u], u))
+
+
+#: An arrivals comparison needs enough readings on both sides of the window to mean
+#: anything. Traders report arrivals far less often than prices, so these are low.
+ARRIVALS_RECENT_DAYS = 7
+ARRIVALS_BASELINE_DAYS = 30
+ARRIVALS_MIN_RECENT = 2
+ARRIVALS_MIN_BASELINE = 5
+
+
+def arrivals_change(series: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compare the last week's arrivals with the month before it, in one measure.
+
+    The series is one row per day, so the two windows are real calendar windows. The
+    old code took "the last 5 readings" out of a list with the empty days removed,
+    which on a commodity whose arrivals are quoted twice a month compared one season
+    against another and called it today's supply.
+    """
+    rows = [r for r in series if r.get("arrivals") and r.get("observed_on")]
+    unit = dominant_arrivals_unit(rows)
+    if not unit:
+        # Readings from before the measure was recorded, or messages that gave a figure
+        # with no measure. A number whose measure is unknown cannot be compared.
+        return {
+            "available": False,
+            "reason": "Arrivals here were posted without saying whether they were sacks, quintals or tonnes."
+            if rows else "No arrivals reported for this commodity yet.",
+        }
+    rows = [r for r in rows if r.get("arrivals_unit") == unit]
+
+    last_day = datetime.fromisoformat(rows[-1]["observed_on"]).date()
+    recent_from = last_day - timedelta(days=ARRIVALS_RECENT_DAYS)
+    base_from = last_day - timedelta(days=ARRIVALS_BASELINE_DAYS)
+
+    def window(start, end):
+        return [r["arrivals"] for r in rows
+                if start < datetime.fromisoformat(r["observed_on"]).date() <= end]
+
+    recent, baseline = window(recent_from, last_day), window(base_from, recent_from)
+    if len(recent) < ARRIVALS_MIN_RECENT or len(baseline) < ARRIVALS_MIN_BASELINE:
+        return {
+            "available": False,
+            "reason": "Arrivals are reported too rarely here to compare one week with the next.",
+            "unit": unit,
+            "readings": len(recent) + len(baseline),
+        }
+    recent_avg = sum(recent) / len(recent)
+    base_avg = sum(baseline) / len(baseline)
+    if not base_avg:
+        return {"available": False, "reason": "No arrivals reported for this commodity yet."}
+    return {
+        "available": True,
+        "unit": unit,
+        "change_pct": round((recent_avg - base_avg) / base_avg * 100, 1),
+        "recent_average": round(recent_avg),
+        "baseline_average": round(base_avg),
+        "recent_days": ARRIVALS_RECENT_DAYS,
+        "baseline_days": ARRIVALS_BASELINE_DAYS,
+        "as_of": rows[-1]["observed_on"],
+    }
 
 
 def series_for(raw: list[dict[str, Any]], reference_market: str | None, days: int | None = None) -> list[dict[str, Any]]:
@@ -217,6 +298,7 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
             "change": None,
             "change_pct": None,
             "arrivals": None,
+            "arrivals_unit": None,
             "sparkline": [],
             "trend": "unavailable",
             "last_updated": None,
@@ -244,6 +326,7 @@ async def commodity_snapshot(db: AsyncIOMotorDatabase, commodity: dict) -> dict[
         "change": change,
         "change_pct": change_pct,
         "arrivals": latest.get("arrivals"),
+        "arrivals_unit": latest.get("arrivals_unit"),
         "market_name": latest.get("market_name"),
         "sparkline": sparkline,
         "trend": _trend(prices),
@@ -306,8 +389,9 @@ def market_summary(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
             f"{only['name']} is {direction} at ₹{only['price']:,.0f} ({pct:+.2f}%)"
             f"{' in ' + only['market_name'] if only.get('market_name') else ''}."
         )
-        if only.get("arrivals"):
-            body += f" Arrivals stand near {only['arrivals']:,.0f} bags."
+        if only.get("arrivals") and only.get("arrivals_unit"):
+            measure = {"bags": "bags", "quintal": "quintals", "ton": "tonnes"}[only["arrivals_unit"]]
+            body += f" Arrivals stand near {only['arrivals']:,.0f} {measure}."
         return {
             "available": True,
             "headline": f"{only['name']} is {direction} today",
@@ -337,10 +421,8 @@ def market_summary(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
             f"{weakest['name']} is under pressure at ₹{weakest['price']:,.0f} "
             f"({weakest['change_pct']:+.2f}%)."
         )
-    arrivals = [s for s in tradeable if s.get("arrivals")]
-    if arrivals:
-        avg = sum(s["arrivals"] for s in arrivals) / len(arrivals)
-        parts.append(f"Average arrivals across tracked mandis stand near {avg:,.0f} bags.")
+    # No cross-commodity arrivals sentence here: one mandi reports sacks and the next
+    # quintals, and averaging jeera's arrivals with wheat's says nothing either way.
 
     return {
         "available": True,

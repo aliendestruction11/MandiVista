@@ -127,6 +127,7 @@ class PriceRecord:
     max_price: Optional[float]
     modal_price: float
     arrivals: Optional[float]
+    arrivals_unit: Optional[str]
     observed_on: str
     source_text: str
     notes: list[str] = field(default_factory=list)
@@ -197,7 +198,17 @@ def _unit_factor(line: str) -> tuple[float, Optional[str]]:
 _SKIP = re.compile(r"fob|export|\$|singapore|ncdex|mcx|futures|\busd\b|cif\b|market (?:up|down)|साप्ताहिक|weekly report|\\bqty\\b|quantity|\\bsold\\b|\\barrived\\b|\\btotal\\b|\\bhigh\\b|\\blow\\b|\\bopen\\b|\\bclose\\b|volume|मात्रा|औसत|average price", re.I)
 _MOVE = re.compile(r"तेज|मंद|स्थिर|बढ़|बढ|घट|\bup\b|\bdown\b|firm|steady|ग्राहकी|बाजार|बाज़ार", re.I)
 _MONTH_LINE = re.compile(r"^\W*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s*[:\-–]", re.I)
-_ARRIVAL = re.compile(r"(?:arrival|aavak|avak|आवक)\s*[:\-]?\s*(" + _NUM_KG + r")(?:\s*[-–]\s*(" + _NUM_KG + r"))?\s*(bags?|quintals?|qtl|kattas?|katta|bori|क्विंटल|बोरी|कट्टा|vehicles?)?", re.I)
+_ARRIVAL = re.compile(r"(?:arrival|aavak|avak|आवक)\s*[:\-]?\s*(" + _NUM_KG + r")(?:\s*[-–]\s*(" + _NUM_KG + r"))?\s*(bags?|quintals?|qtl|kattas?|katta|bori|क्विंटल|बोरी|कट्टा|tons?|tonnes?|vehicles?)?", re.I)
+
+#: Traders report arrivals in whichever measure their mandi uses. A sack ("bag", बोरी,
+#: कट्टा) is not a quintal and neither is a ton, so the measure is stored beside the
+#: number and figures are only ever compared with others in the same measure.
+_ARRIVAL_UNITS = {
+    "bag": "bags", "bags": "bags", "bori": "bags", "बोरी": "bags", "कट्टा": "bags",
+    "katta": "bags", "kattas": "bags",
+    "quintal": "quintal", "quintals": "quintal", "qtl": "quintal", "क्विंटल": "quintal",
+    "ton": "ton", "tons": "ton", "tonne": "ton", "tonnes": "ton",
+}
 _MKT_HEADER = re.compile(r"^[^A-Za-z]*([A-Za-z][A-Za-z]*(?: [A-Za-z]+){0,2}?)\s*(?:MARKET|MANDI|APMC|YARD)\b(?!s)", re.I)
 _MKT_STOP = {"apmc", "builty", "bilti", "closing", "yard", "mandi", "average", "market", "spot", "loose", "new", "old"}
 
@@ -225,7 +236,7 @@ def _clean_market(raw: str) -> Optional[str]:
 
 def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_market: Optional[str] = None,
                extra_markets: dict[str, Optional[str]] | None = None, kg_hint: bool = False,
-               ctx_arrivals: Optional[float] = None) -> Optional[PriceRecord]:
+               ctx_arrivals: Optional[tuple[float, str]] = None) -> Optional[PriceRecord]:
     """One price line → record, or None when the line carries no price."""
     raw = line.strip()
     if not raw or _SKIP.search(raw) or _MONTH_LINE.match(raw):
@@ -239,13 +250,15 @@ def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_mar
         return None
 
     kg = kg_hint or bool(re.search(r"/\s*kg|per kg|₹\s*/\s*kg", low))
-    arrivals = None
+    arrivals = arrivals_unit = None
     am = _ARRIVAL.search(low)
     scrub = low
     if am:
-        unit = (am.group(3) or "").lower()
-        if unit and not unit.startswith("vehicle"):
+        # "vehicles" counts lorries, which is not a measure of quantity, so it is dropped.
+        unit = _ARRIVAL_UNITS.get((am.group(3) or "").lower())
+        if unit:
             arrivals = _num(am.group(2) or am.group(1)) if not am.group(2) else (_num(am.group(1)) + _num(am.group(2))) / 2
+            arrivals_unit = unit
         scrub = scrub.replace(am.group(0), " ")
     scrub = re.sub(r"\(\s*[+-]?\d+(?:\.\d+)?\s*\)", " ", scrub)               # change in brackets "(+6)"
     scrub = re.sub(r"\b\d{1,2}[:.]\d{2}\s*(?:am|pm)?\b", " ", scrub)            # clock times
@@ -295,7 +308,7 @@ def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_mar
         lab = _label(txt)
         if lab and not find_commodity(lab) and not (find_market(lab)[0]):
             grade = lab
-    return PriceRecord(slug, market, state, grade, lo, hi, modal, arrivals, on.isoformat(), raw, notes)
+    return PriceRecord(slug, market, state, grade, lo, hi, modal, arrivals, arrivals_unit, on.isoformat(), raw, notes)
 
 
 def parse_message_text(text: str, on: date, default_market: Optional[str] = None,
@@ -304,7 +317,7 @@ def parse_message_text(text: str, on: date, default_market: Optional[str] = None
     records: list[PriceRecord] = []
     ctx_market = default_market
     ctx_commodity: Optional[str] = None
-    ctx_arrivals: Optional[float] = None
+    ctx_arrivals: Optional[tuple[float, str]] = None
     block_has_record = False
     kg_hint = bool(re.search(r"all prices in\s*₹\s*/\s*kg", text, re.I))
     for line in text.splitlines():
@@ -314,7 +327,8 @@ def parse_message_text(text: str, on: date, default_market: Optional[str] = None
         rec = parse_line(stripped, on, ctx_commodity, ctx_market, extra_markets, kg_hint, ctx_arrivals)
         if rec:
             if rec.arrivals is None and ctx_arrivals:
-                rec.arrivals, ctx_arrivals = ctx_arrivals, None  # count the block's arrivals once
+                # count the block's arrivals once, keeping the measure it was reported in
+                (rec.arrivals, rec.arrivals_unit), ctx_arrivals = ctx_arrivals, None
             records.append(rec)
             block_has_record = True
             ctx_commodity = rec.commodity_slug
@@ -323,13 +337,14 @@ def parse_message_text(text: str, on: date, default_market: Optional[str] = None
             continue
         am = _ARRIVAL.search(stripped.translate(_DEV).lower())
         if am:
-            unit = (am.group(3) or "").lower()
+            unit = _ARRIVAL_UNITS.get((am.group(3) or "").lower())
             val = _num(am.group(1)) if not am.group(2) else (_num(am.group(1)) + _num(am.group(2))) / 2
-            val = val if unit and not unit.startswith("vehicle") else None
+            val = val if unit else None
             if val and block_has_record and records and records[-1].arrivals is None:
-                records[-1].arrivals = val  # "rate" line first, arrival after it
+                # "rate" line first, arrival after it
+                records[-1].arrivals, records[-1].arrivals_unit = val, unit
             else:
-                ctx_arrivals = val
+                ctx_arrivals = (val, unit) if val else None
             continue
         # header line: market and/or commodity, no price
         block_has_record = False
@@ -580,7 +595,7 @@ def parse_khoj_message(text: str, on: date) -> list[PriceRecord]:
         grade = l.lstrip("• ").split(":*")[0].split(",")[0].strip()[:60] or None
         packed = bool(re.search(r"\btin\b|\bltr\b|litre|pouch|retail", l, re.I))
         out.append(PriceRecord(slug, market, None, grade, lo * factor, (hi or lo) * factor, round(modal * factor, 2),
-                               None, on.isoformat(), l[:300], notes=["khoj"] + (["packed"] if packed else [])))
+                               None, None, on.isoformat(), l[:300], notes=["khoj"] + (["packed"] if packed else [])))
     return out
 
 
@@ -655,7 +670,7 @@ def collapse_khoj(records: list[PriceRecord]) -> list[PriceRecord]:
         rows = core
         out.append(PriceRecord(base.commodity_slug, base.market, base.state, None,
                                min(x.min_price or x.modal_price for x in rows), max(x.max_price or x.modal_price for x in rows),
-                               _median(mods), None, base.observed_on, base.source_text, notes=["khoj"]))
+                               _median(mods), None, None, base.observed_on, base.source_text, notes=["khoj"]))
     out.extend(r for r in records if "khoj" not in r.notes)
     return out
 

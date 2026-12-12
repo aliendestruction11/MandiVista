@@ -97,7 +97,7 @@ class TestMarketHome:
         assert r.status_code == 200, r.text
         body = r.json()
         # Required top-level keys
-        for k in ("pulse", "movers", "summary", "insights", "news", "last_updated", "watchlist_empty"):
+        for k in ("pulse", "movers", "summary", "news", "last_updated", "watchlist_empty"):
             assert k in body, f"missing key: {k}"
         # Movers has 1 gainer + up to 1 loser
         assert isinstance(body["movers"], dict)
@@ -258,10 +258,11 @@ class TestCommodityAnalysis:
         by_key = {f["key"]: f for f in body["factors"]}
         for k in ("demand", "weather", "policy"):
             assert by_key[k]["signal"] == "unavailable", f"{k} signal should be unavailable"
-        # Real signals: price/position must be one of bullish/bearish/neutral
-        for k in ("price", "position"):
-            assert by_key[k]["signal"] in ("bullish", "bearish", "neutral"), \
-                f"{k} signal invalid: {by_key[k]['signal']}"
+        # Price momentum votes; price position is shown for context and does not
+        # (it double-counted the momentum the first factor already measures).
+        assert by_key["price"]["signal"] in ("bullish", "bearish", "neutral"), \
+            f"price signal invalid: {by_key['price']['signal']}"
+        assert by_key["position"]["signal"] == "context"
 
     def test_analysis_outlook_no_target(self, existing_user, base_url):
         c = existing_user["client"]

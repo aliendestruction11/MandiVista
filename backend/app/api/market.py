@@ -13,8 +13,9 @@ from app.services.ai import get_ai_provider
 from app.services.sea import export_prices_for, futures_for
 from app.services.market import (
     PUBLISHED_STATUSES,
+    arrivals_change,
     commodity_snapshot,
-    daily_series,
+    dominant_arrivals_unit,
     series_for,
     market_summary,
     news_rows,
@@ -41,41 +42,10 @@ async def market_home(user: User = Depends(get_current_user)):
     movers = top_movers(all_snapshots, limit=1)
     summary = market_summary(pulse or all_snapshots)
 
-    lead = pulse[0] if pulse else next((s for s in all_snapshots if s["has_data"]), None)
-    insights = None
-    if lead:
-        series = lead["sparkline"]
-        window = series[-7:] if len(series) >= 7 else series
-        pct = (
-            round((window[-1] - window[0]) / window[0] * 100, 2)
-            if len(window) > 1 and window[0]
-            else None
-        )
-        # One row per day: several mandis report the same commodity daily, so the two
-        # newest raw rows can both be today.
-        recent = daily_series(await observations(db, lead["id"], days=3))
-        yesterday = recent[-2].get("arrivals") if len(recent) > 1 else None
-        arrivals_pct = (
-            round((lead["arrivals"] - yesterday) / yesterday * 100, 1)
-            if yesterday and lead["arrivals"]
-            else None
-        )
-        insights = {
-            "commodity": {"id": lead["id"], "name": lead["name"], "name_hi": lead.get("name_hi"), "slug": lead["slug"]},
-            "price_trend_pct": pct,
-            "price_trend_series": window,
-            "arrivals_today": lead["arrivals"],
-            "arrivals_yesterday": yesterday,
-            "arrivals_change_pct": arrivals_pct,
-            "market_name": lead.get("market_name"),
-            "outlook": lead["trend"],
-        }
-
     return {
         "pulse": pulse,
         "movers": movers,
         "summary": summary,
-        "insights": insights,
         "news": await news_rows(db),
         "last_updated": max(
             (s["last_updated"] for s in all_snapshots if s["last_updated"]), default=None
@@ -111,15 +81,19 @@ async def commodity_market(
         for d in docs
         if d.get("modal_price") is not None
     ]
+    # Sacks and quintals on one line would not be a chart of anything, so only the
+    # measure this commodity is most often reported in is plotted.
+    chart_unit = dominant_arrivals_unit(docs)
     arrivals_chart = [
         {
             "date": d["observed_on"],
             "arrivals": d.get("arrivals"),
+            "unit": d.get("arrivals_unit"),
             "market_name": d.get("market_name"),
             "state": d.get("state"),
         }
         for d in docs
-        if d.get("arrivals") is not None
+        if d.get("arrivals") is not None and d.get("arrivals_unit") == chart_unit
     ]
 
     # Two views of the same history: one representative row per day for the price
@@ -155,6 +129,7 @@ async def commodity_market(
                 "yesterday_price": previous.get("modal_price") if previous else None,
                 "change_pct": change_pct,
                 "arrivals": today_row.get("arrivals"),
+                "arrivals_unit": today_row.get("arrivals_unit"),
                 "min_price": today_row.get("min_price"),
                 "max_price": today_row.get("max_price"),
                 "direction": today_row.get("direction"),
@@ -198,7 +173,8 @@ async def commodity_market(
         else None
     )
 
-    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
+    # sorted so an admin's ordering of the varieties is what the trader sees
+    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).sort("sort_order", 1).to_list(50)
 
     return {
         **snapshot,
@@ -223,7 +199,10 @@ async def commodity_market(
         "arrivals": {
             "today": latest.get("arrivals") if latest else None,
             "yesterday": series[-2].get("arrivals") if len(series) > 1 else None,
-            "unit": "bags",
+            # The measure the mandi actually used, not an assumption. A sack is not a
+            # quintal, so a figure whose measure was never stated carries no unit.
+            "unit": latest.get("arrivals_unit") if latest else None,
+            "chart_unit": chart_unit,
         },
         "mandis": mandis,
         "export_prices": await export_prices_for(db, commodity.get("slug")),
@@ -267,7 +246,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
         )
     )
     prices = [d["modal_price"] for d in full if d.get("modal_price") is not None]
-    arrivals = [d["arrivals"] for d in full if d.get("arrivals") is not None]
+    # Arrivals are compared on the day-ordered series, in one measure, by `arrivals_change`.
 
     if len(prices) < 20:
         return {
@@ -289,11 +268,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
     hist_low = round(min(prices), 2)
     position = round((prices[0] - hist_low) / (hist_high - hist_low) * 100) if hist_high > hist_low else 50
 
-    arrivals_pct = None
-    if len(arrivals) > 20:
-        a_recent = sum(arrivals[:5]) / 5
-        a_medium = sum(arrivals[:20]) / 20
-        arrivals_pct = round((a_recent - a_medium) / a_medium * 100, 1)
+    supply = arrivals_change(list(reversed(full)))
 
     factors = [
         {
@@ -309,22 +284,40 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
         {
             "key": "position",
             "label": "Price position",
-            "signal": "bullish" if position > 66 else "bearish" if position < 33 else "neutral",
-            "detail": f"Trading {position}% of the way up the observed range.",
-            "evidence": {"observed_high": hist_high, "observed_low": hist_low},
+            "signal": "context",
+            "detail": f"Trading {position}% of the way up the range seen in {len(prices)} days of readings.",
+            "evidence": {"observed_high": hist_high, "observed_low": hist_low, "position_pct": position},
         },
     ]
-    if arrivals_pct is not None:
+    if supply.get("available"):
+        pct = supply["change_pct"]
+        measure = {"bags": "sacks", "quintal": "quintals", "ton": "tonnes"}[supply["unit"]]
         factors.append(
             {
                 "key": "arrivals",
                 "label": "Arrivals / Supply",
-                "signal": "bullish" if arrivals_pct < -5 else "bearish" if arrivals_pct > 5 else "neutral",
-                "detail": f"Recent arrivals are {arrivals_pct:+.1f}% against the 20-day average.",
+                "signal": "bullish" if pct < -5 else "bearish" if pct > 5 else "neutral",
+                "detail": (
+                    f"Arrivals over the last {supply['recent_days']} days are {pct:+.1f}% "
+                    f"against the {supply['baseline_days']} days before them "
+                    f"({supply['recent_average']:,} vs {supply['baseline_average']:,} {measure} a day)."
+                ),
                 "evidence": {
-                    "recent_average_bags": round(sum(arrivals[:5]) / 5),
-                    "benchmark_bags": round(sum(arrivals[:20]) / 20),
+                    "recent_average": supply["recent_average"],
+                    "baseline_average": supply["baseline_average"],
+                    "unit": supply["unit"],
+                    "as_of": supply["as_of"],
                 },
+            }
+        )
+    else:
+        factors.append(
+            {
+                "key": "arrivals",
+                "label": "Arrivals / Supply",
+                "signal": "unavailable",
+                "detail": supply.get("reason") or "No arrivals reported for this commodity yet.",
+                "evidence": {},
             }
         )
     for key, label in (
@@ -346,6 +339,7 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
     bull = len([f for f in scored if f["signal"] == "bullish"])
     bear = len([f for f in scored if f["signal"] == "bearish"])
     direction = "bullish" if bull > bear else "bearish" if bear > bull else "neutral"
+    voted = [f["label"] for f in scored]
 
     # Narrative commentary only when a super admin has activated an AI provider.
     ai_commentary = await (await get_ai_provider()).analyse_commodity(
@@ -373,7 +367,11 @@ async def commodity_analysis(commodity_id: str, user: User = Depends(get_current
         "factors": factors,
         "outlook": {
             "direction": direction,
-            "basis": f"{len(scored)} of {len(factors)} factors have connected data.",
+            "basis": (
+                f"From {' and '.join(voted)} — {len(scored)} of {len(factors)} factors have "
+                f"connected data. Price position is shown for context and does not vote."
+            ),
+            "as_of": snapshot.get("last_updated"),
             # Observed range only — never a fabricated target price (PRD §37).
             "observed_range": {"low": hist_low, "high": hist_high},
             "days_of_history": len(prices),
@@ -432,6 +430,7 @@ async def commodity_mandis(
                 "min_price": latest.get("min_price"),
                 "max_price": latest.get("max_price"),
                 "arrivals": latest.get("arrivals"),
+                "arrivals_unit": latest.get("arrivals_unit"),
                 "change": change,
                 "change_pct": round(change / prev_price * 100, 2) if change and prev_price else None,
                 "observed_on": latest.get("observed_on"),

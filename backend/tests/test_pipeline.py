@@ -38,7 +38,7 @@ def test_no_price_means_no_record():
 
 
 def _rec(price, market="Kota"):
-    return PriceRecord("jeera", market, None, None, None, None, price, None, "2025-03-12", "", [])
+    return PriceRecord("jeera", market, None, None, None, None, price, None, None, "2025-03-12", "", [])
 
 
 def test_review_rules():
