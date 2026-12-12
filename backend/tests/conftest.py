@@ -3,6 +3,29 @@ import os
 import random
 import time
 
+# Some tests import app modules directly to exercise pure functions. app.core.config
+# reads its required variables at import time and raises if one is missing, so the
+# defaults below stand in for a deployed environment. They are only ever used by
+# in-process imports; the HTTP tests talk to whatever EXPO_PUBLIC_BACKEND_URL names.
+for _key, _value in {
+    "MONGO_URL": "mongodb://localhost:27017",
+    "DB_NAME": "test_database",
+    "JWT_SECRET": "test-only-secret",
+    "JWT_ALGORITHM": "HS256",
+    "ACCESS_TOKEN_TTL_MINUTES": "60",
+    "REFRESH_TOKEN_TTL_DAYS": "30",
+    "OTP_LENGTH": "6",
+    "OTP_TTL_SECONDS": "300",
+    "OTP_MAX_ATTEMPTS": "5",
+    "OTP_RESEND_COOLDOWN_SECONDS": "30",
+    "OTP_MAX_SENDS_PER_HOUR": "10",
+    "SMS_PROVIDER": "console",
+    "AI_PROVIDER": "none",
+    "FREE_DAILY_CONTACT_LIMIT": "3",
+    "PRO_TRIAL_DAYS": "7",
+}.items():
+    os.environ.setdefault(_key, _value)
+
 import pytest
 import requests
 
@@ -50,3 +73,19 @@ def login(client, mobile=None):
     v = verify_otp(client, mobile, code)
     assert v.status_code == 200, v.text
     return v.json(), mobile
+
+_CONSENT_VERSION: str | None = None
+
+
+def consent_version() -> str:
+    """The policy version the app shows before contact matching.
+
+    Contact sync is refused without a consent version (DPDP), so tests grant it
+    exactly as the app does: read the notice, send back the version it carried.
+    """
+    global _CONSENT_VERSION
+    if _CONSENT_VERSION is None:
+        r = requests.get(f"{API}/legal/consent-notice", timeout=20)
+        assert r.status_code == 200, r.text
+        _CONSENT_VERSION = r.json()["version"]
+    return _CONSENT_VERSION

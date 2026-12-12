@@ -69,7 +69,7 @@ class TestProfileSummary:
         # plan block
         for k in ("plan", "declared_plan", "trial_status", "days_left"):
             assert k in b["plan"]
-        assert b["plan"]["plan"] in ("free", "pro", "elite")
+        assert b["plan"]["plan"] in ("free", "pro")
         # entitlements
         assert "features" in b["entitlements"]
         # quick access counts
@@ -493,12 +493,11 @@ class TestPlans:
         assert b["payments_enabled"] is False
         assert isinstance(b.get("payments_note"), str) and b["payments_note"]
         keys = {p["key"]: p for p in b["plans"]}
-        for k in ("free", "pro", "elite"):
-            assert k in keys
-        assert keys["pro"]["monthly"] == 299
-        assert keys["pro"]["yearly"] == 2999
-        assert keys["elite"]["monthly"] == 699
-        assert keys["elite"]["yearly"] == 6999
+        # Two tiers only: the Elite tier was dropped before launch.
+        assert set(keys) == {"free", "pro"}
+        assert keys["free"]["monthly"] == 0
+        assert keys["pro"]["monthly"] == 59
+        assert keys["pro"]["yearly"] == 599
 
     def test_upgrade_returns_503(self, auth):
         r = auth["session"].post(f"{API}/plans/upgrade", headers=auth["headers"])

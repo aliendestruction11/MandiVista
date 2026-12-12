@@ -159,18 +159,22 @@ class TestCommoditiesList:
         r = auth["session"].get(f"{API}/commodities", headers=auth["headers"])
         assert r.status_code == 200
         body = r.json()
-        assert body["total"] == 18
-        assert len(body["items"]) == 18
+        # The catalogue grows as an admin publishes more commodities, so the counts
+        # are checked for consistency rather than against the size of the first seed.
+        assert body["total"] == len(body["items"]) >= 18
         assert "watchlist" in body
         # in_watchlist flags present
         assert all("in_watchlist" in i for i in body["items"])
 
         cats = {c["key"]: c["count"] for c in body["categories"]}
-        assert cats.get("spices") == 5
-        assert cats.get("grains") == 4
-        assert cats.get("pulses") == 4
-        assert cats.get("oilseeds") == 3
-        assert cats.get("cotton") == 2
+        by_category: dict[str, int] = {}
+        for item in body["items"]:
+            by_category[item["category"]] = by_category.get(item["category"], 0) + 1
+        for key, count in by_category.items():
+            assert cats.get(key) == count, (key, cats.get(key), count)
+        assert sum(by_category.values()) == body["total"]
+        for key in ("spices", "grains", "pulses", "oilseeds", "cotton"):
+            assert cats.get(key, 0) >= 1, (key, cats)
         # cotton must be labelled as "Others" per spec
         label_by_key = {c["key"]: c["label"] for c in body["categories"]}
         assert label_by_key.get("cotton") == "Others"
@@ -179,8 +183,9 @@ class TestCommoditiesList:
         r = auth["session"].get(f"{API}/commodities", params={"category": "spices"}, headers=auth["headers"])
         assert r.status_code == 200
         items = r.json()["items"]
-        assert len(items) == 5
         assert all(i["category"] == "spices" for i in items)
+        slugs = {i["slug"] for i in items}
+        assert {"jeera", "coriander-seed", "turmeric"}.issubset(slugs), slugs
 
     def test_search_jeera(self, auth):
         r = auth["session"].get(f"{API}/commodities", params={"q": "jeera"}, headers=auth["headers"])

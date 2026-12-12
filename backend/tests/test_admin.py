@@ -20,7 +20,7 @@ import uuid
 import pytest
 import requests
 
-from conftest import API, login, unique_mobile
+from conftest import API, consent_version, login, unique_mobile
 
 ADMIN_MOBILE = "9999000001"
 PRO_TRIAL_MOBILE = "9733844714"
@@ -524,7 +524,7 @@ class TestSubsAndLogs:
         r = admin_auth["session"].get(f"{API}/admin/subscriptions", headers=admin_auth["headers"])
         assert r.status_code == 200, r.text
         b = r.json()
-        for k in ("free", "pro", "elite", "trials"):
+        for k in ("free", "pro", "trials"):
             assert k in b["counts"]
         assert isinstance(b["items"], list)
         assert b.get("revenue_note")
@@ -691,13 +691,15 @@ class TestMutualContactsCorrected:
         r_a = a["session"].post(
             f"{API}/contacts/sync",
             json={"contacts": [{"mobile": third, "name": "Ramesh from A phonebook"},
-                               {"mobile": a["mobile"], "name": "Me"}]},
+                               {"mobile": a["mobile"], "name": "Me"}],
+                "consent_version": consent_version(),
+            },
             headers=a["headers"],
         )
         assert r_a.status_code == 200, r_a.text
         r_b = b["session"].post(
             f"{API}/contacts/sync",
-            json={"mobiles": [third, b["mobile"]]},
+            json={"mobiles": [third, b["mobile"]], "consent_version": consent_version()},
             headers=b["headers"],
         )
         assert r_b.status_code == 200, r_b.text
@@ -735,7 +737,7 @@ class TestMutualContactsCorrected:
         before = mc.get("business_count", 0)
         r = a["session"].post(
             f"{API}/contacts/sync",
-            json={"contacts": [{"mobile": a["mobile"], "name": "Me"}]},
+            json={"contacts": [{"mobile": a["mobile"], "name": "Me"}], "consent_version": consent_version()},
             headers=a["headers"],
         )
         assert r.status_code == 200
@@ -747,7 +749,7 @@ class TestMutualContactsCorrected:
         third = unique_mobile()
         r = b["session"].post(
             f"{API}/contacts/sync",
-            json={"mobiles": [third]},
+            json={"mobiles": [third], "consent_version": consent_version()},
             headers=b["headers"],
         )
         assert r.status_code == 200, r.text
@@ -772,7 +774,7 @@ class TestMutualContactsPro:
         _onboard_if_needed(b, business_name="TEST_MC_ProB")
         b["session"].post(
             f"{API}/contacts/sync",
-            json={"mobiles": [third]},
+            json={"mobiles": [third], "consent_version": consent_version()},
             headers=b["headers"],
         )
 
@@ -780,7 +782,7 @@ class TestMutualContactsPro:
         my_label = f"TEST_ProLabel_{random.randint(1000,9999)}"
         pro["session"].post(
             f"{API}/contacts/sync",
-            json={"contacts": [{"mobile": third, "name": my_label}]},
+            json={"contacts": [{"mobile": third, "name": my_label}], "consent_version": consent_version()},
             headers=pro["headers"],
         )
 

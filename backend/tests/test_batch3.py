@@ -142,7 +142,7 @@ class TestCommodityMarket:
         )
         assert r.status_code == 404, r.text
 
-    @pytest.mark.parametrize("period", ["7D", "1M", "3M", "1Y", "ALL"])
+    @pytest.mark.parametrize("period", ["7D", "1M", "3M", "6M", "1Y", "ALL"])
     def test_period_chart_length(self, existing_user, base_url, period):
         c = existing_user["client"]
         cid = get_commodity_id(c, base_url, existing_user["tokens"], slug="coriander-seed")
@@ -153,22 +153,24 @@ class TestCommodityMarket:
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["period"] == period
-        assert body["available_periods"] == ["7D", "1M", "3M", "1Y", "ALL"]
+        assert body["available_periods"] == ["7D", "1M", "3M", "6M", "1Y", "ALL"]
         assert isinstance(body["chart"], list)
         assert isinstance(body["arrivals_chart"], list)
 
     def test_period_lengths_grow(self, existing_user, base_url):
-        """7D chart should be <= 1M <= 3M <= 1Y <= ALL."""
+        """7D chart should be <= 1M <= 3M <= 6M <= 1Y <= ALL."""
         c = existing_user["client"]
         cid = get_commodity_id(c, base_url, existing_user["tokens"], slug="coriander-seed")
         lengths = {}
-        for p in ["7D", "1M", "3M", "1Y", "ALL"]:
+        for p in ["7D", "1M", "3M", "6M", "1Y", "ALL"]:
             r = c.get(
                 f"{base_url}/commodities/{cid}/market?period={p}",
                 headers=auth_headers(existing_user["tokens"]),
             )
             lengths[p] = len(r.json()["chart"])
-        assert lengths["7D"] <= lengths["1M"] <= lengths["3M"] <= lengths["1Y"] <= lengths["ALL"], lengths
+        assert (
+            lengths["7D"] <= lengths["1M"] <= lengths["3M"] <= lengths["6M"] <= lengths["1Y"] <= lengths["ALL"]
+        ), lengths
         # At least the shortest should still have some data if commodity has ingested obs
         assert lengths["ALL"] >= lengths["7D"]
 

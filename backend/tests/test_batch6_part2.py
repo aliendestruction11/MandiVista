@@ -1,7 +1,7 @@
 """Batch 6 part 2 — Pricing, WhatsApp webhook, Sources, Weekly report, Commodity Photos.
 
 Focus:
-  - GET /api/plans locked pricing (Pro 299/2999, Elite 699/6999)
+  - GET /api/plans locked pricing (Free 0, Pro 59/599)
   - Webhook verify 503, receive 200 (empty messages skipped)
   - Webhook -> ingestion pending -> review/approve pipeline parity
   - /api/admin/sources list/create/toggle + 409 duplicate + 403 non-admin
@@ -39,23 +39,22 @@ class TestPricing:
         body = r.json()
         plans = body["plans"] if isinstance(body, dict) and "plans" in body else body
         by_key = {p.get("key") or p.get("id"): p for p in plans}
-        assert "pro" in by_key and "elite" in by_key, list(by_key)
+        # Two tiers only: the Elite tier was dropped before launch.
+        assert set(by_key) == {"free", "pro"}, list(by_key)
 
-        pro, elite = by_key["pro"], by_key["elite"]
-        assert pro.get("monthly") == 299, pro
-        assert pro.get("yearly") == 2999, pro
-        assert elite.get("monthly") == 699, elite
-        assert elite.get("yearly") == 6999, elite
+        pro = by_key["pro"]
+        assert pro.get("monthly") == 59, pro
+        assert pro.get("yearly") == 599, pro
 
-        if "free" in by_key:
-            free = by_key["free"]
-            blob = str(free).lower()
-            assert "unlimited watchlist" in blob, f"free plan missing 'Unlimited watchlist' copy: {free}"
+        free = by_key["free"]
+        assert free.get("monthly") == 0 and free.get("yearly") == 0, free
+        # The wording of the free tier's bullets is a product choice; only the
+        # price and the fact that it advertises something are contractual here.
+        assert free.get("features"), free
 
         # Guard against reappearance of old prices anywhere in payload
         raw = str(body)
-        for banned in ("499", "999"):
-            # Allow if only within legit numbers like 6999/2999; check as word boundary-ish
+        for banned in ("299", "499", "999", "2999", "6999"):
             import re
             assert not re.search(rf"(?<!\d){banned}(?!\d)", raw), f"banned price {banned} found in /plans"
 
@@ -198,7 +197,7 @@ class TestWeeklyReport:
         for g in b["groups"]:
             # usable_pct must be present per PRD
             assert "usable_pct" in g, g
-        assert set(["free", "pro", "elite", "trials"]).issubset(b["plans"].keys())
+        assert set(["free", "pro", "trials"]).issubset(b["plans"].keys())
         assert b.get("revenue_note")
 
     @pytest.mark.parametrize("weeks", [1, 2, 3])

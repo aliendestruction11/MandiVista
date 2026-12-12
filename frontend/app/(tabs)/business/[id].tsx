@@ -22,8 +22,9 @@ type Contact = {
   label: string | null;
   type: string | null;
   masked_mobile: string | null;
-  mobile: string | null;
-  email: string | null;
+  // Both are absent unless the viewer is entitled to full contacts.
+  mobile?: string | null;
+  email?: string | null;
   whatsapp_enabled: boolean;
 };
 

@@ -141,14 +141,15 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
         "gst_verified": bool(doc.get("gst_number")) and doc.get("verification_status") == "verified",
         "iec_number": doc.get("iec_number"),
         "commodities": await commodity_names(db, business_id),
+        # Without the entitlement the real number and email are not sent at all —
+        # not even as null keys, so there is no field for a later change to fill in.
         "contacts": [
             {
                 "label": c.get("contact_name") or TYPE_LABELS.get(types[0] if types else "", ""),
                 "type": c.get("contact_type"),
                 "masked_mobile": mask_mobile(c.get("mobile")),
-                "mobile": c.get("mobile") if full_contacts else None,
-                "email": c.get("email") if full_contacts else None,
                 "whatsapp_enabled": c.get("whatsapp_enabled", True),
+                **({"mobile": c.get("mobile"), "email": c.get("email")} if full_contacts else {}),
             }
             for c in contacts
         ],

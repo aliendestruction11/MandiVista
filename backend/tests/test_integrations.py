@@ -335,8 +335,10 @@ class TestPayments:
     def test_plan_prices_are_the_locked_ones(self, trader):
         plans = trader["session"].get(f"{API}/plans", headers=trader["headers"]).json()
         by_key = {plan["key"]: plan for plan in plans["plans"]}
-        assert by_key["pro"]["monthly"] == 299 and by_key["pro"]["yearly"] == 2999
-        assert by_key["elite"]["monthly"] == 699 and by_key["elite"]["yearly"] == 6999
+        assert by_key["free"]["monthly"] == 0 and by_key["free"]["yearly"] == 0
+        assert by_key["pro"]["monthly"] == 59 and by_key["pro"]["yearly"] == 599
+        # Two tiers only: an Elite tier was dropped before launch.
+        assert set(by_key) == {"free", "pro"}
 
 
 # ----------------------------------------------------------------- audit trail

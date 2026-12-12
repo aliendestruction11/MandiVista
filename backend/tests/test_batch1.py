@@ -5,7 +5,7 @@ import time
 import pytest
 import requests
 
-from conftest import API, login, request_otp, unique_mobile, verify_otp
+from conftest import API, consent_version, login, request_otp, unique_mobile, verify_otp
 
 
 # --------- Utility: ObjectId leak detector ---------
@@ -212,7 +212,8 @@ class TestReference:
         assert r.status_code == 200
         j = r.json()
         cat_keys = {c["key"] for c in j["categories"]}
-        assert cat_keys == {"grains", "spices", "pulses", "oilseeds", "cotton"}
+        # The seven categories the picker offers. "cotton" is labelled "Others".
+        assert cat_keys == {"grains", "spices", "pulses", "oilseeds", "oils", "meals", "cotton"}
         slugs = {c["slug"] for c in j["commodities"]}
         expected = {"coriander-seed", "jeera", "soybean", "cotton", "maize"}
         assert expected.issubset(slugs), f"missing {expected - slugs}"
@@ -338,7 +339,7 @@ class TestContactsAndEntitlement:
         # B has the shared person saved
         client.post(
             f"{API}/contacts/sync",
-            json={"contacts": [{"mobile": shared, "name": "Ramesh Broker"}]},
+            json={"contacts": [{"mobile": shared, "name": "Ramesh Broker"}], "consent_version": consent_version()},
             headers=_bearer(tokensB["access_token"]),
         )
         # A has the same person plus their own number and a stranger
@@ -349,7 +350,8 @@ class TestContactsAndEntitlement:
                     {"mobile": shared, "name": "Ramesh Broker"},
                     {"mobile": mA, "name": "Me"},
                     {"mobile": unique_mobile(), "name": "Nobody"},
-                ]
+                ],
+                "consent_version": consent_version(),
             },
             headers=_bearer(tokensA["access_token"]),
         )
@@ -367,12 +369,12 @@ class TestContactsAndEntitlement:
         shared = unique_mobile()
         client.post(
             f"{API}/contacts/sync",
-            json={"contacts": [{"mobile": shared, "name": "Shared Person"}]},
+            json={"contacts": [{"mobile": shared, "name": "Shared Person"}], "consent_version": consent_version()},
             headers=_bearer(tokensB["access_token"]),
         )
         client.post(
             f"{API}/contacts/sync",
-            json={"contacts": [{"mobile": shared, "name": "Shared Person"}]},
+            json={"contacts": [{"mobile": shared, "name": "Shared Person"}], "consent_version": consent_version()},
             headers=_bearer(tokensA["access_token"]),
         )
         r = client.get(f"{API}/contacts/mutual", headers=_bearer(tokensA["access_token"]))
