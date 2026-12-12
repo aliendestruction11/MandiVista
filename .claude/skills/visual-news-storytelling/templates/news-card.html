@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- MandiVista News card, 1080x1350. Replace every {{...}}. One gold accent only. -->
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;800&family=Noto+Sans+Devanagari:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root{--green:#0F6B3A;--navy:#0B1F3A;--gold:#D4A017;--up:#22A06B;--down:#EF4444;--bg:#F8FAFC;--muted:#94A3B8}
+  html,body{margin:0;padding:0}
+  section{width:1080px;height:1350px;box-sizing:border-box;padding:96px 88px;background:var(--navy);color:#fff;
+    font-family:"Plus Jakarta Sans","Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;page-break-after:always;position:relative}
+  .tag{font-weight:800;font-size:30px;letter-spacing:.08em;text-transform:uppercase;color:var(--bg);opacity:.8}
+  .verified{display:inline-block;margin-left:16px;padding:6px 18px;border:3px solid var(--gold);color:var(--gold);border-radius:999px;font-size:26px}
+  .number{font-weight:800;font-size:200px;line-height:1;color:var(--gold);margin-top:140px}
+  h1{font-weight:800;font-size:72px;line-height:1.12;margin:40px 0 0}
+  .hi{font-weight:500;font-size:44px;margin-top:28px;opacity:.9}
+  .source{margin-top:auto;font-weight:400;font-size:28px;color:var(--muted)}
+  .brand{position:absolute;right:88px;bottom:96px;font-weight:800;font-size:30px;color:#fff}
+</style></head><body>
+<section>
+  <div class="tag">Mandi Pulse · {{COMMODITY}}<!-- <span class="verified">Verified</span> only with 2 agreeing sources --></div>
+  <div class="number">{{BIG_NUMBER}}</div>
+  <h1>{{HEADLINE_MAX_12_WORDS}}</h1>
+  <div class="hi">{{HINDI_LINE}}</div>
+  <div class="source">Source: {{SOURCE}}, {{DATE}}. Data as of {{DATE}}. Not trading advice.</div>
+  <div class="brand">MandiVista</div>
+</section>
+</body></html>

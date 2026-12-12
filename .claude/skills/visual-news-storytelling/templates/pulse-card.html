@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- MandiVista Pulse card, 1080x1350. Direction only: set class on .badge to up | flat | down. -->
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;800&family=Noto+Sans+Devanagari:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root{--green:#0F6B3A;--navy:#0B1F3A;--gold:#D4A017;--up:#22A06B;--down:#EF4444;--bg:#F8FAFC;--muted:#94A3B8}
+  html,body{margin:0;padding:0}
+  section{width:1080px;height:1350px;box-sizing:border-box;padding:96px 88px;background:var(--bg);color:var(--navy);
+    font-family:"Plus Jakarta Sans","Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;page-break-after:always}
+  .meta{font-weight:500;font-size:32px;color:var(--muted)}
+  h1{font-weight:800;font-size:120px;line-height:1;margin:120px 0 48px}
+  .badge{align-self:flex-start;font-weight:800;font-size:56px;padding:20px 44px;border-radius:999px;color:#fff}
+  .badge.up{background:var(--up)} .badge.flat{background:var(--muted)} .badge.down{background:var(--down)}
+  .why{font-weight:500;font-size:44px;line-height:1.3;margin-top:64px}
+  .why b{color:var(--gold)}
+  .source{margin-top:auto;font-weight:400;font-size:28px;color:var(--muted)}
+  .cta{background:var(--green);color:#fff;font-weight:800;font-size:34px;padding:28px 36px;border-radius:20px;margin-top:32px}
+</style></head><body>
+<section>
+  <div class="meta">{{MANDI}} · {{DATE}}</div>
+  <h1>{{COMMODITY}}</h1>
+  <div class="badge up">Bullish · तेजी</div><!-- Neutral · स्थिर (flat)  |  Bearish · मंदी (down) -->
+  <div class="why">{{ONE_LINE_REASON_WITH_<b>ONE_GOLD_NUMBER</b>}}</div>
+  <div class="source">Direction only, not advice. Source: {{SOURCE}}, {{DATE}}.</div>
+  <div class="cta">Track {{COMMODITY}} daily on MandiVista · Link in bio</div>
+</section>
+</body></html>
