@@ -175,19 +175,19 @@ async def commodity_market(
         ).sort("observed_on", -1).to_list(2500)
         if not vrows:
             continue
-        latest = vrows[0]["observed_on"]
+        variant_day = vrows[0]["observed_on"]
         freq: dict[str, int] = {}
         for v in vrows:
             freq[v["variant"]] = freq.get(v["variant"], 0) + 1
-        todays = [v for v in vrows if v["observed_on"] == latest]
+        todays = [v for v in vrows if v["observed_on"] == variant_day]
         todays.sort(key=lambda v: -freq[v["variant"]])
         grades = []
         for v in todays[:6]:
-            prev = next((p for p in vrows if p["variant"] == v["variant"] and p["observed_on"] < latest), None)
+            prev = next((p for p in vrows if p["variant"] == v["variant"] and p["observed_on"] < variant_day), None)
             chg = round((v["modal_price"] - prev["modal_price"]) / prev["modal_price"] * 100, 2) if prev and prev["modal_price"] else None
             grades.append({"grade": v["variant"], "price": v["modal_price"], "min_price": v["min_price"],
                            "max_price": v["max_price"], "change_pct": chg})
-        if len(grades) >= 2 and latest == m.get("observed_on"):
+        if len(grades) >= 2 and variant_day == m.get("observed_on"):
             m["grades"] = sorted(grades, key=lambda g: -g["price"])
 
     # Stats describe the SELECTED period, which is what the screen labels them with.
