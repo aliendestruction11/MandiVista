@@ -1,0 +1,6 @@
+{"scenes":[
+{"n":1,"visual":"Notification title card, real document crop","provenance":"SOURCED_IMAGE","asset_source":"example.org sample, licence: n/a","narration":"A duty changed on a set date.","caption":"DUTY CHANGE","claim_refs":["C1"]},
+{"n":2,"visual":"Stat card: 10 units","provenance":"DATA_VIZ","narration":"The quantity is ten units.","caption":"10 UNITS","claim_refs":["C2"]},
+{"n":3,"visual":"Flow diagram: port to processor","provenance":"GENERATED_ILLUSTRATION","narration":"Here is how it flows.","caption":"Illustration: flow","claim_refs":[]},
+{"n":4,"visual":"Bars: before vs after","provenance":"DATA_VIZ","narration":"Compare before and after.","caption":"BEFORE vs AFTER","claim_refs":["C1"]},
+{"n":5,"visual":"Source card","provenance":"SOURCED_IMAGE","asset_source":"example.org","narration":"Sources are in the carousel.","caption":"SOURCES","claim_refs":["C1"]}]}

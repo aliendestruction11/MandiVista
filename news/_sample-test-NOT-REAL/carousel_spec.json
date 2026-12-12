@@ -1,0 +1,6 @@
+{"format":"feed","name":"sample","slides":[
+{"type":"cover","kicker":"SAMPLE — NOT REAL","title":"Duty change: what moves for processors","subtitle":"Tooling test fixture"},
+{"type":"stat","label":"SAMPLE quantity","value":"10 units","delta":"+2.1%","direction":"up","note":"SAMPLE — NOT REAL DATA","source":"example.org"},
+{"type":"bars","title":"Before vs after (SAMPLE)","unit":"units","items":[["Before",12.3],["After",10.1]]},
+{"type":"bullets","title":"Who is affected","items":["Importers: landed cost","Processors: margin","Traders: spreads"]},
+{"type":"source","items":["Sample notification — https://example.org/sample-notification"]}]}
