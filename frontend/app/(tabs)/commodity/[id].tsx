@@ -1194,11 +1194,13 @@ const baseStyles = StyleSheet.create({
   gPrice: { ...type.caption, fontFamily: fonts.semibold, color: colors.text, minWidth: 70, textAlign: "right" },
   mrow: { paddingVertical: 9, gap: 6, borderTopWidth: 1, borderTopColor: colors.divider },
   mtop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  mbottom: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // Wraps on a narrow phone: the yesterday price used to be given whatever width was
+  // left after the two pills, which on a 360pt screen cut it to "Yesterday ...".
+  mbottom: { flexDirection: "row", alignItems: "center", gap: 8, rowGap: 6, flexWrap: "wrap" },
   mName: { ...type.h3, fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text, flexShrink: 1 },
   mState: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 1 },
   mPrice: { ...type.numMd, fontFamily: fonts.extrabold, fontSize: 15.5, lineHeight: 21, color: colors.text, flexShrink: 0 },
-  mYest: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flex: 1, textAlign: "right" },
+  mYest: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.textSecondary, flexShrink: 0 },
   chg: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   chgText: { ...type.tiny, fontFamily: fonts.bold, fontSize: 10, lineHeight: 14 },
   root: { flex: 1, backgroundColor: colors.surface },

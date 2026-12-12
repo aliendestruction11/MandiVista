@@ -162,7 +162,7 @@ async def commodity_market(
             }
         )
     # Show the benchmark mandi first, then the markets that actually quote this commodity most
-    # often. A long tail of one-off markets is noise, so the table stops at eight.
+    # often. A long tail of one-off markets is noise, so the table stops at four.
     bench = (commodity.get("encyclopedia") or {}).get("reference_market")
     coverage = {name: len({d.get("observed_on") for d in rows}) for name, rows in by_market.items()}
     mandis.sort(key=lambda m: (m["market_name"] != bench, -coverage.get(m["market_name"], 0)))
