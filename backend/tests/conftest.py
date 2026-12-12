@@ -89,3 +89,19 @@ def consent_version() -> str:
         assert r.status_code == 200, r.text
         _CONSENT_VERSION = r.json()["version"]
     return _CONSENT_VERSION
+
+def mongod_reachable() -> bool:
+    """True when MONGO_URL answers. A few tests read the database directly."""
+    try:
+        from pymongo import MongoClient
+
+        MongoClient(os.environ["MONGO_URL"], serverSelectionTimeoutMS=1500).admin.command("ping")
+        return True
+    except Exception:
+        return False
+
+
+requires_mongod = pytest.mark.skipif(
+    not mongod_reachable(),
+    reason="needs a reachable MongoDB at MONGO_URL (these tests read the database directly)",
+)

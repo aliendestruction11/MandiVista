@@ -92,25 +92,36 @@ def admin_auth():
         except Exception:
             pass
 
-    # OTP is rate limited to 8 sends/hour; in tests mint the admin token directly.
-    import asyncio
-
-    from dotenv import load_dotenv
-
-    load_dotenv("/app/backend/.env")
-    from app.core.db import get_db
-    from app.core.security import create_access_token
-
-    async def _admin_id() -> str:
-        doc = await get_db().users.find_one({"mobile": ADMIN_MOBILE})
-        assert doc, "admin user is not seeded"
-        return str(doc["_id"])
-
-    token = create_access_token(asyncio.run(_admin_id()), "super_admin")
-    with open(ADMIN_TOKEN_CACHE, "w") as f:
-        json.dump({"token": token}, f)
+    # Sign the admin in over the API, the same way the panel does. The token is cached
+    # because the admin number shares the ordinary OTP quota.
     session = requests.Session()
     session.headers.update({"Content-Type": "application/json"})
+    r = session.post(f"{API}/auth/request-otp", json={"mobile": ADMIN_MOBILE})
+    assert r.status_code == 200, r.text
+    code = r.json().get("dev_code")
+    if code:
+        v = session.post(f"{API}/auth/verify-otp", json={"mobile": ADMIN_MOBILE, "code": code})
+        assert v.status_code == 200, v.text
+        token = v.json()["access_token"]
+    else:
+        # A deployment with a real SMS provider does not hand back the code, so fall back
+        # to signing a token against the database the API is using.
+        import asyncio
+
+        from dotenv import load_dotenv
+
+        load_dotenv("/app/backend/.env")
+        from app.core.db import get_db
+        from app.core.security import create_access_token
+
+        async def _admin_id() -> str:
+            doc = await get_db().users.find_one({"mobile": ADMIN_MOBILE})
+            assert doc, "admin user is not seeded"
+            return str(doc["_id"])
+
+        token = create_access_token(asyncio.run(_admin_id()), "super_admin")
+    with open(ADMIN_TOKEN_CACHE, "w") as f:
+        json.dump({"token": token}, f)
     return {
         "session": session,
         "mobile": ADMIN_MOBILE,
@@ -245,9 +256,12 @@ class TestAdminIngestion:
                 return it
         return None
 
+    # A price that agrees with nearby prices is auto-validated and published by the run,
+    # so it never reaches the review queue. These tests are about the queue, so each message
+    # carries a wide min-max spread: that is flagged for a human whatever history exists.
     def test_wellformed_dhaniya_parses(self, admin_auth):
         marker = f"TEST_DHANIYA_{random.randint(10000,99999)}"
-        text = f"Kota Mandi Dhaniya Double Parrot 7250-7300 Rs/Quintal 4200 bags {marker}"
+        text = f"Kota Mandi Dhaniya Double Parrot 4500-9000 Rs/Quintal 4200 bags {marker}"
         self._post_message(admin_auth, text)
         run = self._run(admin_auth)
         assert run["parsed"] >= 1
@@ -256,7 +270,7 @@ class TestAdminIngestion:
         assert item["commodity_name"] == "Dhaniya"
         assert item["market_name"] == "Kota"
         assert item["grade"] == "Double Parrot"
-        assert item["modal_price"] == 7275
+        assert item["modal_price"] == 6750
         assert item["arrivals"] == 4200
         assert item["confidence"] == 100
         assert item["confidence_band"] == "high"
@@ -279,10 +293,10 @@ class TestAdminIngestion:
 
     def test_hindi_trade_aliases_parse(self, admin_auth):
         cases = [
-            ("jeera",   f"Unjha Jeera Bold 22700-22900 Rs/Quintal 5000 bags TEST_J_{random.randint(1,99999)}",  "Jeera"),
-            ("saunf",   f"Gondal saunf Export Quality 12400-12500 Rs/Quintal TEST_S_{random.randint(1,99999)}", "Saunf"),
-            ("sarson",  f"Sri Ganganagar sarson 5600-5700 Rs/Quintal 3100 bags TEST_M_{random.randint(1,99999)}", "Mustard"),
-            ("kapas",   f"Rajkot kapas narma 6800-6900 Rs/Quintal 900 bags TEST_K_{random.randint(1,99999)}",  None),
+            ("jeera",   f"Unjha Jeera Bold 14000-25000 Rs/Quintal 5000 bags TEST_J_{random.randint(1,99999)}",  "Jeera"),
+            ("saunf",   f"Gondal saunf Export Quality 8000-14000 Rs/Quintal TEST_S_{random.randint(1,99999)}", "Saunf"),
+            ("sarson",  f"Sri Ganganagar sarson 3500-6000 Rs/Quintal 3100 bags TEST_M_{random.randint(1,99999)}", "Mustard"),
+            ("kapas",   f"Rajkot kapas narma 4000-7000 Rs/Quintal 900 bags TEST_K_{random.randint(1,99999)}",  None),
         ]
         for _alias, text, expected_commodity in cases:
             self._post_message(admin_auth, text)
@@ -325,7 +339,7 @@ class TestAdminIngestion:
 
     def test_single_approve_removes_from_pending_and_publishes(self, admin_auth):
         marker = f"TEST_APPROVE_{random.randint(10000,99999)}"
-        text = f"Kota Mandi Dhaniya Eagle 7100-7150 Rs/Quintal 1200 bags {marker}"
+        text = f"Kota Mandi Dhaniya Eagle 4200-7200 Rs/Quintal 1200 bags {marker}"
         admin_auth["session"].post(
             f"{API}/admin/ingestion/messages", json={"text": text}, headers=admin_auth["headers"]
         )
@@ -376,7 +390,7 @@ class TestAdminIngestion:
             markers.append(m)
             admin_auth["session"].post(
                 f"{API}/admin/ingestion/messages",
-                json={"text": f"Unjha Jeera FAQ 21500-21600 Rs/Quintal 3200 bags {m}"},
+                json={"text": f"Unjha Jeera FAQ 13000-22000 Rs/Quintal 3200 bags {m}"},
                 headers=admin_auth["headers"],
             )
         admin_auth["session"].post(f"{API}/admin/ingestion/run", headers=admin_auth["headers"])
@@ -400,7 +414,7 @@ class TestAdminIngestion:
         marker = f"TEST_REJECT_{random.randint(10000,99999)}"
         admin_auth["session"].post(
             f"{API}/admin/ingestion/messages",
-            json={"text": f"Kota Mandi Dhaniya Badami 6600-6700 Rs/Quintal 500 bags {marker}"},
+            json={"text": f"Kota Mandi Dhaniya Badami 4000-6800 Rs/Quintal 500 bags {marker}"},
             headers=admin_auth["headers"],
         )
         admin_auth["session"].post(f"{API}/admin/ingestion/run", headers=admin_auth["headers"])

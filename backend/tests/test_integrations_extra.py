@@ -16,7 +16,7 @@ import requests
 from motor.motor_asyncio import AsyncIOMotorClient
 from bson import ObjectId
 
-from conftest import API, unique_mobile
+from conftest import API, mongod_reachable, requires_mongod, unique_mobile
 
 ADMIN_MOBILE = "9999000001"
 ADMIN_TOKEN_CACHE = os.path.join(tempfile.gettempdir(), "mv_admin_token.json")
@@ -76,6 +76,7 @@ def market_admin():
 
 
 # --------------------------------------------------------- market_admin RBAC
+@requires_mongod
 class TestMarketAdminAccess:
     def test_market_admin_can_hit_dashboard(self, market_admin):
         r = market_admin["session"].get(f"{API}/admin/dashboard", headers=market_admin["headers"])
@@ -142,6 +143,7 @@ class TestSecretLeakage:
         detail = s.get(f"{API}/admin/integrations/ai", headers=h).json()
         assert detail["values"]["api_key"].endswith("9999"), detail["values"]
 
+    @requires_mongod
     def test_mongo_stored_as_ciphertext(self, admin):
         import asyncio
         async def check():
@@ -226,6 +228,8 @@ class TestUnauth:
 @pytest.fixture(scope="module", autouse=True)
 def cleanup_at_end():
     yield
+    if not mongod_reachable():
+        return
     import asyncio
     async def wipe():
         client = AsyncIOMotorClient(MONGO_URL)
