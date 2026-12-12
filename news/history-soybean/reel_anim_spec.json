@@ -1,0 +1,15 @@
+{"name":"soybean-history","scenes":[
+ {"type":"countup","dur":2.8,"dark":true,"label":"Production, 1970","value":10000,"suffix":" t",
+  "note":"Yield 0.43 t/ha","caption":"1970: 10,000 t (as reported)","source":"ThePrint (opinion), attributed"},
+ {"type":"bars","dur":3.6,"title":"By 2022-23","unit":"million tonnes · as reported",
+  "items":[["1970",0.01],["2022-23",14]],"callout":"~1,400x","callout_note":"Per those figures, over 50 years",
+  "caption":"2022-23: 14 million t","source":"ThePrint (opinion), attributed"},
+ {"type":"cartoon","dur":2.8,"title":"Field to mill","note":"Crush gives oil and meal - the traded products.",
+  "caption":"Illustration: field to mill"},
+ {"type":"percent","dur":4.0,"label":"Madhya Pradesh","value":57,
+  "note":"Reports put MP at about 57% of soybean area.","caption":"MP: ~57% of area",
+  "source":"Springer s40003-013-0088-0 (date of share unconfirmed)"},
+ {"type":"timeline","dur":4.0,"title":"1979","items":["OILFED set up","SOPA set up, Indore"],
+  "note":"Records show both were set up in 1979.","caption":"1979: SOPA, OILFED","source":"Asian Agri-History (attributed)"},
+ {"type":"sources","dur":4.0,"dark":true,"items":["ThePrint opinion (theprint.in)","ICAR J. Oilseeds Res. (epubs.icar.org.in)","Springer s40003-013-0088-0","Asian Agri-History: Success of Soybean in India","Status: PARTIAL - primary series to be added"],
+  "loop":"10,000 t  ->  14 million t","caption":"SOURCES"}]}
