@@ -37,6 +37,7 @@ export default function AdminIngestion() {
   const [pullTo, setPullTo] = useState("");
   const [pullNote, setPullNote] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   const load = useCallback(async (p: number, confidence: string | null) => {
     try {
@@ -66,6 +67,10 @@ export default function AdminIngestion() {
     api<{ commodities: { id: string; name: string }[] }>("/reference/commodities")
       .then((data) => setCommodities(data.commodities))
       .catch(() => setCommodities([]));
+    // Pulling prices back is a super-admin power, so the panel is only shown to one.
+    api<{ role: string }>("/admin/me", { auth: true })
+      .then((me) => setIsSuperAdmin(me.role === "super_admin"))
+      .catch(() => setIsSuperAdmin(false));
   }, []);
 
   const pullBack = async () => {
@@ -197,6 +202,7 @@ export default function AdminIngestion() {
             <AppButton testID="ingestion-add-message" label="Ingest & parse" loading={working} onPress={addMessage} />
           </Panel>
 
+          {isSuperAdmin ? (
           <Panel testID="ingestion-pull-panel" title="Pull back published prices">
             <Text style={adminStyles.note}>
               Sets matching published rows back to rejected, so they leave the app at once. Give at
@@ -267,6 +273,7 @@ export default function AdminIngestion() {
               onPress={() => setConfirming(true)}
             />
           </Panel>
+          ) : null}
 
           <ConfirmSheet
             testID="pull-confirm"

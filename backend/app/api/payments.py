@@ -134,9 +134,8 @@ async def subscribe(payload: SubscribeIn, user: User = Depends(get_current_user)
             "created_at": datetime.now(timezone.utc),
         }
     )
-    if priced["offer"]:
-        from bson import ObjectId
-        await db.offers.update_one({"_id": ObjectId(priced["offer"]["id"])}, {"$inc": {"used": 1}})
+    # The offer's use is counted when the payment actually goes through (see _grant),
+    # not here: an abandoned checkout must not eat one of a coupon's limited uses.
     return {
         "checkout_id": checkout_id,
         "subscription_id": created["id"],
@@ -243,6 +242,17 @@ async def _grant(db, row: dict, status: str, payment_id: Optional[str] = None) -
     if payment_id:
         update["razorpay_payment_id"] = payment_id
     await db.payment_checkouts.update_one({"_id": row["_id"]}, {"$set": update})
+
+    # Count the coupon once, on the first successful grant. Razorpay sends
+    # authenticated, activated and charged for the same subscription.
+    if row.get("offer_id") and not row.get("offer_counted"):
+        from bson import ObjectId
+
+        counted = await db.payment_checkouts.update_one(
+            {"_id": row["_id"], "offer_counted": {"$ne": True}}, {"$set": {"offer_counted": True}}
+        )
+        if counted.modified_count:
+            await db.offers.update_one({"_id": ObjectId(row["offer_id"])}, {"$inc": {"used": 1}})
 
     sub = await get_or_create_subscription(db, row["user_id"])
     await db.subscriptions.update_one(
