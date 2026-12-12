@@ -133,6 +133,132 @@ GUIDE_ALIASES: dict[str, list[str]] = {
 }
 
 
+#: Oilmeals the uploaded guide does not carry. Same shape as a guide entry, trade facts only:
+#: no production shares, which would need a licensed source.
+EXTRA_GUIDE: dict[str, dict] = {
+    "mustard-doc": {
+        "id": "mustard-doc",
+        "local_name": "Sarson khal / Rapeseed meal",
+        "hs_code": "2306.41",
+        "futures": "None active",
+        "benchmark_markets": [
+            {"market": "Kota", "state": "Rajasthan", "note": "Large crushing cluster; quoted ex-plant"},
+            {"market": "Jaipur / Alwar / Bharatpur", "state": "Rajasthan", "note": "Mustard belt plants"},
+            {"market": "Kandla / Mundra", "state": "Gujarat", "note": "Export parcels, quoted USD/t FOB"},
+        ],
+        "varieties": [
+            "Solvent-extracted meal (DOC) – low residual oil, the export and feed standard",
+            "Expeller cake (khal) – higher residual oil, sold locally for cattle",
+            "De-oiled rapeseed cake for organic manure",
+        ],
+        "grades_and_specs": [
+            "Typical trade specs: protein 35-38%, residual oil 1-2% (solvent) or 5-8% (expeller), moisture ≤10%, sand/silica ≤3%",
+            "Export: South Korea, Thailand, Vietnam and Bangladesh buy on protein and sand content; glucosinolates limit poultry inclusion",
+            "Quoted ₹/tonne ex-plant for the domestic trade, USD/t FOB for export parcels",
+        ],
+        "producing_regions": "Rajasthan (Kota, Bharatpur, Alwar, Jaipur), Haryana, Uttar Pradesh and Gujarat crushing clusters",
+        "top_states": [],
+        "top_countries": [],
+        "uses": [
+            "Cattle and dairy feed – the largest use in India",
+            "Export meal \u2013 feed compounders in East and South-East Asia",
+            "Organic manure \u2013 and soil conditioner",
+        ],
+        "crop_calendar": {
+            "season": "Crush year follows the mustard crop",
+            "sowing": "Mustard sown Oct to mid-Nov",
+            "harvesting": "Mustard harvested Feb to Apr",
+            "arrivals": "Meal output peaks Mar to Jul, when crushing is at its heaviest",
+        },
+        "storage_handling": [
+            "Keep at or below 10% moisture in 50 kg PP bags on pallets; damp meal cakes and moulds",
+            "Ventilated godowns away from walls; meal picks up smells, so store clear of fertiliser and chemicals",
+            "Move stock first-in-first-out; protein does not fall but colour and smell age quickly",
+        ],
+    },
+    "groundnut-doc": {
+        "id": "groundnut-doc",
+        "local_name": "Mungfali khal / Groundnut meal",
+        "hs_code": "2305.00",
+        "futures": "None active",
+        "benchmark_markets": [
+            {"market": "Rajkot", "state": "Gujarat", "note": "Saurashtra crushing hub; ex-plant quotes"},
+            {"market": "Junagadh / Gondal", "state": "Gujarat", "note": "Expeller cake and meal"},
+            {"market": "Adoni", "state": "Andhra Pradesh", "note": "South Indian crushing centre"},
+        ],
+        "varieties": [
+            "Expeller cake (khal) – higher residual oil, sold to cattle feed",
+            "Solvent-extracted meal (DOC) – higher protein, lower oil",
+            "De-hulled / high-protein meal for compounders",
+        ],
+        "grades_and_specs": [
+            "Typical trade specs: protein 40-45% (expeller) to 45-50% (solvent), residual oil 1-2% (solvent) or 6-8% (expeller), moisture ≤10%, sand/silica ≤3%",
+            "Aflatoxin: buyers test every export parcel, and a failed lot is sold down into the domestic market",
+            "Quoted ₹/tonne ex-plant; parcels for export quoted USD/t FOB",
+        ],
+        "producing_regions": "Saurashtra (Rajkot, Junagadh, Gondal, Jamnagar) in Gujarat; Andhra Pradesh, Karnataka and Tamil Nadu crushing clusters",
+        "top_states": [],
+        "top_countries": [],
+        "uses": [
+            "Cattle and dairy feed – the richest common protein feed in the Indian market",
+            "Poultry and aqua feed \u2013 where aflatoxin tests pass",
+            "Organic manure \u2013 where the cake is unfit for feed",
+        ],
+        "crop_calendar": {
+            "season": "Crush year follows the groundnut crop",
+            "sowing": "Kharif groundnut sown Jun to Jul; summer crop Jan to Feb",
+            "harvesting": "Kharif harvested Oct to Nov; summer crop Apr to May",
+            "arrivals": "Meal output peaks Nov to Feb with the kharif crush",
+        },
+        "storage_handling": [
+            "Aflatoxin grows in damp, warm stock: keep moisture low and godowns dry and ventilated",
+            "Store in 50 kg PP bags on pallets, clear of walls; test before every export parcel",
+            "Move stock quickly; residual oil in expeller cake turns rancid within a few months",
+        ],
+    },
+    "castor-doc": {
+        "id": "castor-doc",
+        "local_name": "Arandi khal / Castor cake",
+        "hs_code": "2306.49",
+        "futures": "None active",
+        "benchmark_markets": [
+            {"market": "Deesa / Palanpur", "state": "Gujarat", "note": "North Gujarat castor belt; quoted ex-plant"},
+            {"market": "Mehsana / Kadi", "state": "Gujarat", "note": "Crushing cluster"},
+            {"market": "Kandla / Mundra", "state": "Gujarat", "note": "Export parcels of organic manure"},
+        ],
+        "varieties": [
+            "De-oiled castor cake (DOC) – the standard manure grade",
+            "Expeller castor cake – higher residual oil",
+            "Detoxified / composted castor meal for certified organic farms",
+        ],
+        "grades_and_specs": [
+            "Grade basis: nitrogen content is what buyers quote, with phosphorus and potash alongside; sold as manure, never by protein",
+            "Safety: not a feed at any grade – castor carries ricin and allergens, so it must never enter the feed chain",
+            "Quoted ₹/tonne ex-plant; export parcels quoted USD/t FOB, often against organic certification",
+        ],
+        "producing_regions": "North Gujarat (Banaskantha, Mehsana, Patan, Sabarkantha) and Rajasthan crushing clusters",
+        "top_states": [],
+        "top_countries": [],
+        "uses": [
+            "Organic manure \u2013 plantations, horticulture and certified organic farms",
+            "Soil treatment \u2013 nematode and pest suppression",
+            "Export \u2013 organic fertiliser buyers in East Asia and Europe",
+        ],
+        "crop_calendar": {
+            "season": "Crush year follows the castor crop",
+            "sowing": "Castor sown Jul to Aug (kharif), with irrigated sowing into Sep",
+            "harvesting": "Picked Dec to Mar in several rounds",
+            "arrivals": "Cake output peaks Feb to May with the main crush",
+        },
+        "storage_handling": [
+            "Store dry and covered; wet cake heats, caked lumps and loses its manure value",
+            "Keep it well away from feed, fodder and grain — castor cake is toxic to cattle and poultry",
+            "Bag on pallets in ventilated sheds; label clearly so it is never mistaken for an oilmeal feed",
+        ],
+    },
+}
+
+
 def _load_guide() -> dict[str, dict]:
     path = _Path(__file__).with_name("commodity_guide.json")
     if not path.exists():
@@ -141,6 +267,8 @@ def _load_guide() -> dict[str, dict]:
     for item in _json.loads(path.read_text(encoding="utf-8")).get("commodities", []):
         for slug in GUIDE_ALIASES.get(item["id"], [item["id"]]):
             out[slug] = item
+    for slug, item in EXTRA_GUIDE.items():
+        out.setdefault(slug, item)
     return out
 
 

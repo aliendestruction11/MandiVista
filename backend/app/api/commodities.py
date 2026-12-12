@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
+from app.data.commodity_about import ABOUT
 from app.data.commodity_guide import GUIDE, STORAGE_BY_CATEGORY, VARIETIES
 from app.services.guide_format import parse_specs, parse_uses, parse_varieties
 from app.models.entities import User
@@ -90,6 +91,7 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
         for n, d, u in VARIETIES.get(slug, [])
     ]
     g = GUIDE.get(slug)
+    written = ABOUT.get(slug, {})  # written copy for commodities the seeded encyclopedia misses
     # Seed codes are shown as their own chip groups, never mixed into the trade grades.
     guide_grades, cultivar_groups = parse_varieties(g) if g else ([], [])
     if not varieties:  # curated trade grades win; the uploaded guide fills the gaps
@@ -102,12 +104,12 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
         "in_watchlist": bool(
             await db.watchlist.find_one({"user_id": user.id, "commodity_id": commodity_id})
         ),
-        "botanical_name": enc.get("botanical_name"),
-        "family": enc.get("family"),
+        "botanical_name": enc.get("botanical_name") or written.get("botanical_name"),
+        "family": enc.get("family") or written.get("family"),
         "origin": enc.get("origin"),
         "type": enc.get("type"),
         "major_producers": enc.get("major_producers", []),
-        "about": enc.get("about") or commodity.get("description"),
+        "about": enc.get("about") or written.get("about") or commodity.get("description"),
         "highlights": enc.get("highlights", []),
         "quick_facts": enc.get("quick_facts", {}),
         "cultivation": enc.get("cultivation", {}),
