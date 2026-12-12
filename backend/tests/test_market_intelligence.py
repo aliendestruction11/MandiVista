@@ -164,3 +164,135 @@ def test_a_commodity_whose_arrivals_nobody_posts_shows_the_factor_as_unavailable
     out = _analysis(db, monkeypatch, _commodity_with_history(db, [7000.0] * 90))
     supply = next(f for f in out["factors"] if f["key"] == "arrivals")
     assert supply["signal"] == "unavailable"
+
+
+def test_todays_arrivals_are_not_labelled_with_a_measure_nobody_stated(monkeypatch):
+    """The newest reading often arrives without a measure. The screen used to show that
+    bare figure beside yesterday's sacks and label the pair with whatever the newest row
+    said — which was nothing. A figure with no stated measure is now withheld rather than
+    labelled, and rather than quietly replaced by an older day's reading."""
+    db = AsyncMongoMockClient()["intel_latest_unit"]
+    cid = str(run(db.commodities.insert_one(
+        {"slug": "jeera", "name": "Jeera", "category": "spices", "publication_status": "published",
+         "encyclopedia": {"reference_market": "Unjha", "reference_state": "Gujarat"}}
+    )).inserted_id)
+    today = date(2026, 12, 7)
+    # eight days of sacks, then a ninth posted as a bare number
+    for offset in range(9):
+        day = (today - timedelta(days=offset)).isoformat()
+        doc = {"commodity_id": cid, "market_name": "Unjha", "state": "Gujarat", "observed_on": day,
+               "price": 24000.0, "modal_price": 24000.0, "min_price": 23500.0, "max_price": 24500.0,
+               "arrivals": 14000.0 if offset == 0 else 16000.0,
+               "validation_status": "auto_validated"}
+        if offset:
+            doc["arrivals_unit"] = "bags"
+        run(db.market_observations.insert_one(doc))
+
+    monkeypatch.setattr(market, "get_db", lambda: db)
+    import app.services.market as market_service
+    if hasattr(market_service, "get_db"):
+        monkeypatch.setattr(market_service, "get_db", lambda: db)
+    user = User(id="u1", mobile="9999999999", role="user")
+    out = run(market.commodity_market(cid, period="1M", user=user))
+
+    arrivals = out["arrivals"]
+    # today's reading stated no measure, so there is nothing honest to show for today
+    assert arrivals["today"] is None
+    assert arrivals["unit"] is None, "no figure, so no measure to label it with"
+    # yesterday's was stated in sacks and is still yesterday's own figure
+    assert arrivals["yesterday"] == 16000.0
+    # the chart still knows which measure this mandi counts in
+    assert arrivals["chart_unit"] == "bags"
+
+
+# ------------------------------------------- the day's move is not the day's price
+# Every line below is copied from the imported WhatsApp chats. Read as prices they put
+# ₹112 and ₹250 dhaniya into a series that runs near ₹7,000, and a 2009 headline and a
+# tonnage into others. The price series is what the outlook's momentum factor votes on,
+# so these were not cosmetic.
+def _price_of(line, commodity="coriander-seed"):
+    recs = parse_message_text(line, date(2026, 3, 13), default_market="Rajkot")
+    return recs[0].modal_price if recs else None
+
+
+def test_the_days_movement_is_not_published_as_a_price():
+    assert _price_of("👉 *बाज़ार 100-125 रूपए मंदा है*") is None
+    assert _price_of("जबकि बाकी अच्छे मालों में ₹200–300 की मंदी रही।") is None
+    assert _price_of("हल्की मालों में ₹300–400 की गिरावट देखी गई,") is None
+
+
+def test_a_headline_about_a_price_is_not_a_price():
+    assert _price_of("तूर : ₹100 की तेजी के बाद बाजार में बड़ा सवाल, क्या यह सिर्फ उछाल है") is None
+    assert _price_of("चना : बाजार में बढ़ी हलचल, क्या ₹1,000 की तेजी संभव?") is None
+    assert _price_of("JEERA MARKET HALTS AFTER SHARP SELL-OFF - TECHNICAL RECOVERY UNDERWAY") is None
+
+
+def test_a_sentence_that_quotes_a_figure_is_not_a_rate_line():
+    assert _price_of(
+        "India's annual clove demand is estimated at around 24,000-25,000 MT, "
+        "while domestic production stays flat."
+    ) is None
+    assert _price_of(
+        "During 2009-10, turmeric witnessed a historic price boom, with reports of "
+        "daily increases of up to 500 rupees a quintal."
+    ) is None
+
+
+def test_a_rate_with_the_move_appended_is_still_a_rate():
+    """The clause is cut out and the rate it was appended to survives. Dropping the whole
+    line instead would have thrown away a real quote to be rid of a change figure."""
+    recs = parse_message_text(
+        "1121 स्टीम चावल ग्रेड A+ भाव ₹ 8450/8500 मंदी ₹ 0", date(2026, 3, 13), default_market="Karnal"
+    )
+    assert recs, "dropping the whole line would throw away a real quote to be rid of a change figure"
+    assert recs[0].commodity_slug == "rice"
+    # the ₹ 0 of "मंदी ₹ 0" is gone; the rate the clause was appended to is what is read
+    assert recs[0].modal_price >= 8000.0
+    assert "मंदी" not in (recs[0].grade or "")
+
+
+def test_a_long_label_does_not_make_a_rate_line_prose():
+    """Mill quotes carry the terms of the sale in the label, so length and commas cannot be
+    the test for prose. These are real rates and must survive."""
+    recs = parse_message_text(
+        "• Wheat, Shivtara Grain, No Cd, No Hamali, Only Deduct Quality Claim And "
+        "Bardana Weight: *2920*",
+        date(2026, 3, 13), default_market="Vijaywada",
+    )
+    assert recs and recs[0].modal_price == 2920.0
+    assert recs[0].commodity_slug == "wheat"
+
+
+def test_the_blocks_arrivals_land_on_the_first_real_rate():
+    """Verbatim from the imports. The commentary line sat between the arrival and the
+    rates, so it used to absorb the block's 25,000 sacks and publish them against a ₹112
+    price. With the line gone the sacks attach to the first genuine rate instead."""
+    recs = parse_message_text(
+        "🚧 *RAJKOT MANDI*\n"
+        "🌐 *NEW DHANIA*\n"
+        "👉 Arrival -  25000 Bags\n"
+        "👉 *बाज़ार 100-125 रूपए मंदा है*\n"
+        "🔸 Moisture: *6500-7125*\n"
+        "🔸 Eagle: *7350-7600*\n",
+        date(2026, 3, 13),
+    )
+    assert [r.modal_price for r in recs] == [6812.5, 7475.0]
+    assert (recs[0].arrivals, recs[0].arrivals_unit) == (25000.0, "bags")
+    assert recs[1].arrivals is None, "a block's arrivals are counted once, not per grade"
+
+
+def test_skipping_commentary_does_not_lose_the_quotes_under_it():
+    """A line with no price is read as a header, and what follows inherits the commodity
+    and mandi it names. A news sentence names a mandi and no commodity, so reading it as a
+    header cleared the commodity and silently dropped every real quote beneath it."""
+    article = (
+        "धनिया : बाजार पर बड़ा दबाव; वायदा में ₹700 की गिरावट के बाद हाजिर भाव इस स्तर पर?\n"
+        "राजकोट मंडी में कीमतें 5,850-7,250 रुपये प्रति क्विंटल रहीं।\n"
+        "🔸 Eagle: *7350-7600*\n"
+    )
+    recs = parse_message_text(article, date(2026, 3, 13), default_market="Rajkot")
+    # The headline is gone. It still named the commodity, so both quotes under it survive
+    # with that commodity — the Rajkot line and the grade line below it.
+    assert [r.modal_price for r in recs] == [6550.0, 7475.0]
+    assert {r.commodity_slug for r in recs} == {"coriander-seed"}
+    assert all("गिरावट" not in r.source_text for r in recs)

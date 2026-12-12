@@ -145,7 +145,9 @@ export default function MandiPricesScreen() {
                         </Text>
                         <Text style={styles.rowStamp}>
                           {row.observed_on}
-                          {row.arrivals ? ` · ${Math.round(row.arrivals).toLocaleString("en-IN")} bags` : ""}
+                          {row.arrivals && row.arrivals_unit
+                            ? ` · ${Math.round(row.arrivals).toLocaleString("en-IN")} ${t(`measure.${row.arrivals_unit}` as any)}`
+                            : ""}
                         </Text>
                       </View>
                       <View style={styles.rowPrices}>

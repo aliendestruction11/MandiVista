@@ -197,6 +197,42 @@ def _unit_factor(line: str) -> tuple[float, Optional[str]]:
 
 _SKIP = re.compile(r"fob|export|\$|singapore|ncdex|mcx|futures|\busd\b|cif\b|market (?:up|down)|साप्ताहिक|weekly report|\\bqty\\b|quantity|\\bsold\\b|\\barrived\\b|\\btotal\\b|\\bhigh\\b|\\blow\\b|\\bopen\\b|\\bclose\\b|volume|मात्रा|औसत|average price", re.I)
 _MOVE = re.compile(r"तेज|मंद|स्थिर|बढ़|बढ|घट|\bup\b|\bdown\b|firm|steady|ग्राहकी|बाजार|बाज़ार", re.I)
+#: "रुपए", "रूपए", "रुपये", "रूपये" are all written in these groups.
+_RUPEE_WORD = re.compile(r"र[ुू]पए|र[ुू]पये|र[ुू]पय|rupee|rs\.? ", re.I)
+#: The day's move, written as a clause of its own. Traders append it to a real rate
+#: ("1121 स्टीम चावल ग्रेड A भाव ₹ 8450/8500 मंदी ₹ 0") and they also post it alone
+#: ("बाज़ार 100-125 रूपए मंदा है", "तूर : ₹100 की तेजी के बाद..."). Both figures are
+#: changes, so the clause is cut out and whatever rate is left is read as usual. A line
+#: that was nothing but the move then has no number left and is skipped — which keeps a
+#: ₹112 reading out of a dhaniya series that runs near ₹7,000, and that series is what
+#: the outlook's momentum factor votes on.
+_UP_DOWN = r"मंद[ाीे]|तेज[ीः़]?|गिरावट|उछाल|सुधार|कमजोरी|मजबूती"
+_CHANGE_CLAUSE = re.compile(
+    rf"(?:{_UP_DOWN})\s*(?:के|की|का)?\s*₹?\s*[\d,.]+(?:\s*[-–~/]\s*[\d,.]+)?"      # "मंदी ₹ 0"
+    # A bare number followed by the word would swallow the rate itself: in
+    # "भाव ₹ 8450/8500 मंदी ₹ 0" the rate is what precedes the move. So this half needs
+    # the rupee word or the genitive that a change clause always carries.
+    rf"|₹?\s*[\d,.]+(?:\s*[-–~/]\s*[\d,.]+)?\s*(?:र[ुू]प\S*\s*(?:की|का|के)?|की|का|के)\s*(?:{_UP_DOWN})",
+    re.I)
+#: Headline verbs from market-report copy. None of them appears on a mandi rate line.
+_HEADLINE = re.compile(
+    r"\bsell[\s-]?off\b|\brecovery\b|\brally\b|\bslump\b|\bplunge\b|\bsurge\b"
+    r"|\bhalts?\b|\bweakens?\b|\bstrengthens?\b|\beases?\b|\bbreakdown\b",
+    re.I)
+
+
+#: Sentence punctuation. A rate line is a label and a number; prose has clauses.
+_SENTENCE = re.compile(r"[।?!;]|,\s")
+_WORD = re.compile(r"[A-Za-z\u0900-\u097F\u0A80-\u0AFF]{2,}")
+
+
+def _is_prose(txt: str) -> bool:
+    if len(txt.split()) <= 12 or not _SENTENCE.search(txt):
+        return False
+    after_last_number = re.split(r"\d(?!\d)", txt)[-1]
+    return len(_WORD.findall(after_last_number)) > 2
+
+
 _MONTH_LINE = re.compile(r"^\W*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s*[:\-–]", re.I)
 _ARRIVAL = re.compile(r"(?:arrival|aavak|avak|आवक)\s*[:\-]?\s*(" + _NUM_KG + r")(?:\s*[-–]\s*(" + _NUM_KG + r"))?\s*(bags?|quintals?|qtl|kattas?|katta|bori|क्विंटल|बोरी|कट्टा|tons?|tonnes?|vehicles?)?", re.I)
 
@@ -234,6 +270,24 @@ def _clean_market(raw: str) -> Optional[str]:
     return " ".join(words[:2]).title()
 
 
+def is_commentary(line: str) -> bool:
+    """Is this line talk about the market rather than a line of it?
+
+    `parse_message_text` needs to know the difference between "no price on this line" and
+    "this line is not a rate line at all". Both give no record, but a line with no price
+    is read as a header and sets the commodity and mandi that the lines under it inherit —
+    and a news sentence names a mandi while naming no commodity, so being read as a header
+    cleared the commodity for the rest of the article and lost the real quotes further
+    down. Commentary is skipped outright instead, leaving the context as it was.
+    """
+    txt = line.strip().translate(_DEV)
+    if _HEADLINE.search(txt.lower()):
+        return True
+    if _CHANGE_CLAUSE.search(txt) and not re.search(r"\d", _CHANGE_CLAUSE.sub(" ", txt)):
+        return True
+    return _is_prose(txt)
+
+
 def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_market: Optional[str] = None,
                extra_markets: dict[str, Optional[str]] | None = None, kg_hint: bool = False,
                ctx_arrivals: Optional[tuple[float, str]] = None) -> Optional[PriceRecord]:
@@ -243,8 +297,22 @@ def parse_line(line: str, on: date, ctx_commodity: Optional[str] = None, ctx_mar
         return None
     txt = raw.translate(_DEV)
     low = txt.lower()
-    if _MOVE.search(low) and re.search(r"रुपए|रूपये|रुपये|rupee|rs\.? ", low) and not re.search(r"₹\s*\d", low):
+    # The day's move is posted in the same list as the day's rates, and its figure is a
+    # change, not a quote: "बाज़ार 100-125 रूपए मंदा है", "Market Down ₹1.25-2.50/kg",
+    # "तूर : ₹100 की तेजी के बाद...". Read as prices these put ₹112 dhaniya into a series
+    # that runs near ₹7,000 — and that series is what the outlook's momentum factor votes
+    # on. Skipping the line also lets the block's arrivals attach to the first real rate.
+    if _MOVE.search(low) and _RUPEE_WORD.search(low) and not re.search(r"₹\s*\d", low):
         return None  # "बाजार 50-100 रुपए तेज है" is commentary, not a rate
+    if _HEADLINE.search(low):
+        return None  # "JEERA MARKET HALTS AFTER SHARP SELL-OFF" is a headline, not a rate
+    if _CHANGE_CLAUSE.search(txt):
+        txt = _CHANGE_CLAUSE.sub(" ", txt)
+        if not re.search(r"\d", txt):
+            return None  # the line was only the move: "₹200–300 की मंदी रही"
+        low = txt.lower()
+    if _is_prose(txt):
+        return None  # a sentence about the market, not a line of it
     slug = find_commodity(txt) or ctx_commodity
     if not slug:
         return None
@@ -345,6 +413,15 @@ def parse_message_text(text: str, on: date, default_market: Optional[str] = None
                 records[-1].arrivals, records[-1].arrivals_unit = val, unit
             else:
                 ctx_arrivals = (val, unit) if val else None
+            continue
+        if is_commentary(stripped):
+            # Talk about the market, so no record. It may still be the only line that
+            # names the commodity the rates below belong to ("धनिया : बाजार पर बड़ा
+            # दबाव..." above a list of dhaniya grades), so it may set that — but it must
+            # never clear it, and it never sets the mandi, because an article names
+            # several and the rates below belong to only one.
+            if named := find_commodity(stripped):
+                ctx_commodity = named
             continue
         # header line: market and/or commodity, no price
         block_has_record = False

@@ -4,6 +4,8 @@ Every number is derived from stored `market_observations`. Where evidence is
 insufficient the payload says so instead of inventing a value (PRD §40, §78, §92).
 """
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
@@ -102,6 +104,17 @@ async def commodity_market(
     series = series_for(raw, (commodity.get("encyclopedia") or {}).get("reference_market"))
     prices = [d["modal_price"] for d in series if d.get("modal_price") is not None]
     latest = series[-1] if series else None
+    # Today's arrivals, and the day before's, only if they were counted in the mandi's
+    # own measure. A reading posted without a measure is left out rather than labelled
+    # with one nobody stated — a sack is not a quintal — and the figure shown stays the
+    # figure for that day rather than the newest one that happens to have a measure.
+    def arrivals_on(row: Optional[dict]) -> Optional[float]:
+        if not row or row.get("arrivals") is None:
+            return None
+        return row["arrivals"] if row.get("arrivals_unit") == chart_unit else None
+
+    arrivals_today = arrivals_on(latest)
+    arrivals_prev = arrivals_on(series[-2] if len(series) > 1 else None)
 
     # Per mandi: today's price beside yesterday's, so the table can show a change.
     by_market: dict[str, list[dict]] = {}
@@ -197,11 +210,13 @@ async def commodity_market(
             "observations": len(prices),
         },
         "arrivals": {
-            "today": latest.get("arrivals") if latest else None,
-            "yesterday": series[-2].get("arrivals") if len(series) > 1 else None,
-            # The measure the mandi actually used, not an assumption. A sack is not a
-            # quintal, so a figure whose measure was never stated carries no unit.
-            "unit": latest.get("arrivals_unit") if latest else None,
+            # Today against yesterday only makes sense inside one measure, so both
+            # figures come from the newest rows counted in the mandi's own measure.
+            # A reading posted without a measure is skipped rather than labelled
+            # with a measure nobody stated: a sack is not a quintal.
+            "today": arrivals_today,
+            "yesterday": arrivals_prev,
+            "unit": chart_unit if arrivals_today is not None else None,
             "chart_unit": chart_unit,
         },
         "mandis": mandis,

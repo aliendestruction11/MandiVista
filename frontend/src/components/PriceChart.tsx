@@ -9,11 +9,17 @@ export type ChartPoint = {
   date: string;
   price?: number | null;
   arrivals?: number | null;
+  /** The measure the mandi counted this day's arrivals in. Absent when it never said. */
+  unit?: "bags" | "quintal" | "ton" | null;
   min_price?: number | null;
   max_price?: number | null;
   market_name?: string | null;
   state?: string | null;
 };
+
+/** A sack is not a quintal, so the tooltip says which the mandi counted in. Blank when
+ *  the message never said — better than calling quintals bags. */
+const MEASURE: Record<string, string> = { bags: "bags", quintal: "quintals", ton: "tonnes" };
 
 const money = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : `₹${Math.round(v).toLocaleString("en-IN")}`;
@@ -214,7 +220,9 @@ export function PriceChart({
             <View testID={testID ? `${testID}-tooltip` : undefined} style={[styles.tooltip, { left: tipLeft, width: tipWidth }]}>
               <Text style={styles.tipDate}>{shortDate(activePoint.date)}</Text>
               <Text style={[styles.tipValue, { color: stroke }]}>
-                {valueKey === "price" ? `${money(activePoint.price)} ${unitSuffix}` : `${num(activePoint.arrivals)} bags`}
+                {valueKey === "price"
+                  ? `${money(activePoint.price)} ${unitSuffix}`
+                  : `${num(activePoint.arrivals)} ${MEASURE[activePoint.unit ?? ""] ?? ""}`.trim()}
               </Text>
               {valueKey === "price" && (activePoint.min_price != null || activePoint.max_price != null) ? (
                 <Text style={styles.tipMeta}>
