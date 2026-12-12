@@ -842,3 +842,48 @@ class TestCommodityPhotoUpload:
         # The public media route must reject anything outside the commodity prefix.
         blocked = requests.get(f"{API}/media/mandivista/private/secret.jpg")
         assert blocked.status_code == 404
+
+
+class TestNewsTagging:
+    def test_a_tagged_story_reaches_that_commodity_and_top_news(self, admin_auth):
+        """A story written in the panel can be attached to commodities and marked
+        Top News; both used to be impossible from the screen."""
+        s, h = admin_auth["session"], admin_auth["headers"]
+        commodity = s.get(f"{API}/reference/commodities").json()["commodities"][0]
+        headline = f"Arrivals steady across mandis {uuid.uuid4().hex[:6]}"
+
+        created = s.post(
+            f"{API}/admin/news",
+            json={
+                "headline": headline,
+                "summary": "Written by the desk for this test.",
+                "category": "Prices",
+                "commodity_ids": [commodity["id"]],
+                "is_top": True,
+            },
+            headers=h,
+        )
+        assert created.status_code == 200, created.text
+        news_id = created.json()["id"]
+
+        try:
+            listed = next(
+                item for item in s.get(f"{API}/admin/news", headers=h).json()["items"] if item["id"] == news_id
+            )
+            assert listed["commodity_ids"] == [commodity["id"]]
+            assert listed["is_top"] is True
+
+            top = s.get(f"{API}/news", params={"category": "Top News"}, headers=h).json()["items"]
+            assert any(item["id"] == news_id for item in top)
+
+            tagged = s.get(f"{API}/news", params={"commodity_id": commodity["id"]}, headers=h).json()["items"]
+            assert any(item["id"] == news_id for item in tagged)
+
+            bad = s.post(
+                f"{API}/admin/news",
+                json={"headline": "Unknown commodity story", "commodity_ids": ["6b1d000000000000000000ff"]},
+                headers=h,
+            )
+            assert bad.status_code == 422, bad.text
+        finally:
+            s.delete(f"{API}/admin/news/{news_id}", headers=h)

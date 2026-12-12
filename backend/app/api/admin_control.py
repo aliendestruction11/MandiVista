@@ -150,7 +150,8 @@ class NewsIn(BaseModel):
     category: Optional[str] = Field(default=None, max_length=40)
     source_name: Optional[str] = Field(default=None, max_length=80)
     source_url: Optional[str] = Field(default=None, max_length=400)
-    commodity_ids: list[str] = Field(default_factory=list)
+    commodity_ids: list[str] = Field(default_factory=list, max_length=12)
+    is_top: bool = False
 
 
 def _news_out(doc: dict) -> dict:
@@ -165,6 +166,7 @@ def _news_out(doc: dict) -> dict:
         "source_name": doc.get("source_name"),
         "source_url": doc.get("source_url"),
         "commodity_ids": [str(c) for c in doc.get("commodity_ids", [])],
+        "is_top": bool(doc.get("is_top")),
         "published_at": doc.get("published_at"),
     }
 
@@ -183,12 +185,23 @@ async def admin_news(limit: int = Query(default=50, le=200), admin: User = Depen
     return {"items": [_news_out(d) for d in docs]}
 
 
+async def _check_commodities(db, ids: list[str]) -> list[str]:
+    """A story may only be tagged to commodities that exist, so a typo cannot hide it."""
+    for cid in ids:
+        if not await db.commodities.find_one({"_id": to_object_id(cid)}, {"_id": 1}):
+            raise HTTPException(status_code=422, detail="Unknown commodity on this story")
+    return ids
+
+
 @router.post("/news")
 async def create_news(payload: NewsIn, admin: User = Depends(require_admin)):
     db = get_db()
     data = payload.model_dump()
     data["source_url"] = _check_url(data["source_url"])
+    await _check_commodities(db, data["commodity_ids"])
+    is_top = data.pop("is_top")
     doc = MarketNews(**data, is_market_wide=not data["commodity_ids"]).to_mongo()
+    doc["is_top"] = is_top
     result = await db.market_news.insert_one(doc)
     await _audit(db, admin.id, "news_created", "news", str(result.inserted_id), {"headline": payload.headline})
     return {"success": True, "id": str(result.inserted_id)}
@@ -199,6 +212,7 @@ async def update_news(news_id: str, payload: NewsIn, admin: User = Depends(requi
     db = get_db()
     data = payload.model_dump()
     data["source_url"] = _check_url(data["source_url"])
+    await _check_commodities(db, data["commodity_ids"])
     data["is_market_wide"] = not data["commodity_ids"]
     data["updated_at"] = datetime.now(timezone.utc)
     result = await db.market_news.update_one({"_id": to_object_id(news_id)}, {"$set": data})

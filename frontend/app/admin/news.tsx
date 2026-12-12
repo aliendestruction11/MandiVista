@@ -17,21 +17,33 @@ export default function AdminNews() {
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [commodities, setCommodities] = useState<{ id: string; name: string }[]>([]);
+  const [tagged, setTagged] = useState<string[]>([]);
+  const [isTop, setIsTop] = useState(false);
 
   const load = useCallback(() => {
     api<any>("/admin/news", { auth: true }).then((r) => setItems(r.items)).catch(() => setItems([]));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => {
+    api<{ commodities: { id: string; name: string }[] }>("/reference/commodities")
+      .then((r) => setCommodities(r.commodities))
+      .catch(() => setCommodities([]));
+  }, []);
 
   const set = (k: string) => (v: string) => setForm((f: any) => ({ ...f, [k]: v }));
   const edit = (n: any) => {
     setForm({ ...EMPTY, ...Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v ?? ""])) });
+    setTagged(n.commodity_ids ?? []);
+    setIsTop(!!n.is_top);
     setEditing(n.id);
     setShowForm(true);
     setMessage(null);
   };
   const reset = () => {
     setForm(EMPTY);
+    setTagged([]);
+    setIsTop(false);
     setEditing(null);
     setShowForm(false);
   };
@@ -49,7 +61,8 @@ export default function AdminNews() {
       category: clean(form.category),
       source_name: clean(form.source_name),
       source_url: clean(form.source_url),
-      commodity_ids: [],
+      commodity_ids: tagged,
+      is_top: isTop,
     };
     try {
       await api(editing ? `/admin/news/${editing}` : "/admin/news", { auth: true, method: editing ? "PUT" : "POST", body });
@@ -90,6 +103,30 @@ export default function AdminNews() {
               </Pressable>
             ))}
           </View>
+          <Text style={adminStyles.cellText}>Commodities this story is about</Text>
+          <Text style={adminStyles.note}>
+            Tagged stories show on those commodities&apos; pages. Leave empty for a market-wide story.
+          </Text>
+          <View style={styles.chips}>
+            {commodities.map((c) => {
+              const on = tagged.includes(c.id);
+              return (
+                <Pressable
+                  key={c.id}
+                  testID={`news-tag-${c.id}`}
+                  onPress={() => setTagged((t) => (on ? t.filter((x) => x !== c.id) : [...t, c.id]))}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && { color: colors.onBrand }]}>{c.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable testID="news-top" onPress={() => setIsTop((v) => !v)} style={[styles.chip, isTop && styles.chipOn, { alignSelf: "flex-start" }]}>
+            <Text style={[styles.chipText, isTop && { color: colors.onBrand }]}>
+              {isTop ? "✓ Shows under Top News" : "Show under Top News"}
+            </Text>
+          </Pressable>
           <Field label="Source name" value={form.source_name} onChange={set("source_name")} />
           <Field label="Source link (https://…)" value={form.source_url} onChange={set("source_url")} />
           <Field label="Headline in Hindi (optional)" value={form.headline_hi} onChange={set("headline_hi")} />
