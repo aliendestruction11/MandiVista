@@ -652,15 +652,23 @@ async def webhook_status(admin: User = Depends(require_admin)):
     db = get_db()
     config = await _whatsapp_config()
     received = await db.raw_market_inputs.count_documents({"via_webhook": True})
+    ready = bool(config["verify_token"] and config["app_secret"])
+    missing = [label for label, key in (("verify token", "verify_token"), ("app secret", "app_secret")) if not config[key]]
     return {
-        "configured": bool(config["verify_token"]),
+        "configured": ready,
         "credentials_from": config["source"] if config["verify_token"] else None,
         "verify_endpoint": "/api/admin/webhook/whatsapp",
         "receive_endpoint": "/api/admin/webhook/whatsapp",
         "webhook_messages_received": received,
-        "note": "The webhook is live. Add your verify token in Admin → Integrations → WhatsApp / Meta, "
-        "point your Meta app at the endpoint, and messages start arriving. Until then, paste "
-        "messages in from the ingestion screen — same parser, same review queue.",
+        "missing": missing,
+        "note": (
+            "Ready. Meta-signed messages from your groups go through the same parser and review queue."
+            if ready
+            else "Not receiving yet — add the "
+            + " and ".join(missing)
+            + " in Admin → Integrations → WhatsApp / Meta. Until then, use Chat import or paste messages "
+            "on the ingestion screen."
+        ),
     }
 
 

@@ -159,7 +159,7 @@ class CommodityGrade(BaseDocument):
 # ------------------------------------------------------------------ market
 class MarketSource(BaseDocument):
     name: str
-    source_type: Literal["whatsapp_report", "government_api", "weather_api", "trade_stats", "reporter"]
+    source_type: Literal["whatsapp_report", "government_api", "weather_api", "trade_stats", "reporter", "demo"]
     commodity_coverage: list[str] = Field(default_factory=list)
     market_coverage: list[str] = Field(default_factory=list)
     reliability: dict[str, Any] = Field(default_factory=dict)

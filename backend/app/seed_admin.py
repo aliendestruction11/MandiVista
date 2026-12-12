@@ -1,8 +1,9 @@
-"""Admin seed — one super admin, the WhatsApp group sources and a batch of raw messages.
+"""Admin seed — the super admin account, plus (development only) demo WhatsApp groups
+and a batch of sample raw messages.
 
-Messages are real mandi shorthand so the parser and the review queue are genuinely exercised.
-They are flagged `is_sample` and stay in the pending queue until an admin approves them, so
-nothing sample-shaped can leak into trader-facing prices unreviewed.
+The groups and messages are invented. They are created only when SEED_DEMO_DATA is on,
+are flagged `is_sample`, and are removed by Admin → Demo data → Remove. A deployed
+database gets its sources from real chat imports and its messages from real groups.
 """
 
 import logging
@@ -77,6 +78,10 @@ async def run_admin_seed() -> None:
         )
         if demoted.modified_count:
             logger.warning("Demoted the placeholder admin %s", PLACEHOLDER_ADMIN_MOBILE)
+
+    if not settings.SEED_DEMO_DATA:
+        logger.info("Admin seed complete (no demo groups or messages)")
+        return
 
     source_ids: dict[str, str] = {}
     for index, (name, commodities, markets) in enumerate(GROUPS):

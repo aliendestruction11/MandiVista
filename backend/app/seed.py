@@ -12,6 +12,7 @@ import logging
 import random
 from datetime import datetime, timedelta, timezone
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.models.entities import Commodity, CommodityGrade, MarketObservation, MarketSource
 
@@ -71,33 +72,17 @@ CORIANDER_GRADES = [
     ("Badami", "Almond-toned berries, mainly domestic grinding and masala blends.", "Badami / tan"),
 ]
 
-SOURCES = [
-    ("Market Wizard", "whatsapp_report"),
-    ("Agriworld", "whatsapp_report"),
-    ("Krishi Vyapaar Services", "whatsapp_report"),
-    ("Curated Broker Reports", "whatsapp_report"),
-    ("AGMARKNET", "government_api"),
-    ("UPAg", "government_api"),
-    ("TRADESTAT / DGCI&S", "trade_stats"),
-    ("IMD Weather", "weather_api"),
-]
+# Synthetic prices (development and tests only) are filed under this source, and
+# every row also carries is_demo=True, so they can never be mistaken for a real feed
+# and can always be removed. Databases seeded before this change filed them under
+# "AGMARKNET"; nothing in the app has ever ingested real AGMARKNET data.
+DEMO_SOURCE_NAME = "Demo prices (synthetic)"
+LEGACY_DEMO_SOURCE_NAME = "AGMARKNET"
 
 
 async def run_seed() -> None:
     db = get_db()
     now = datetime.now(timezone.utc)
-
-    # --- market sources -------------------------------------------------
-    for name, source_type in SOURCES:
-        await db.market_sources.update_one(
-            {"name": name},
-            {
-                "$setOnInsert": MarketSource(
-                    name=name, source_type=source_type, reliability={"observations": 0}
-                ).to_mongo()
-            },
-            upsert=True,
-        )
 
     # --- commodities ----------------------------------------------------
     for slug, name, name_hi, category, base_price, market, state in COMMODITIES:
@@ -138,10 +123,15 @@ async def run_seed() -> None:
                     ).to_mongo()
                 )
 
-    # --- normalized market observations (60 days) -----------------------
-    if await db.market_observations.count_documents({}) == 0:
-        agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
-        source_id = str(agmark["_id"]) if agmark else None
+    # --- demo prices (60 days) — development and tests only -------------
+    if settings.SEED_DEMO_DATA and await db.market_observations.count_documents({}) == 0:
+        await db.market_sources.update_one(
+            {"name": DEMO_SOURCE_NAME},
+            {"$setOnInsert": {**MarketSource(name=DEMO_SOURCE_NAME, source_type="demo").to_mongo(), "is_sample": True}},
+            upsert=True,
+        )
+        demo_source = await db.market_sources.find_one({"name": DEMO_SOURCE_NAME})
+        source_id = str(demo_source["_id"])
         rng = random.Random(20260601)
         docs = []
         for slug, name, _hi, _cat, base_price, market, state in COMMODITIES:
@@ -178,9 +168,10 @@ async def run_seed() -> None:
                             source_id=source_id,
                             validation_status="auto_validated",
                         ).to_mongo()
+                        | {"is_demo": True}
                     )
         if docs:
             await db.market_observations.insert_many(docs)
-        logger.info("Seeded %s market observations", len(docs))
+        logger.info("Seeded %s demo market observations", len(docs))
 
     logger.info("Seed complete")

@@ -7,6 +7,7 @@ import { Text } from "@/src/ui/Text";
 import { api } from "@/src/api/client";
 import { AdminShell, Panel, StatCard, adminStyles } from "@/src/components/AdminShell";
 import { AppButton } from "@/src/components/AppButton";
+import { ConfirmSheet } from "@/src/components/ConfirmSheet";
 import { useToast } from "@/src/components/Toast";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
@@ -17,6 +18,10 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [ov, setOv] = useState<any>(null);
+  // Invented data left from development (super admins only; others get a 403 and see nothing).
+  const [demo, setDemo] = useState<{ prices: number; sample_messages: number; sources: number } | null>(null);
+  const [confirmDemo, setConfirmDemo] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -32,7 +37,30 @@ export default function AdminDashboard() {
   useEffect(() => {
     load();
     api("/admin/overview", { auth: true }).then(setOv).catch(() => {});
+    api<{ prices: number; sample_messages: number; sources: number }>("/admin/demo-data", { auth: true })
+      .then(setDemo)
+      .catch(() => setDemo(null));
   }, [load]);
+
+  const demoTotal = demo ? demo.prices + demo.sample_messages + demo.sources : 0;
+
+  const clearDemo = async () => {
+    setClearing(true);
+    try {
+      const result = await api<{ removed: { prices: number; sample_messages: number; sources: number }; remaining: any }>(
+        "/admin/demo-data/clear",
+        { method: "POST", auth: true },
+      );
+      toast.show(`Removed ${result.removed.prices} demo prices`, "success");
+      setDemo(result.remaining);
+      setConfirmDemo(false);
+      load();
+    } catch {
+      toast.show("Could not remove the demo data", "error");
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const runNow = async () => {
     setRunning(true);
@@ -63,6 +91,19 @@ export default function AdminDashboard() {
         <ActivityIndicator color={colors.brand} />
       ) : (
         <>
+          {demo && demoTotal > 0 ? (
+            <Panel testID="admin-demo-data" title="Demo data still in the app">
+              <Text style={adminStyles.cellText}>
+                {demo.prices} made-up prices · {demo.sample_messages} sample messages · {demo.sources} made-up groups
+              </Text>
+              <Text style={adminStyles.note}>
+                These were invented so the app looked populated during development. Removing them leaves only real
+                prices from your chat imports and groups. Real data is never touched.
+              </Text>
+              <AppButton testID="demo-clear" label="Remove demo data" variant="outline" onPress={() => setConfirmDemo(true)} />
+            </Panel>
+          ) : null}
+
           {ov ? (
             <Panel testID="admin-attention" title="Needs your attention">
               {[
@@ -94,6 +135,9 @@ export default function AdminDashboard() {
           </View>
 
           <Panel testID="admin-groups-panel" title="Price Sources">
+            {data.groups.length === 0 ? (
+              <Text style={adminStyles.note}>No groups yet. Import a WhatsApp chat export to add one.</Text>
+            ) : null}
             {data.groups.map((group: any) => (
               <View key={group.id} testID={`admin-group-${group.id}`} style={styles.groupCard}>
                 <View style={styles.groupTop}>
@@ -133,6 +177,17 @@ export default function AdminDashboard() {
           </Panel>
         </>
       )}
+      <ConfirmSheet
+        testID="demo-confirm"
+        visible={confirmDemo}
+        title="Remove all demo data?"
+        body={demo ? `${demo.prices} made-up prices, ${demo.sample_messages} sample messages and ${demo.sources} made-up groups will be deleted. Commodities without real prices will show no price until you import some.` : ""}
+        confirmLabel="Remove"
+        destructive
+        working={clearing}
+        onConfirm={clearDemo}
+        onCancel={() => setConfirmDemo(false)}
+      />
     </AdminShell>
   );
 }

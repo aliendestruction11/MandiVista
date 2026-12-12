@@ -41,6 +41,10 @@ class Settings:
     # set, that number's login code is never echoed back by the dev SMS provider, so the
     # owner account cannot be signed into by someone who merely knows the number.
     ADMIN_MOBILE: str = os.environ.get("ADMIN_MOBILE", "").strip()
+    # Synthetic prices, invented WhatsApp groups and sample queue messages exist only
+    # for local development and the automated tests. Off unless explicitly turned on,
+    # so a deployed database starts with real data only.
+    SEED_DEMO_DATA: bool = os.environ.get("SEED_DEMO_DATA", "").strip().lower() in ("1", "true", "yes")
 
     @property
     def is_dev_sms(self) -> bool:

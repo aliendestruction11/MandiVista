@@ -11,6 +11,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from app.api.admin import _audit, require_admin, require_super_admin
 from app.api.deps import to_object_id
 from app.core.db import get_db
+from app.services.demo_data import (
+    clear_demo_data,
+    demo_data_counts,
+    demo_observation_query,
+    demo_source_ids,
+)
 from app.data.commodity_catalog import BENCHMARKS, CATALOG
 from app.models.entities import Commodity, MarketObservation, MarketSource, RawMarketInput
 from app.services.pipeline import (
@@ -106,11 +112,11 @@ def _group_name(filename: str, fallback: str = "") -> str:
 
 async def _history(db, slug_to_id: dict[str, str]) -> dict[str, list[tuple[str, float]]]:
     hist: dict[str, list[tuple[str, float]]] = {}
-    agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
-    sample_ids = [str(agmark["_id"])] if agmark else []
+    sample_ids = await demo_source_ids(db)
     for slug, cid in slug_to_id.items():
         rows = await db.market_observations.find(
-            {"commodity_id": cid, "validation_status": {"$in": PUBLISHED}, "source_id": {"$nin": sample_ids}},
+            {"commodity_id": cid, "validation_status": {"$in": PUBLISHED},
+             "source_id": {"$nin": sample_ids}, "is_demo": {"$ne": True}},
             {"observed_on": 1, "modal_price": 1},
         ).to_list(5000)
         hist[slug] = [(r["observed_on"], r["modal_price"]) for r in rows if r.get("modal_price")]
@@ -287,12 +293,10 @@ async def chat_import(
         for i in range(0, len(fresh), 2000):
             await db.market_observations.insert_many(fresh[i:i + 2000])
         if replace_sample and ids:
-            agmark = await db.market_sources.find_one({"name": "AGMARKNET"})
-            if agmark:
-                res = await db.market_observations.delete_many(
-                    {"source_id": str(agmark["_id"]), "commodity_id": {"$in": list(ids.values())}}
-                )
-                summary["sample_rows_removed"] = res.deleted_count
+            res = await db.market_observations.delete_many(
+                {**await demo_observation_query(db), "commodity_id": {"$in": list(ids.values())}}
+            )
+            summary["sample_rows_removed"] = res.deleted_count
         now = datetime.now(timezone.utc)
         for sid, newest in touched:
             await db.market_sources.update_one(
@@ -400,3 +404,18 @@ async def sea_refresh(user=Depends(require_super_admin)):
         raise HTTPException(status_code=502, detail=f"Could not read SEA rate sheet: {exc}")
     await _audit(db, user.id, "sea.refresh", "export_prices", None, result)
     return result
+
+
+@router.get("/demo-data")
+async def demo_data_status(user=Depends(require_super_admin)):
+    """How much invented data is still in the database (synthetic prices, made-up
+    groups, sample queue messages). Zero everywhere means only real data remains."""
+    return await demo_data_counts(get_db())
+
+
+@router.post("/demo-data/clear")
+async def demo_data_clear(user=Depends(require_super_admin)):
+    db = get_db()
+    removed = await clear_demo_data(db)
+    await _audit(db, user.id, "demo_data.clear", "pipeline", None, removed)
+    return {"removed": removed, "remaining": await demo_data_counts(db)}
