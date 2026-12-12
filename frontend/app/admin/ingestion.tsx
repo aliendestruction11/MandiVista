@@ -15,6 +15,8 @@ import { timeAgo } from "@/src/utils/time";
 
 const BAND_COLOUR: Record<string, string> = { high: colors.brand, medium: colors.gold, low: colors.error };
 
+const MEASURE: Record<string, string> = { bags: "sacks", quintal: "qtl", ton: "tonnes" };
+
 export default function AdminIngestion() {
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -124,6 +126,7 @@ export default function AdminIngestion() {
       min_price: selected?.min_price?.toString() ?? "",
       max_price: selected?.max_price?.toString() ?? "",
       arrivals: selected?.arrivals?.toString() ?? "",
+      arrivals_unit: selected?.arrivals_unit ?? "bags",
       note: "",
     });
     setFixing(true);
@@ -421,7 +424,15 @@ export default function AdminIngestion() {
                     ["Grade", selected.grade],
                     ["Price", selected.modal_price ? `₹${Math.round(selected.modal_price).toLocaleString("en-IN")} / Quintal` : null],
                     ["Range", selected.min_price ? `₹${Math.round(selected.min_price)} – ₹${Math.round(selected.max_price)}` : null],
-                    ["Arrivals", selected.arrivals ? `${Math.round(selected.arrivals)} bags` : null],
+                    [
+                      "Arrivals",
+                      selected.arrivals
+                        ? `${Math.round(selected.arrivals)} ${
+                            MEASURE[selected.arrivals_unit ?? ""] ??
+                            "(measure not stated)"
+                          }`
+                        : null,
+                    ],
                     ["Confidence", selected.confidence ? `${selected.confidence}% (${selected.confidence_band})` : "Auto-reviewed"],
                     ["Auto-review", selected.review_reason],
                     ["Nearby median", selected.reference_price ? `₹${Math.round(selected.reference_price).toLocaleString("en-IN")}` : null],

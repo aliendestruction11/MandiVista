@@ -16,7 +16,7 @@ leave the other grades alone, which is why the match includes the grade.
 """
 
 from datetime import date, datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -30,6 +30,8 @@ router = APIRouter(prefix="/admin", tags=["admin-prices"])
 
 DESK_SOURCE_NAME = "MandiVista desk (entered by admin)"
 PUBLISHED = ["auto_validated", "admin_approved"]
+ARRIVAL_UNITS = ("bags", "quintal", "ton")
+
 EDITABLE = PUBLISHED + ["pending", "flagged", "rejected"]
 
 
@@ -42,6 +44,7 @@ class PriceIn(BaseModel):
     min_price: Optional[float] = Field(default=None, gt=0, le=10_000_000)
     max_price: Optional[float] = Field(default=None, gt=0, le=10_000_000)
     arrivals: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+    arrivals_unit: Optional[Literal["bags", "quintal", "ton"]] = None
     grade: Optional[str] = Field(default=None, max_length=60)
     note: Optional[str] = Field(default=None, max_length=200)
 
@@ -54,6 +57,7 @@ class PricePatch(BaseModel):
     min_price: Optional[float] = Field(default=None, gt=0, le=10_000_000)
     max_price: Optional[float] = Field(default=None, gt=0, le=10_000_000)
     arrivals: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+    arrivals_unit: Optional[Literal["bags", "quintal", "ton"]] = None
     grade: Optional[str] = Field(default=None, max_length=60)
     note: Optional[str] = Field(default=None, max_length=200)
 
@@ -128,6 +132,7 @@ def _out(row: dict) -> dict:
         "min_price": row.get("min_price"),
         "max_price": row.get("max_price"),
         "arrivals": row.get("arrivals"),
+        "arrivals_unit": row.get("arrivals_unit"),
         "grade": row.get("grade"),
         "validation_status": row.get("validation_status"),
         "edited_by_admin": bool(row.get("admin_override")),
@@ -198,7 +203,8 @@ async def add_price(payload: PriceIn, admin: User = Depends(require_admin)):
     if existing:
         patch = PricePatch(
             state=payload.state, modal_price=payload.modal_price, min_price=payload.min_price,
-            max_price=payload.max_price, arrivals=payload.arrivals, grade=payload.grade, note=payload.note,
+            max_price=payload.max_price, arrivals=payload.arrivals, arrivals_unit=payload.arrivals_unit,
+            grade=payload.grade, note=payload.note,
         )
         body = await edit_price(str(existing["_id"]), patch, admin)
         body["corrected_existing"] = True
@@ -218,6 +224,9 @@ async def add_price(payload: PriceIn, admin: User = Depends(require_admin)):
         source_id=await _desk_source_id(db),
         validation_status="admin_approved",
     ).to_mongo()
+    if payload.arrivals is not None:
+        # A figure with no measure cannot be compared with anything, so one is always kept.
+        doc["arrivals_unit"] = payload.arrivals_unit or "bags"
     doc.update({
         "admin_override": True,
         "entered_by_admin": True,
@@ -291,7 +300,7 @@ async def edit_price(price_id: str, payload: PricePatch, admin: User = Depends(r
         updates["original"] = {
             key: row.get(key)
             for key in ("market_name", "state", "observed_on", "modal_price", "min_price",
-                        "max_price", "arrivals", "grade", "validation_status")
+                        "max_price", "arrivals", "arrivals_unit", "grade", "validation_status")
         }
     await db.market_observations.update_one({"_id": row["_id"]}, {"$set": updates})
     superseded = await _supersede_others(db, merged, row["_id"])

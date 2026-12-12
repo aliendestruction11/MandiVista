@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 
 import { adminStyles } from "@/src/components/AdminShell";
@@ -14,6 +14,7 @@ export type PriceFields = {
   min_price: string;
   max_price: string;
   arrivals: string;
+  arrivals_unit: string;
   note: string;
 };
 
@@ -25,6 +26,7 @@ export const EMPTY_PRICE: PriceFields = {
   min_price: "",
   max_price: "",
   arrivals: "",
+  arrivals_unit: "bags",
   note: "",
 };
 
@@ -45,6 +47,8 @@ export function priceBody(form: PriceFields, only?: (keyof PriceFields)[]) {
     min_price: num(form.min_price),
     max_price: num(form.max_price),
     arrivals: num(form.arrivals),
+    // The measure only means anything next to a figure, so it travels with it.
+    arrivals_unit: form.arrivals.trim() === "" ? undefined : form.arrivals_unit,
     note: text(form.note),
   };
   const keys = only ?? (Object.keys(all) as (keyof PriceFields)[]);
@@ -80,19 +84,34 @@ export function PriceForm({
     <View testID={testID} style={styles.wrap}>
       {children}
       <View style={styles.row}>
-        <Box label="Mandi" value={form.market_name} onChange={set("market_name")} testID={`${testID}-mandi`} />
-        <Box label="State" value={form.state} onChange={set("state")} testID={`${testID}-state`} />
+        <AdminTextField label="Mandi" value={form.market_name} onChange={set("market_name")} testID={`${testID}-mandi`} />
+        <AdminTextField label="State" value={form.state} onChange={set("state")} testID={`${testID}-state`} />
       </View>
       <View style={styles.row}>
-        <Box label="Date (YYYY-MM-DD)" value={form.observed_on} onChange={set("observed_on")} testID={`${testID}-date`} />
-        <Box label="Arrivals (bags)" value={form.arrivals} onChange={set("arrivals")} numeric testID={`${testID}-arrivals`} />
+        <AdminTextField label="Date (YYYY-MM-DD)" value={form.observed_on} onChange={set("observed_on")} testID={`${testID}-date`} />
+        <AdminTextField label="Arrivals" value={form.arrivals} onChange={set("arrivals")} numeric testID={`${testID}-arrivals`} />
+        <View style={styles.field}>
+          <Text style={styles.label}>Counted in</Text>
+          <View style={styles.units}>
+            {[["bags", "Sacks"], ["quintal", "Quintal"], ["ton", "Tonnes"]].map(([key, label]) => (
+              <Pressable
+                key={key}
+                testID={`${testID}-unit-${key}`}
+                onPress={() => onChange({ ...form, arrivals_unit: key })}
+                style={[styles.unit, form.arrivals_unit === key && styles.unitOn]}
+              >
+                <Text style={[styles.unitText, form.arrivals_unit === key && styles.unitTextOn]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
       </View>
       <View style={styles.row}>
-        <Box label="Price ₹/Quintal" value={form.modal_price} onChange={set("modal_price")} numeric testID={`${testID}-modal`} />
-        <Box label="Lowest (optional)" value={form.min_price} onChange={set("min_price")} numeric testID={`${testID}-min`} />
-        <Box label="Highest (optional)" value={form.max_price} onChange={set("max_price")} numeric testID={`${testID}-max`} />
+        <AdminTextField label="Price ₹/Quintal" value={form.modal_price} onChange={set("modal_price")} numeric testID={`${testID}-modal`} />
+        <AdminTextField label="Lowest (optional)" value={form.min_price} onChange={set("min_price")} numeric testID={`${testID}-min`} />
+        <AdminTextField label="Highest (optional)" value={form.max_price} onChange={set("max_price")} numeric testID={`${testID}-max`} />
       </View>
-      <Box label="Why (kept in the log)" value={form.note} onChange={set("note")} testID={`${testID}-note`} />
+      <AdminTextField label="Why (kept in the log)" value={form.note} onChange={set("note")} testID={`${testID}-note`} />
       <View style={styles.row}>
         <AppButton testID={`${testID}-save`} label={submitLabel} loading={busy} onPress={onSubmit} />
         {onCancel ? (
@@ -103,7 +122,7 @@ export function PriceForm({
   );
 }
 
-function Box({
+export function AdminTextField({
   label,
   value,
   onChange,
@@ -141,6 +160,11 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, alignItems: "flex-end" },
   field: { flexGrow: 1, flexBasis: 150, gap: 4 },
   label: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  units: { flexDirection: "row", gap: 6 },
+  unit: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.sm, borderWidth: 1, borderColor: colors.divider, borderRadius: radius.sm, backgroundColor: colors.surface },
+  unitOn: { borderColor: colors.brand, backgroundColor: colors.brandTint },
+  unitText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  unitTextOn: { color: colors.brand },
   input: {
     minHeight: 44,
     borderWidth: 1,

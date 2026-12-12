@@ -19,12 +19,15 @@ type Row = {
   min_price: number | null;
   max_price: number | null;
   arrivals: number | null;
+  arrivals_unit: string | null;
   grade: string | null;
   validation_status: string;
   edited_by_admin: boolean;
   original: Record<string, unknown> | null;
   source_text: string | null;
 };
+
+const MEASURE: Record<string, string> = { bags: "sacks", quintal: "qtl", ton: "tonnes" };
 
 const rupees = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -83,6 +86,7 @@ export default function AdminPrices() {
       min_price: row.min_price?.toString() ?? "",
       max_price: row.max_price?.toString() ?? "",
       arrivals: row.arrivals?.toString() ?? "",
+      arrivals_unit: row.arrivals_unit ?? "bags",
       note: "",
     });
   };
@@ -213,7 +217,9 @@ export default function AdminPrices() {
                 <Text style={adminStyles.mutedText}>
                   {rupees(row.modal_price)}
                   {row.min_price || row.max_price ? ` (${rupees(row.min_price)} – ${rupees(row.max_price)})` : ""}
-                  {row.arrivals ? ` · ${Math.round(row.arrivals)} bags` : ""}
+                  {row.arrivals
+                    ? ` · ${Math.round(row.arrivals)} ${MEASURE[row.arrivals_unit ?? ""] ?? "(measure not stated)"}`
+                    : ""}
                 </Text>
                 {row.edited_by_admin ? (
                   <Text style={styles.edited}>

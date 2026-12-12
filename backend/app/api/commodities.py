@@ -79,7 +79,8 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
 
     enc = commodity.get("encyclopedia", {})
     snapshot = await commodity_snapshot(db, commodity)
-    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(20)
+    # sorted so an admin's ordering of the varieties is what the trader sees
+    grades = await db.commodity_grades.find({"commodity_id": commodity_id}).sort("sort_order", 1).to_list(50)
     news_count = await db.market_news.count_documents({"commodity_ids": commodity_id})
     # Seeded grades (coriander) win; otherwise fall back to the general variety guide.
     slug = commodity.get("slug", "")

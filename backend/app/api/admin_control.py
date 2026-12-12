@@ -15,7 +15,7 @@ from app.api.admin import _audit, require_admin, require_super_admin
 from app.api.deps import to_object_id
 from app.core.db import get_db
 from app.data.commodity_guide import VARIETIES
-from app.models.entities import MarketNews, Notification, User
+from app.models.entities import CommodityGrade, MarketNews, Notification, User
 from app.services.storage import StorageError, put_object
 
 router = APIRouter(prefix="/admin", tags=["admin-control"])
@@ -290,6 +290,67 @@ def _vkey(slug: str, name: str) -> str:
     return f"{slug}::{name.strip().lower()}"
 
 
+class VarietyIn(BaseModel):
+    commodity_id: str
+    name: str = Field(min_length=1, max_length=80)
+    description: Optional[str] = Field(default=None, max_length=600)
+    commercial_use: Optional[str] = Field(default=None, max_length=300)
+    colour: Optional[str] = Field(default=None, max_length=80)
+
+
+class VarietyPatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    description: Optional[str] = Field(default=None, max_length=600)
+    commercial_use: Optional[str] = Field(default=None, max_length=300)
+    colour: Optional[str] = Field(default=None, max_length=80)
+
+
+def _variety_out(doc: dict, slug: str, commodity: str, photos: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "commodity_id": doc["commodity_id"],
+        "commodity": commodity,
+        "slug": slug,
+        "name": doc["grade_name"],
+        "description": doc.get("description"),
+        "commercial_use": doc.get("commercial_use"),
+        "colour": doc.get("colour"),
+        "sort_order": doc.get("sort_order", 0),
+        "photo_url": photos.get(_vkey(slug, doc["grade_name"])),
+    }
+
+
+async def _editable_varieties(db, commodity: dict) -> list[dict]:
+    """Every variety of one commodity as an editable row.
+
+    A commodity's varieties start life in the written guide that ships with the app.
+    The first time an admin touches any of them, the whole set is copied into the
+    database so it can be edited — the whole set, because the trader's Guide shows the
+    stored grades INSTEAD of the written ones, and copying only the edited variety
+    would make the others vanish from the app.
+    """
+    commodity_id = str(commodity["_id"])
+    stored = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(200)
+    if stored:
+        return sorted(stored, key=lambda g: (g.get("sort_order", 0), g["grade_name"]))
+
+    written = VARIETIES.get(commodity.get("slug", ""), [])
+    if not written:
+        return []
+    docs = []
+    for order, (name, description, use) in enumerate(written):
+        doc = CommodityGrade(
+            commodity_id=commodity_id,
+            grade_name=name,
+            description=description,
+            commercial_use=use,
+        ).to_mongo()
+        doc["sort_order"] = order
+        docs.append(doc)
+    await db.commodity_grades.insert_many(docs)
+    return docs
+
+
 @router.get("/varieties")
 async def admin_varieties(admin: User = Depends(require_admin)):
     db = get_db()
@@ -297,19 +358,93 @@ async def admin_varieties(admin: User = Depends(require_admin)):
     items = []
     async for c in db.commodities.find({}).sort("name", 1):
         slug = c.get("slug", "")
-        names = [n for n, _d, _u in VARIETIES.get(slug, [])]
-        grade_names = [g["grade_name"] async for g in db.commodity_grades.find({"commodity_id": str(c["_id"])})]
-        for name in dict.fromkeys(grade_names + names):
-            items.append(
-                {
-                    "commodity_id": str(c["_id"]),
-                    "commodity": c["name"],
-                    "slug": slug,
-                    "name": name,
-                    "photo_url": photos.get(_vkey(slug, name)),
-                }
-            )
+        for doc in await _editable_varieties(db, c):
+            items.append(_variety_out(doc, slug, c["name"], photos))
     return {"items": items}
+
+
+@router.post("/varieties", status_code=201)
+async def add_variety(payload: VarietyIn, admin: User = Depends(require_admin)):
+    db = get_db()
+    commodity = await db.commodities.find_one({"_id": to_object_id(payload.commodity_id)})
+    if not commodity:
+        raise HTTPException(status_code=404, detail="Commodity not found")
+    existing = await _editable_varieties(db, commodity)
+    name = payload.name.strip()
+    if any(g["grade_name"].strip().lower() == name.lower() for g in existing):
+        raise HTTPException(status_code=409, detail=f"{commodity['name']} already has a variety called {name}")
+
+    doc = CommodityGrade(
+        commodity_id=str(commodity["_id"]),
+        grade_name=name,
+        description=(payload.description or "").strip() or None,
+        commercial_use=(payload.commercial_use or "").strip() or None,
+        colour=(payload.colour or "").strip() or None,
+    ).to_mongo()
+    doc["sort_order"] = max((g.get("sort_order", 0) for g in existing), default=-1) + 1
+    await db.commodity_grades.insert_one(doc)
+    await _audit(db, admin.id, "variety_added", "variety", str(doc["_id"]), {"name": name})
+    photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({})}
+    return _variety_out(doc, commodity.get("slug", ""), commodity["name"], photos)
+
+
+@router.patch("/varieties/{variety_id}")
+async def edit_variety(variety_id: str, payload: VarietyPatch, admin: User = Depends(require_admin)):
+    db = get_db()
+    doc = await db.commodity_grades.find_one({"_id": to_object_id(variety_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Variety not found")
+    commodity = await db.commodities.find_one({"_id": to_object_id(doc["commodity_id"])})
+    slug = (commodity or {}).get("slug", "")
+
+    changes: dict = {}
+    given = payload.model_dump(exclude_unset=True)
+    if "name" in given:
+        name = (given["name"] or "").strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="A variety needs a name")
+        clash = await db.commodity_grades.find_one(
+            {"commodity_id": doc["commodity_id"], "grade_name": name, "_id": {"$ne": doc["_id"]}}
+        )
+        if clash:
+            raise HTTPException(status_code=409, detail=f"Another variety is already called {name}")
+        changes["grade_name"] = name
+    for field in ("description", "commercial_use", "colour"):
+        if field in given:
+            changes[field] = (given[field] or "").strip() or None
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nothing to change")
+
+    changes["updated_at"] = datetime.now(timezone.utc)
+    await db.commodity_grades.update_one({"_id": doc["_id"]}, {"$set": changes})
+
+    # The photograph is filed under the variety's name, so a rename has to take it along
+    # or the picture is orphaned and the renamed variety looks like it never had one.
+    if "grade_name" in changes and changes["grade_name"] != doc["grade_name"]:
+        old_key, new_key = _vkey(slug, doc["grade_name"]), _vkey(slug, changes["grade_name"])
+        photo = await db.variety_photos.find_one({"key": old_key})
+        if photo:
+            await db.variety_photos.delete_one({"key": new_key})
+            await db.variety_photos.update_one({"key": old_key}, {"$set": {"key": new_key}})
+
+    await _audit(db, admin.id, "variety_edited", "variety", variety_id,
+                 {k: v for k, v in changes.items() if k != "updated_at"})
+    fresh = await db.commodity_grades.find_one({"_id": doc["_id"]})
+    photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({})}
+    return _variety_out(fresh, slug, (commodity or {}).get("name", ""), photos)
+
+
+@router.delete("/varieties/{variety_id}")
+async def remove_variety(variety_id: str, admin: User = Depends(require_admin)):
+    db = get_db()
+    doc = await db.commodity_grades.find_one({"_id": to_object_id(variety_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Variety not found")
+    commodity = await db.commodities.find_one({"_id": to_object_id(doc["commodity_id"])})
+    await db.commodity_grades.delete_one({"_id": doc["_id"]})
+    await db.variety_photos.delete_one({"key": _vkey((commodity or {}).get("slug", ""), doc["grade_name"])})
+    await _audit(db, admin.id, "variety_removed", "variety", variety_id, {"name": doc["grade_name"]})
+    return {"success": True}
 
 
 @router.post("/varieties/photo/upload")
