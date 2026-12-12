@@ -1,8 +1,8 @@
 """Price alerts (PRD §60, §61). Free accounts get 3 active alerts, paid plans unlimited.
 
-Alerts are evaluated against stored market observations whenever the list is read, so
-a triggered alert in the preview reflects a real observed price crossing the target —
-nothing is faked.
+Alerts are evaluated against stored market observations whenever the list is read and again
+on a schedule, which is what sends the push. Either way a triggered alert reflects a real
+observed price crossing the target — nothing is faked.
 """
 
 from datetime import datetime, timezone
@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
-from app.models.entities import Notification, PriceAlert, User
+from app.models.entities import PriceAlert, User
+from app.services.alerts import evaluate_user
 from app.services.entitlements import effective_plan, get_or_create_subscription
 from app.services.market import commodity_snapshot
 
@@ -39,41 +40,6 @@ class AlertPatch(BaseModel):
 async def _limit_for(db, user_id: str) -> Optional[int]:
     sub = await get_or_create_subscription(db, user_id)
     return None if effective_plan(sub) != "free" else FREE_ACTIVE_ALERT_LIMIT
-
-
-async def _evaluate(db, user_id: str) -> int:
-    """Flip active alerts whose target has been crossed by the latest observation."""
-    triggered = 0
-    now = datetime.now(timezone.utc)
-    async for doc in db.price_alerts.find({"user_id": user_id, "status": "active"}):
-        commodity = await db.commodities.find_one({"_id": to_object_id(doc["commodity_id"])})
-        if not commodity:
-            continue
-        snapshot = await commodity_snapshot(db, commodity)
-        price = snapshot.get("price")
-        if price is None:
-            continue
-        hit = price >= doc["threshold"] if doc["direction"] == "above" else price <= doc["threshold"]
-        if not hit:
-            continue
-        await db.price_alerts.update_one(
-            {"_id": doc["_id"]},
-            {"$set": {"status": "triggered", "triggered_at": now, "updated_at": now}},
-        )
-        await db.notifications.insert_one(
-            Notification(
-                user_id=user_id,
-                notif_type="price_alert",
-                title="Price Alert Triggered",
-                body=(
-                    f"{commodity['name']} in {snapshot.get('market_name') or 'the reference mandi'} "
-                    f"reached ₹{round(price):,} / quintal"
-                ),
-                commodity_id=doc["commodity_id"],
-            ).to_mongo()
-        )
-        triggered += 1
-    return triggered
 
 
 async def _card(db, doc: dict) -> dict:
@@ -102,7 +68,7 @@ async def _card(db, doc: dict) -> dict:
 @router.get("")
 async def list_alerts(user: User = Depends(get_current_user)):
     db = get_db()
-    just_triggered = await _evaluate(db, user.id)
+    just_triggered = await evaluate_user(db, user.id)
     docs = await db.price_alerts.find({"user_id": user.id}).sort("created_at", -1).to_list(200)
     cards = [await _card(db, d) for d in docs]
     limit = await _limit_for(db, user.id)

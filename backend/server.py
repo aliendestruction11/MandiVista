@@ -57,6 +57,10 @@ logging.basicConfig(
 logger = logging.getLogger("mandivista")
 
 
+#: How often the scheduled sweep looks for alerts whose target has been crossed.
+ALERT_SWEEP_SECONDS = 30 * 60
+
+
 async def _sea_daily():
     """Fetch SEA's weekly export prices once a day (the PDF changes weekly; re-saving is harmless)."""
     from app.services import sea
@@ -71,6 +75,27 @@ async def _sea_daily():
         await asyncio.sleep(24 * 3600)
 
 
+async def _alert_sweep():
+    """Evaluate every active price alert on a schedule and push what fires.
+
+    Reading the Alerts screen also evaluates, but a user who never opens the app would
+    otherwise never hear that their target was hit.
+    """
+    from app.services.alerts import evaluate_all
+
+    await asyncio.sleep(60)  # let start-up seeding finish first
+    while True:
+        try:
+            result = await evaluate_all(get_db())
+            if result["triggered"]:
+                logger.info("Alert sweep: %s triggered for %s users", result["triggered"], result["users"])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # a sweep failure must never take the API with it
+            logger.warning("Alert sweep failed: %s", exc)
+        await asyncio.sleep(ALERT_SWEEP_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await ensure_indexes()
@@ -82,7 +107,9 @@ async def lifespan(_app: FastAPI):
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
     )
     sea_task = asyncio.create_task(_sea_daily())
+    alert_task = asyncio.create_task(_alert_sweep())
     yield
+    alert_task.cancel()
     sea_task.cancel()
     close_client()
 

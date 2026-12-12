@@ -7,11 +7,13 @@ and market moves derived from stored observations. Nothing is invented for displ
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import Notification, User
 from app.services.market import snapshots_for, top_movers
+from app.services.push import forget_token, save_token
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -158,3 +160,23 @@ async def mark_all_read(user: User = Depends(get_current_user)):
         {"$set": {"read": True, "updated_at": datetime.now(timezone.utc)}},
     )
     return {"success": True}
+
+
+class PushTokenIn(BaseModel):
+    token: str = Field(min_length=8, max_length=256)
+    platform: str | None = Field(default=None, max_length=16)
+
+
+@router.post("/push-token")
+async def register_push_token(payload: PushTokenIn, user: User = Depends(get_current_user)):
+    """A device registers here after the user allows notifications on the phone."""
+    db = get_db()
+    await save_token(db, user.id, payload.token, payload.platform)
+    return {"registered": True}
+
+
+@router.delete("/push-token")
+async def unregister_push_token(payload: PushTokenIn, user: User = Depends(get_current_user)):
+    db = get_db()
+    removed = await forget_token(db, payload.token)
+    return {"removed": removed}

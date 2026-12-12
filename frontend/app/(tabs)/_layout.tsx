@@ -7,6 +7,7 @@ import { Text } from "@/src/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/context/AuthContext";
+import { usePushNotifications } from "@/src/hooks/usePushNotifications";
 import { useI18n } from "@/src/i18n";
 import { colors, control, fonts } from "@/src/theme/tokens";
 
@@ -63,6 +64,9 @@ export default function TabsLayout() {
   const { bootstrapped, user } = useAuth();
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, 6);
+
+  // Registers the device once the user is signed in; a no-op on web and in simulators.
+  usePushNotifications(Boolean(bootstrapped && user?.onboarding_completed));
 
   // Deep links into a tab must not render a signed-out shell.
   if (bootstrapped && !user) return <Redirect href="/login" />;

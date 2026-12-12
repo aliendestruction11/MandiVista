@@ -34,6 +34,7 @@ USER_DATA = [
     ("analytics_events", "user_id"),
     ("refresh_tokens", "user_id"),
     ("consents", "user_id"),
+    ("push_tokens", "user_id"),
 ]
 
 
