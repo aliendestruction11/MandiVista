@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
+import { ConsentSheet } from "@/src/components/ConsentSheet";
 import { OnboardingStep } from "@/src/components/OnboardingStep";
 import { useToast } from "@/src/components/Toast";
 import { useAuth } from "@/src/context/AuthContext";
@@ -31,6 +32,9 @@ export default function OnboardingContacts() {
   const { refreshMe } = useAuth();
 
   const [permission, setPermission] = useState<PermissionState>("undetermined");
+  //: The version of the DPDP notice the user agreed to, sent with the sync that reads the phone book.
+  const [consentVersion, setConsentVersion] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [working, setWorking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -53,6 +57,13 @@ export default function OnboardingContacts() {
       Linking.openSettings();
       return;
     }
+    // The notice comes before the OS dialog: an OS permission is not consent under the DPDP Act.
+    setAsking(true);
+  };
+
+  const agree = async (version: string) => {
+    setConsentVersion(version);
+    setAsking(false);
     setWorking(true);
     try {
       const result = await Contacts.requestPermissionsAsync();
@@ -90,7 +101,7 @@ export default function OnboardingContacts() {
         },
       });
 
-      if (permission === "granted") {
+      if (permission === "granted" && consentVersion) {
         try {
           const { data } = await Contacts.getContactsAsync({
             fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
@@ -110,7 +121,7 @@ export default function OnboardingContacts() {
             const result = await api<{ matched: number }>("/contacts/sync", {
               method: "POST",
               auth: true,
-              body: { contacts },
+              body: { contacts, consent_version: consentVersion },
             });
             if (result.matched > 0) {
               toast.show(`${result.matched} ${t("onb.contacts.matched")}`, "success");
@@ -151,6 +162,13 @@ export default function OnboardingContacts() {
       secondaryLabel={permission === "granted" ? undefined : t("onb.skip")}
       onSecondary={permission === "granted" ? undefined : submit}
     >
+      <ConsentSheet
+        visible={asking}
+        working={working}
+        onAgree={agree}
+        onDismiss={() => setAsking(false)}
+      />
+
       <View style={styles.iconBadge}>
         <Feather name="users" size={34} color={colors.brand} />
         <View style={styles.iconLink}>

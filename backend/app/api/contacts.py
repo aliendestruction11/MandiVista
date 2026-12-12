@@ -7,11 +7,12 @@ comes from the viewer's own phonebook.
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.auth import normalise_mobile
 from app.api.deps import get_current_user, to_object_id
+from app.api.legal import has_consent, record_consent
 from app.core.db import get_db
 from app.core.security import sha256
 from app.models.entities import User
@@ -30,12 +31,20 @@ class SyncIn(BaseModel):
     # `contacts` carries names; `mobiles` stays supported for number-only clients.
     contacts: list[ContactIn] = Field(default_factory=list)
     mobiles: list[str] = Field(default_factory=list)
+    #: The version of the consent notice the user agreed to, sent by the screen that showed it.
+    consent_version: str | None = None
 
 
 @router.post("/sync")
 async def sync_contacts(payload: SyncIn, user: User = Depends(get_current_user)):
     db = get_db()
     now = datetime.now(timezone.utc)
+
+    # DPDP: a phone book is only ever read against a consent we can show the user later.
+    if payload.consent_version:
+        await record_consent(db, user.id, "contact_sync", True, payload.consent_version)
+    elif not await has_consent(db, user.id, "contact_sync"):
+        raise HTTPException(status_code=403, detail="Contact matching consent not given")
 
     entries: dict[str, str | None] = {}
     raw_entries = [(c.mobile, c.name) for c in payload.contacts] + [(m, None) for m in payload.mobiles]

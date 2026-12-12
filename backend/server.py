@@ -32,6 +32,7 @@ from app.api import (  # noqa: E402
     contacts,
     home,
     integrations,
+    legal,
     market,
     media,
     news,
@@ -136,6 +137,7 @@ api_router.include_router(admin_ingest.router)
 api_router.include_router(media.router)
 api_router.include_router(integrations.router)
 api_router.include_router(payments.router)
+api_router.include_router(legal.router)
 
 app.include_router(api_router)
 

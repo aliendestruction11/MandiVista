@@ -45,10 +45,18 @@ export default function MutualContactsScreen() {
           shared contacts across {data?.business_count ?? 0} businesses
         </Text>
         {data?.contacts_synced === 0 ? (
-          <Text style={styles.body}>
-            No phone contacts synced yet. Allow contact access and MandiVista compares only hashed
-            numbers to find people you both already know.
-          </Text>
+          <>
+            <Text style={styles.body}>
+              No phone contacts synced yet. Allow contact matching and MandiVista compares only hashed
+              numbers to find people you both already know.
+            </Text>
+            <AppButton
+              testID="mutual-allow"
+              label="Allow contact matching"
+              variant="outline"
+              onPress={() => router.push("/settings/privacy")}
+            />
+          </>
         ) : null}
       </SettingsCard>
 
@@ -73,8 +81,8 @@ export default function MutualContactsScreen() {
       ) : data.items.length === 0 ? (
         <SettingsCard testID="mutual-empty">
           <Text style={styles.body}>
-            No shared contacts found yet. Allow contact access from onboarding or your device
-            settings and matches appear here as more traders join.
+            No shared contacts found yet. Turn on contact matching in Settings, Privacy, and matches
+            appear here as more traders join.
           </Text>
         </SettingsCard>
       ) : (
