@@ -24,6 +24,34 @@ against an in-memory database, with no network:
 What cannot be checked here: creating a plan and a subscription at Razorpay, the
 hosted checkout page, and the real webhook delivery. Those need the steps below.
 
+## Where each piece goes
+
+Nothing about Razorpay is set up in Emergent, and nothing goes in the code.
+
+| Piece | Where | Why |
+| --- | --- | --- |
+| Razorpay account, KYC, API keys, webhook | razorpay.com dashboard | Only the account holder can create these. |
+| Key ID, Key Secret, Webhook Secret, test/live mode | **MandiVista admin panel → Integrations → Razorpay** | They are read from the database at request time, encrypted at rest. Rotating a key needs no deploy and no restart. |
+| `APP_ENCRYPTION_KEY` | Emergent, as a backend environment variable | The master key those secrets are encrypted with. It is the one Razorpay-related thing that lives in the hosting environment. |
+| A public HTTPS host for the API | Emergent | Razorpay has to be able to reach `/api/payments/webhook`. |
+
+So Emergent's part is two things — one environment variable and a public URL — and
+everything else is typed into the app's own admin panel by you.
+
+`APP_ENCRYPTION_KEY` must be set **before** the keys are saved, or saving them fails
+with a 500 and the backend log says `APP_ENCRYPTION_KEY is not configured`. Generate one
+once and keep it somewhere safe:
+
+```
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Changing it later makes every credential already stored unreadable; they would have to be
+re-entered. The rest of the backend environment (`MONGO_URL`, `DB_NAME`, `JWT_SECRET`,
+`JWT_ALGORITHM`, the token TTLs, the OTP settings, `SMS_PROVIDER`, `AI_PROVIDER`,
+`FREE_DAILY_CONTACT_LIMIT`, `PRO_TRIAL_DAYS`) is set in the same place and is required for
+the API to boot at all.
+
 ## 1. Razorpay account
 
 1. Sign up at razorpay.com and finish KYC. Subscriptions need the **Subscriptions**
