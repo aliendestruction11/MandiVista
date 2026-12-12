@@ -124,6 +124,8 @@ async def business_profile(business_id: str, user: User = Depends(get_current_us
         "business_type_labels": [TYPE_LABELS.get(t, t) for t in types],
         "city": doc.get("city"),
         "state": doc.get("state"),
+        # Blank for a business abroad; the screens fall back to the country.
+        "country": doc.get("country") or "India",
         "address": doc.get("address"),
         "business_since": doc.get("business_since"),
         "overview": doc.get("overview"),

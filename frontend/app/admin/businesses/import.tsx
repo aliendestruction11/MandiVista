@@ -58,10 +58,14 @@ export default function AdminBusinessesImport() {
   const pickAndPreview = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
+        // Directory exports arrive as CSV, as a real .xlsx, or as Excel's own XML
+        // under a .xls name, which is what the Khoj exports are.
         type: [
           "text/csv",
           "text/comma-separated-values",
           "application/vnd.ms-excel",
+          "application/xml",
+          "text/xml",
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ],
         copyToCacheDirectory: true,
@@ -134,6 +138,14 @@ export default function AdminBusinessesImport() {
             <StatCard testID="import-sum-ok" label="Ready to import" value={summary.ok} icon="check-circle" />
             <StatCard testID="import-sum-dupes" label="Duplicates" value={summary.duplicates} icon="copy" tone="gold" />
             <StatCard testID="import-sum-invalid" label="Errors" value={summary.invalid} icon="alert-triangle" tone="error" />
+            {summary.states_filled_from_file ? (
+              <StatCard
+                testID="import-sum-filled"
+                label="State taken from the same town elsewhere in the file"
+                value={summary.states_filled_from_file}
+                icon="map-pin"
+              />
+            ) : null}
           </View>
 
           <Panel testID="import-preview-list" title="3. Preview">
@@ -150,7 +162,14 @@ export default function AdminBusinessesImport() {
                   <View style={styles.colName}>
                     <Text style={adminStyles.cellText} numberOfLines={1}>{r.data.business_name || "—"}</Text>
                     <Text style={adminStyles.mutedText} numberOfLines={1}>
-                      {[r.data.city, r.data.state].filter(Boolean).join(", ")}
+                      {[
+                        r.data.city,
+                        r.data.state,
+                        r.data.country && r.data.country !== "India" ? r.data.country : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                      {r.data.state_filled_from ? ` · state from ${r.data.state_filled_from}` : ""}
                       {r.data.business_types?.length ? ` · ${r.data.business_types.join(", ")}` : ""}
                     </Text>
                     {r.errors?.length ? <Text style={styles.errText}>{r.errors.join("; ")}</Text> : null}

@@ -320,14 +320,22 @@ def _variety_out(doc: dict, slug: str, commodity: str, photos: dict) -> dict:
     }
 
 
+async def _mark_curated(db, commodity_id: str) -> None:
+    """Note that an admin owns this commodity's varieties, so the seeds leave them be."""
+    await db.commodities.update_one(
+        {"_id": to_object_id(commodity_id)}, {"$set": {"grades_curated_by_admin": True}}
+    )
+
+
 async def _editable_varieties(db, commodity: dict) -> list[dict]:
     """Every variety of one commodity as an editable row.
 
     A commodity's varieties start life in the written guide that ships with the app.
-    The first time an admin touches any of them, the whole set is copied into the
-    database so it can be edited — the whole set, because the trader's Guide shows the
-    stored grades INSTEAD of the written ones, and copying only the edited variety
-    would make the others vanish from the app.
+    The first time the admin screen lists them they are copied into the database so
+    they can be edited — the commodity's whole set at once, because the trader's Guide
+    shows the stored grades INSTEAD of the written ones, and copying only the variety
+    being edited would make the rest vanish from the app. The copied text is the same
+    text, so nothing a trader sees changes until an admin edits something.
     """
     commodity_id = str(commodity["_id"])
     stored = await db.commodity_grades.find({"commodity_id": commodity_id}).to_list(200)
@@ -383,6 +391,7 @@ async def add_variety(payload: VarietyIn, admin: User = Depends(require_admin)):
     ).to_mongo()
     doc["sort_order"] = max((g.get("sort_order", 0) for g in existing), default=-1) + 1
     await db.commodity_grades.insert_one(doc)
+    await _mark_curated(db, str(commodity["_id"]))
     await _audit(db, admin.id, "variety_added", "variety", str(doc["_id"]), {"name": name})
     photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({})}
     return _variety_out(doc, commodity.get("slug", ""), commodity["name"], photos)
@@ -427,6 +436,7 @@ async def edit_variety(variety_id: str, payload: VarietyPatch, admin: User = Dep
             await db.variety_photos.delete_one({"key": new_key})
             await db.variety_photos.update_one({"key": old_key}, {"$set": {"key": new_key}})
 
+    await _mark_curated(db, doc["commodity_id"])
     await _audit(db, admin.id, "variety_edited", "variety", variety_id,
                  {k: v for k, v in changes.items() if k != "updated_at"})
     fresh = await db.commodity_grades.find_one({"_id": doc["_id"]})
@@ -443,6 +453,7 @@ async def remove_variety(variety_id: str, admin: User = Depends(require_admin)):
     commodity = await db.commodities.find_one({"_id": to_object_id(doc["commodity_id"])})
     await db.commodity_grades.delete_one({"_id": doc["_id"]})
     await db.variety_photos.delete_one({"key": _vkey((commodity or {}).get("slug", ""), doc["grade_name"])})
+    await _mark_curated(db, doc["commodity_id"])
     await _audit(db, admin.id, "variety_removed", "variety", variety_id, {"name": doc["grade_name"]})
     return {"success": True}
 

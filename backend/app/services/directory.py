@@ -75,6 +75,8 @@ async def card(
         "business_type_labels": [TYPE_LABELS.get(t, t) for t in types],
         "city": doc.get("city"),
         "state": doc.get("state"),
+        # Blank for a business abroad; the screens fall back to the country.
+        "country": doc.get("country") or "India",
         "initials": doc.get("initials"),
         "logo_url": doc.get("logo_url"),
         "verification_status": doc.get("verification_status"),

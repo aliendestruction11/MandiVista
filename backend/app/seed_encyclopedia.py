@@ -903,7 +903,8 @@ async def run_batch4_seed() -> None:
         )
 
     coriander = await db.commodities.find_one({"slug": "coriander-seed"})
-    if coriander:
+    # As in app/seed.py: an admin who has edited these varieties keeps their wording.
+    if coriander and not coriander.get("grades_curated_by_admin"):
         for grade_name, detail in CORIANDER_GRADE_DETAIL.items():
             await db.commodity_grades.update_one(
                 {"commodity_id": str(coriander["_id"]), "grade_name": grade_name},

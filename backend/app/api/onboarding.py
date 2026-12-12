@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import _public_user
+from app.api.admin import _match_key
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
 from app.models.entities import (
@@ -71,9 +72,14 @@ async def complete_onboarding(payload: OnboardingIn, user: User = Depends(get_cu
         update = profile.to_mongo()
         update.pop("created_at", None)
         update["updated_at"] = now
+        # Keyed like an imported listing, so a later directory import recognises this
+        # business instead of adding it a second time.
+        update["match_key"] = _match_key(profile.business_name, profile.city)
         await db.business_profiles.update_one({"_id": existing["_id"]}, {"$set": update})
     else:
-        result = await db.business_profiles.insert_one(profile.to_mongo())
+        result = await db.business_profiles.insert_one(
+            {**profile.to_mongo(), "match_key": _match_key(profile.business_name, profile.city)}
+        )
         business_id = str(result.inserted_id)
         await db.business_contacts.insert_one(
             BusinessContact(

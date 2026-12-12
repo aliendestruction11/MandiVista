@@ -31,6 +31,11 @@ async def ensure_indexes() -> None:
     await db.business_profiles.create_index("verification_status")
     await db.business_profiles.create_index([("business_name", "text"), ("overview", "text")])
     await db.business_profiles.create_index([("state", 1), ("business_types", 1)])
+    await db.business_profiles.create_index("primary_contact_mobile")
+    # An import of 13,000 rows asks "is this business already listed?" once per row.
+    # A folded key answers it with an index instead of a case-insensitive regex scan
+    # of the whole collection, which made the import quadratic.
+    await db.business_profiles.create_index("match_key")
 
     await db.business_contacts.create_index("business_id")
     await db.business_contacts.create_index("mobile")

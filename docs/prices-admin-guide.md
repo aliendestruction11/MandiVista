@@ -26,7 +26,10 @@ to the real one would publish itself.
 ## 3. By hand
 
 **Admin → Fix or Add a Price → Add a price.** Choose the commodity, name the mandi,
-the date and the price. Lowest, highest and arrivals are optional. It publishes
+the date and the price. Lowest, highest and arrivals are optional. If you enter
+arrivals, say what they are counted in — sacks, quintals or tonnes — because a figure
+with no measure cannot be compared with anything and is left out of the arrivals
+comparison on the Intelligence tab. It publishes
 straight away, under its own source, "MandiVista desk (entered by admin)", so it is
 never confused with a chat price.
 
@@ -81,3 +84,20 @@ Tell me if you need either of those editable and I will add it.
 
 A correction to today's price can set off traders' price alerts the next time alerts
 are checked, the same as any new price. Correcting an old date does not.
+
+## Arrivals and their measure
+
+Traders post arrivals in whatever their mandi counts in: sacks (bags, बोरी, कट्टा),
+quintals or tonnes. The import now keeps the measure beside the figure, and nothing
+is ever compared across two of them — one mandi's dhaniya appeared to run from 100 to
+40,000 purely because sacks and quintals were being averaged together.
+
+What this means in the panel:
+
+- The arrivals shown against a reading carry their measure, or say
+  "(measure not stated)" for an older reading imported before the measure was kept.
+- A correction to arrivals asks for the measure too.
+- On the Intelligence tab, arrivals only vote on the outlook where the same mandi
+  reported them often enough in one measure. See `docs/market-intelligence.md`.
+
+Lorry counts ("Arrival: 8-10 vehicles") are not a quantity and are discarded.

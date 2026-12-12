@@ -34,6 +34,7 @@ type Payload = {
   business_type_labels: string[];
   city: string | null;
   state: string | null;
+  country?: string | null;
   address: string | null;
   business_since: number | null;
   overview: string | null;
@@ -166,7 +167,13 @@ function BusinessProfileScreen() {
                 <Text style={styles.metaType}>{data.business_type_labels[0] ?? ""}</Text>
                 <Feather name="map-pin" size={13} color={colors.textMuted} />
                 <Text style={styles.metaText} numberOfLines={1}>
-                  {[placeName(data.city, lang), placeName(data.state, lang)].filter(Boolean).join(", ")}
+                  {[
+                    placeName(data.city, lang),
+                    placeName(data.state, lang) ||
+                      (data.country && data.country !== "India" ? data.country : null),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </Text>
               </View>
               {data.business_since ? (

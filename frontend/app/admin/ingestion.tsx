@@ -126,7 +126,7 @@ export default function AdminIngestion() {
       min_price: selected?.min_price?.toString() ?? "",
       max_price: selected?.max_price?.toString() ?? "",
       arrivals: selected?.arrivals?.toString() ?? "",
-      arrivals_unit: selected?.arrivals_unit ?? "bags",
+      arrivals_unit: selected?.arrivals_unit ?? "",
       note: "",
     });
     setFixing(true);

@@ -23,6 +23,7 @@ export type Business = {
   business_type_labels: string[];
   city: string | null;
   state: string | null;
+  country?: string | null;
   initials: string | null;
   is_verified: boolean;
   trusted_by_mandivista: boolean;
@@ -31,6 +32,9 @@ export type Business = {
   mutual_initials?: string[];
   commodities: BusinessCommodity[];
 };
+
+/** A business abroad has no Indian state, so the country stands in its place. */
+const foreignPlace = (country?: string | null) => (country && country !== "India" ? country : null);
 
 export function BusinessCard({
   business,
@@ -82,7 +86,9 @@ export function BusinessCard({
           <Text style={styles.metaDot}>•</Text>
           <Feather name="map-pin" size={9} color={colors.textSecondary} />
           <Text style={styles.metaText} numberOfLines={1}>
-            {[placeName(business.city, lang), placeName(business.state, lang)].filter(Boolean).join(", ")}
+            {[placeName(business.city, lang), placeName(business.state, lang) || foreignPlace(business.country)]
+              .filter(Boolean)
+              .join(", ")}
           </Text>
         </View>
         <View style={styles.tagRow}>
@@ -161,7 +167,9 @@ export function BusinessTile({
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={10} color={colors.textSecondary} />
         <Text style={styles.metaText} numberOfLines={1}>
-          {[placeName(business.city, lang), placeName(business.state, lang)].filter(Boolean).join(", ")}
+          {[placeName(business.city, lang), placeName(business.state, lang) || foreignPlace(business.country)]
+              .filter(Boolean)
+              .join(", ")}
         </Text>
       </View>
       <View style={styles.tagRow}>

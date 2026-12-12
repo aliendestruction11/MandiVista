@@ -86,7 +86,7 @@ export default function AdminPrices() {
       min_price: row.min_price?.toString() ?? "",
       max_price: row.max_price?.toString() ?? "",
       arrivals: row.arrivals?.toString() ?? "",
-      arrivals_unit: row.arrivals_unit ?? "bags",
+      arrivals_unit: row.arrivals_unit ?? "",
       note: "",
     });
   };

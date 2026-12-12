@@ -47,8 +47,10 @@ export function priceBody(form: PriceFields, only?: (keyof PriceFields)[]) {
     min_price: num(form.min_price),
     max_price: num(form.max_price),
     arrivals: num(form.arrivals),
-    // The measure only means anything next to a figure, so it travels with it.
-    arrivals_unit: form.arrivals.trim() === "" ? undefined : form.arrivals_unit,
+    // The measure only means anything next to a figure, and an unanswered toggle
+    // must not put one on a reading nobody checked.
+    arrivals_unit:
+      form.arrivals.trim() === "" || form.arrivals_unit === "" ? undefined : form.arrivals_unit,
     note: text(form.note),
   };
   const keys = only ?? (Object.keys(all) as (keyof PriceFields)[]);

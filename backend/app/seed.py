@@ -105,7 +105,10 @@ async def run_seed() -> None:
         )
 
     coriander = await db.commodities.find_one({"slug": "coriander-seed"})
-    if coriander:
+    # Once an admin has edited this commodity's varieties they own them: putting a
+    # deleted grade back, or a renamed one back alongside its new name, on every
+    # restart would quietly undo their work.
+    if coriander and not coriander.get("grades_curated_by_admin"):
         coriander_id = str(coriander["_id"])
         for grade_name, description, colour in CORIANDER_GRADES:
             existing = await db.commodity_grades.find_one(

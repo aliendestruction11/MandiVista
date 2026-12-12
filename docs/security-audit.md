@@ -76,3 +76,22 @@ yet. Once the app is on Emergent, repeat the checks under "After hosting" there.
 - Post an unsigned request to the WhatsApp webhook and confirm it is refused.
 - Check that `ADMIN_MOBILE`, `APP_ENCRYPTION_KEY` and `JWT_SECRET` are set, and that
   `SEED_DEMO_DATA` is **not** set.
+
+## Added later: the business directory data (12 December)
+
+The legal check recorded above covers **prices only**. Three directory exports of
+businesses (about 13,900 rows: names, phone numbers, addresses, email addresses) were
+loaded through Admin → Businesses → Import. That is other people's personal data
+compiled by another service, and two things sit outside whether the import works:
+
+1. **Licence.** Whether the terms on that export allow republishing those listings
+   inside this app, to paying traders. Unchecked.
+2. **Removal.** Under the DPDP Act a listed business can ask to be taken down. Each
+   listing is unclaimed and unpublished until an admin publishes it, so nothing is
+   public yet — but a visible route to "remove my listing" is needed before the
+   directory is published.
+
+Neither blocks working with the data privately. Both are open before traders see it.
+
+The files themselves are kept out of the repository, which still holds no personal
+data.

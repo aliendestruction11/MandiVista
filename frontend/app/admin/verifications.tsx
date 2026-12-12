@@ -78,7 +78,10 @@ export default function AdminVerifications() {
                   <View style={styles.meta}>
                     <Text style={styles.name}>{item.business_name}</Text>
                     <Text style={adminStyles.mutedText}>
-                      {item.city}, {item.state} · {item.business_types.join(", ")}
+                      {[item.city, item.state || (item.country !== "India" ? item.country : null)]
+                        .filter(Boolean)
+                        .join(", ")}{" "}
+                      · {item.business_types.join(", ")}
                     </Text>
                     <Text style={adminStyles.mutedText}>
                       GSTIN: {item.gst_masked ?? "not provided"} · applied {timeAgo(item.created_at)}

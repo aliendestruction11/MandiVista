@@ -16,11 +16,33 @@ BUSINESS_TYPES = [
 ]
 
 STATES = [
-    "Andhra Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi", "Goa", "Gujarat",
-    "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka", "Kerala",
-    "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu",
-    "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+    "Andaman & Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
+    "Chandigarh", "Chhattisgarh", "Dadra & Nagar Haveli and Daman & Diu", "Delhi", "Goa",
+    "Gujarat", "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka",
+    "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur",
+    "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan",
+    "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand",
+    "West Bengal",
 ]
+
+#: Spellings other sources use for the same state, so an import does not refuse a row
+#: over "Jammu And Kashmir" or "Orissa".
+STATE_ALIASES = {
+    "jammu and kashmir": "Jammu & Kashmir",
+    "jammu & kashmir": "Jammu & Kashmir",
+    "j&k": "Jammu & Kashmir",
+    "andaman and nicobar islands": "Andaman & Nicobar Islands",
+    "the dadra and nagar haveli and daman and diu": "Dadra & Nagar Haveli and Daman & Diu",
+    "dadra and nagar haveli and daman and diu": "Dadra & Nagar Haveli and Daman & Diu",
+    "dadra and nagar haveli": "Dadra & Nagar Haveli and Daman & Diu",
+    "daman and diu": "Dadra & Nagar Haveli and Daman & Diu",
+    "orissa": "Odisha",
+    "pondicherry": "Puducherry",
+    "nct of delhi": "Delhi",
+    "new delhi": "Delhi",
+    "uttaranchal": "Uttarakhand",
+    "chattisgarh": "Chhattisgarh",
+}
 
 CATEGORIES = [
     {"key": "grains", "label": "Grains", "label_hi": "अनाज"},

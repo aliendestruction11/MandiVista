@@ -68,7 +68,9 @@ class BusinessProfile(BaseDocument):
     business_name: str
     business_types: list[BusinessType] = Field(default_factory=list)
     city: str
+    #: Blank for a business outside India, where `country` carries the location instead.
     state: str
+    country: str = "India"
     address: Optional[str] = None
     business_since: Optional[int] = None
     overview: Optional[str] = None
@@ -362,8 +364,16 @@ class AdminBusinessIn(BaseModel):
     business_name: str
     contact_name: Optional[str] = None
     mobile: Optional[str] = None
-    state: str
+    #: Blank is allowed for a business outside India; `country` locates it instead.
+    state: str = ""
     city: str
+    country: str = "India"
+    address: Optional[str] = None
+    email: Optional[str] = None
+    #: Numbers the cell held besides the primary one, and one that is not an Indian
+    #: mobile, kept as written rather than trimmed into somebody else's number.
+    other_number: Optional[str] = None
+    extra_numbers: list[str] = Field(default_factory=list)
     business_types: list[BusinessType] = Field(default_factory=list)
     commodities: Optional[str] = None  # comma / pipe separated names or slugs
     gst_number: Optional[str] = None

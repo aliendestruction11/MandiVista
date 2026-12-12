@@ -318,6 +318,7 @@ async def pending_review(
                 "min_price": doc.get("min_price"),
                 "max_price": doc.get("max_price"),
                 "arrivals": doc.get("arrivals"),
+                "arrivals_unit": doc.get("arrivals_unit"),
                 "unit": "Quintal",
                 "confidence": doc.get("confidence"),
                 "confidence_band": doc.get("confidence_band"),
@@ -527,6 +528,8 @@ async def verifications(
                 "business_name": doc.get("business_name"),
                 "city": doc.get("city"),
                 "state": doc.get("state"),
+                # Blank for a business abroad, where the country locates it instead.
+                "country": doc.get("country") or "India",
                 "business_types": doc.get("business_types", []),
                 "verification_status": doc.get("verification_status"),
                 "is_published": doc.get("is_published", False),
@@ -1012,6 +1015,7 @@ async def market_prices(
                 "observed_on": doc.get("observed_on"),
                 "modal_price": doc.get("modal_price"),
                 "arrivals": doc.get("arrivals"),
+                "arrivals_unit": doc.get("arrivals_unit"),
                 "validation_status": doc.get("validation_status"),
             }
         )
@@ -1026,10 +1030,15 @@ async def market_prices(
 # the same mobile number.
 import csv as _csv
 import io as _io
+import unicodedata
 
 from fastapi import Response
 
-from app.api.reference import BUSINESS_TYPES as _REF_TYPES, STATES as _REF_STATES
+from app.api.reference import (
+    BUSINESS_TYPES as _REF_TYPES,
+    STATE_ALIASES as _REF_STATE_ALIASES,
+    STATES as _REF_STATES,
+)
 from app.models.entities import (
     AdminBusinessIn,
     BulkImportCommitIn,
@@ -1040,7 +1049,7 @@ from app.models.entities import (
 
 _TYPE_KEYS = {t["key"] for t in _REF_TYPES}
 _TYPE_LABEL_TO_KEY = {t["label"].lower(): t["key"] for t in _REF_TYPES}
-_STATE_LOOKUP = {s.lower(): s for s in _REF_STATES}
+_STATE_LOOKUP = {s.lower(): s for s in _REF_STATES} | _REF_STATE_ALIASES
 
 _IMPORT_COLUMNS = [
     ("business_name", "Business Name", True),
@@ -1054,6 +1063,30 @@ _IMPORT_COLUMNS = [
     ("source_reference", "Source/Reference", False),
     ("status", "Status", False),
 ]
+
+#: Headings other directories export, mapped onto our own. Khoj's exports name the
+#: business "Company", its trades "Type" and its numbers "Contacts (phone & name)",
+#: so without these every row of a 13,000-row export is refused for having no name.
+_IMPORT_ALIASES = {
+    "business_name": ("company", "company name", "firm", "firm name", "name", "trader"),
+    "contact_name": ("contact person", "contact", "owner", "proprietor", "person"),
+    "mobile": ("contacts (phone & name)", "contacts", "phone", "phone number", "mobile number",
+               "contact number", "whatsapp"),
+    "state": ("state/ut", "state / ut"),
+    "city": ("town", "city/town", "district", "place"),
+    "business_types": ("type", "types", "business type", "category", "warehouse type"),
+    "commodities": ("registered commodities", "commodities", "commodity", "deals in", "products"),
+    "gst_number": ("gst", "gstin number", "gst no", "gst number"),
+    "source_reference": ("source", "reference", "description"),
+    "country": ("country",),
+    "address": ("address",),
+    "email": ("email", "e-mail", "email id"),
+    "pincode": ("pincode", "pin code", "pin", "postal code"),
+}
+
+#: A warehouse export names the kind of store rather than a trade.
+_WAREHOUSE_TYPES = ("warehouse (non-cold)", "cold storage", "cold storage + warehouse",
+                    "warehouse", "godown", "cold store")
 
 
 async def require_super_admin(user: User = Depends(get_current_user)) -> User:
@@ -1071,15 +1104,36 @@ def _biz_initials(name: str) -> str:
     return (parts[0][0] + parts[1][0]).upper()
 
 
-def _norm_mobile(raw: str | None) -> str | None:
-    if not raw:
-        return None
-    digits = "".join(ch for ch in str(raw) if ch.isdigit())
+def _as_indian_mobile(digits: str) -> str | None:
+    """A run of digits as a ten-digit Indian mobile, or None if it is not one."""
+    if digits.startswith("0") and len(digits) == 11:
+        digits = digits[1:]
     if digits.startswith("91") and len(digits) == 12:
         digits = digits[2:]
-    if len(digits) > 10:
-        digits = digits[-10:]
-    return digits or None
+    return digits if len(digits) == 10 and digits[0] in "6789" else None
+
+
+def _norm_mobile(raw: str | None) -> str | None:
+    """One Indian ten-digit mobile, or None.
+
+    A cell can hold several numbers and a name. Keeping only the last ten digits of
+    the whole cell spliced two numbers into a third that belongs to nobody, and cut
+    a +971 or +255 number down to a fake Indian one, so the cell is split first and
+    anything that is not an Indian mobile is left alone.
+    """
+    if not raw:
+        return None
+    for digits in _contacts_from_cell(str(raw))[0]:
+        mobile = _as_indian_mobile(digits)
+        if mobile:
+            return mobile
+    return None
+
+
+def _foreign_number(raw: str | None) -> str | None:
+    """The number as written, for a business this app cannot store as an Indian mobile."""
+    numbers = _contacts_from_cell(str(raw or ""))[0]
+    return numbers[0] if numbers else None
 
 
 def _split_multi(raw: str | None) -> list[str]:
@@ -1089,70 +1143,218 @@ def _split_multi(raw: str | None) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
+#: Zero-width marks and the like, which these exports carry in front of a name
+#: ("\u200c Vyankatesh Trading Company") and which would sort and de-duplicate wrongly.
+_INVISIBLE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff\xad]")
+
+
+def _tidy(value: object) -> str:
+    """Trim a cell: drop invisible marks, collapse newlines and runs of spaces."""
+    text = _INVISIBLE.sub("", "" if value is None else str(value))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _fold(value: str) -> str:
+    """A name or town reduced to letters and digits, for matching and de-duplicating.
+
+    Emoji in a city ("Tanzania🇹🇿") and accents ("Lome" / "Lomé") would otherwise read
+    as two different places and let the same business in twice.
+    """
+    folded = unicodedata.normalize("NFKD", _tidy(value).casefold())
+    latin = re.sub(r"[^a-z0-9 ]", "", folded).strip()
+    if latin:
+        return latin
+    # A name written in Devanagari has no Latin letters at all. Returning "" would make
+    # every Hindi-named firm in one town share a key and look like the same business, so
+    # the name is kept as it is, with marks and punctuation removed.
+    return re.sub(r"[\s\u0964\u0965.,'\"()\[\]/-]+", " ", folded).strip()
+
+
 def _clean_row(raw: dict) -> dict:
     """Map an arbitrary header row to our canonical keys, trimming values."""
-    lowered = { (k or "").strip().lower(): ("" if v is None else str(v).strip()) for k, v in raw.items() }
+    lowered = {_tidy(k).lower(): _tidy(v) for k, v in raw.items()}
     out: dict = {}
     for key, label, _req in _IMPORT_COLUMNS:
-        out[key] = lowered.get(key) or lowered.get(label.lower()) or ""
+        value = lowered.get(key) or lowered.get(label.lower()) or ""
+        if not value:
+            value = next((lowered[a] for a in _IMPORT_ALIASES.get(key, ()) if lowered.get(a)), "")
+        out[key] = value
+    for extra in ("country", "address", "email", "pincode"):
+        out[extra] = next((lowered[a] for a in _IMPORT_ALIASES[extra] if lowered.get(a)), "")
+    # A warehouse export says what kind of store it is instead of what the firm trades.
+    if _tidy(out["business_types"]).lower() in _WAREHOUSE_TYPES:
+        out["business_types"] = "Warehouse"
     return out
 
 
-def _validate_row(clean: dict) -> tuple[dict, list[str]]:
+#: "+91 99815 07687; +91 94251 45876 (Ramesh)" — several numbers in one cell, sometimes
+#: with the person's name in brackets. Joining the digits made one invented number.
+def _contacts_from_cell(cell: str) -> tuple[list[str], str | None]:
+    """Every number in a contacts cell, plus the first name written beside one."""
+    numbers: list[str] = []
+    name: str | None = None
+    for part in re.split(r"[;,/|\n]+", cell or ""):
+        part = part.strip()
+        if not part:
+            continue
+        if name is None:
+            inside = re.search(r"\(([^)]{2,60})\)", part)
+            if inside and not re.fullmatch(r"[\d\s+-]+", inside.group(1)):
+                name = re.sub(r"^(mr|mrs|ms|shri|smt|dr)\.?\s+", "", inside.group(1).strip(), flags=re.I)
+        digits = re.sub(r"\D", "", re.sub(r"\([^)]*\)", " ", part))
+        if digits:
+            numbers.append(digits)
+    return numbers, name or None
+
+
+def _validate_row(clean: dict, city_states: dict[str, str] | None = None) -> tuple[dict, list[str]]:
+    """One import row checked and normalised. `city_states` fills a blank state.
+
+    Directory exports leave the state out for a few hundred rows in thirteen thousand.
+    Rather than refuse them, the state is taken from the same town's other rows in the
+    same file, which is evidence from the file itself rather than a guess.
+    """
     errors: list[str] = []
 
-    business_name = clean.get("business_name", "").strip()
+    business_name = _tidy(clean.get("business_name"))
     if not business_name:
         errors.append("Business Name is required")
 
-    state_raw = clean.get("state", "").strip()
+    country = _tidy(clean.get("country")) or _country_from_tags(clean.get("commodities")) or "India"
+    indian = country.lower() in ("india", "bharat", "in")
+
+    state_raw = _tidy(clean.get("state"))
     state = _STATE_LOOKUP.get(state_raw.lower())
-    if not state_raw:
-        errors.append("State is required")
-    elif not state:
+    state_filled_from = None
+    if not state_raw and indian and city_states:
+        guess = city_states.get(_fold(clean.get("city", "")))
+        if guess:
+            state, state_filled_from = guess, "the same town's other rows in this file"
+    if not indian:
+        state = state or state_raw or ""      # a business abroad has no Indian state
+    elif not state_raw and not state:
+        errors.append("State is required — this row left it blank and no other row names this town")
+    elif state_raw and not state:
         errors.append(f"Unknown state '{state_raw}'")
 
-    city = clean.get("city", "").strip()
+    city = _tidy(clean.get("city"))
     if not city:
         errors.append("City is required")
 
     type_tokens = _split_multi(clean.get("business_types"))
     type_keys: list[str] = []
     for tok in type_tokens:
-        key = tok.lower()
+        key = _tidy(tok).lower()
         if key in _TYPE_KEYS:
             type_keys.append(key)
         elif key in _TYPE_LABEL_TO_KEY:
             type_keys.append(_TYPE_LABEL_TO_KEY[key])
+        elif key in _WAREHOUSE_TYPES:
+            type_keys.append("warehouse")
         else:
             errors.append(f"Unknown business type '{tok}'")
     if not type_keys and not any("business type" in e.lower() for e in errors):
         errors.append("At least one valid Business Type is required")
 
-    mobile = _norm_mobile(clean.get("mobile"))
-    if clean.get("mobile", "").strip() and not mobile:
-        errors.append("Mobile is not a valid number")
+    raw_contacts = _tidy(clean.get("mobile"))
+    mobile = _norm_mobile(raw_contacts)
+    other_number = None
+    if raw_contacts and not mobile:
+        # A number this app cannot dial as an Indian mobile is kept as written rather
+        # than trimmed into a ten-digit number that belongs to somebody else.
+        other_number = _foreign_number(raw_contacts)
+        if not other_number:
+            errors.append("Mobile is not a valid number")
+    numbers, cell_name = _contacts_from_cell(raw_contacts)
 
     parsed = {
         "business_name": business_name,
-        "contact_name": clean.get("contact_name", "").strip() or None,
+        "contact_name": _tidy(clean.get("contact_name")) or cell_name,
         "mobile": mobile,
-        "state": state or state_raw,
+        "other_number": other_number,
+        "extra_numbers": [
+            n for n in dict.fromkeys(_as_indian_mobile(n) or n for n in numbers)
+            if n != mobile and n != other_number
+        ][:5],
+        "state": state or "",
+        "state_filled_from": state_filled_from,
+        "country": country,
         "city": city,
+        "address": _tidy(clean.get("address")) or None,
+        "email": _tidy(clean.get("email")) or None,
         "business_types": list(dict.fromkeys(type_keys)),
-        "commodities": clean.get("commodities", "").strip() or None,
-        "gst_number": (clean.get("gst_number", "").strip() or None),
-        "source_reference": clean.get("source_reference", "").strip() or None,
+        "commodities": _trade_tags(clean.get("commodities")),
+        "gst_number": _tidy(clean.get("gst_number")) or None,
+        "source_reference": _tidy(clean.get("source_reference")) or None,
     }
     return parsed, errors
+
+
+#: Khoj tags a business abroad in its commodities column ("foreign togo, foreign and
+#: iec, sesame") and leaves the State and Country cells empty in its all-companies
+#: export. The tag is the file's own word on where the firm is, so it is read rather
+#: than the row being refused for a missing Indian state.
+_FOREIGN_TAG = re.compile(r"\bforeign\s+(?!and\b)([a-z][a-z ]{2,40}?)\s*(?:,|$)", re.I)
+#: Khoj's own bookkeeping tags, which are not commodities and would otherwise be
+#: reported to the admin as commodity names this app does not know.
+_NOT_A_COMMODITY = re.compile(r"^(foreign\b.*|.*\band iec$|nonsearchable.*|iec)$", re.I)
+
+
+def _country_from_tags(commodities: str | None) -> str | None:
+    found = _FOREIGN_TAG.search(commodities or "")
+    return found.group(1).strip().title() if found else None
+
+
+def _trade_tags(commodities: str | None) -> str | None:
+    """The commodities column with the directory's own tags taken out."""
+    kept = [t for t in _split_multi(commodities) if not _NOT_A_COMMODITY.match(t.strip())]
+    return ", ".join(kept) or None
+
+
+def _city_state_map(rows: list[dict]) -> dict[str, str]:
+    """town -> state, learned from the rows of this file that do name a state.
+
+    Only where the town's rows agree: a name two states share (Tiruppur in both Tamil
+    Nadu and Kerala) is left out rather than guessed at.
+    """
+    tally: dict[str, dict[str, int]] = {}
+    for clean in rows:
+        state = _STATE_LOOKUP.get(_tidy(clean.get("state")).lower())
+        town = _fold(clean.get("city", ""))
+        if state and town:
+            counts = tally.setdefault(town, {})
+            counts[state] = counts.get(state, 0) + 1
+    out = {}
+    for town, states in tally.items():
+        total = sum(states.values())
+        best, count = max(states.items(), key=lambda kv: kv[1])
+        if count / total >= 0.9:
+            out[town] = best
+    return out
+
+
+def _match_key(business_name: str, city: str) -> str:
+    """The name and town a listing is recognised by, with spelling noise removed.
+
+    Stored on the profile so an import can ask "is this already listed?" through an
+    index. The same question used to be a case-insensitive regular expression over
+    every listing, once per row, which on a 13,000-row file meant scanning the
+    collection 13,000 times.
+    """
+    return f"{_fold(business_name)}|{_fold(city)}"
 
 
 async def _duplicate_reason(db, parsed: dict) -> str | None:
     if parsed.get("mobile"):
         if await db.business_profiles.find_one({"primary_contact_mobile": parsed["mobile"]}):
             return "A business with this mobile already exists"
+    key = _match_key(parsed["business_name"], parsed.get("city", ""))
+    if await db.business_profiles.find_one({"match_key": key}):
+        return "A business with the same name and city already exists"
+    # Listings created before the key existed are still matched the slow way.
     existing = await db.business_profiles.find_one(
         {
+            "match_key": {"$exists": False},
             "business_name": {"$regex": f"^{re.escape(parsed['business_name'])}$", "$options": "i"},
             "city": {"$regex": f"^{re.escape(parsed['city'])}$", "$options": "i"},
         }
@@ -1194,7 +1396,9 @@ async def _insert_business(db, admin_id: str, parsed: dict) -> str:
         business_name=parsed["business_name"],
         business_types=parsed.get("business_types", []),
         city=parsed["city"],
-        state=parsed["state"],
+        state=parsed.get("state") or "",
+        country=parsed.get("country") or "India",
+        address=parsed.get("address"),
         primary_contact_name=parsed.get("contact_name"),
         primary_contact_mobile=parsed.get("mobile") or "",
         gst_number=parsed.get("gst_number"),
@@ -1202,7 +1406,9 @@ async def _insert_business(db, admin_id: str, parsed: dict) -> str:
         is_published=False,
         initials=_biz_initials(parsed["business_name"]),
     )
-    result = await db.business_profiles.insert_one(profile.to_mongo())
+    doc = profile.to_mongo()
+    doc["match_key"] = _match_key(parsed["business_name"], parsed.get("city", ""))
+    result = await db.business_profiles.insert_one(doc)
     business_id = str(result.inserted_id)
 
     if parsed.get("mobile"):
@@ -1213,6 +1419,23 @@ async def _insert_business(db, admin_id: str, parsed: dict) -> str:
                 contact_type="primary",
                 mobile=parsed["mobile"],
             ).to_mongo()
+        )
+    # A directory cell often holds two or three numbers for the same firm. They are kept
+    # as further contacts instead of being thrown away or merged into one wrong number.
+    for number in (parsed.get("extra_numbers") or []):
+        await db.business_contacts.insert_one(
+            BusinessContact(
+                business_id=business_id, contact_type="secondary", mobile=number
+            ).to_mongo()
+        )
+    if parsed.get("other_number") and not parsed.get("mobile"):
+        await db.business_profiles.update_one(
+            {"_id": result.inserted_id},
+            {"$set": {"contact_number_as_written": parsed["other_number"]}},
+        )
+    if parsed.get("email"):
+        await db.business_profiles.update_one(
+            {"_id": result.inserted_id}, {"$set": {"email": parsed["email"]}}
         )
     await db.verification_records.insert_one(
         VerificationRecord(business_id=business_id, status="pending").to_mongo()
@@ -1257,6 +1480,8 @@ async def list_businesses(
                 "contact_name": doc.get("primary_contact_name"),
                 "city": doc.get("city"),
                 "state": doc.get("state"),
+                # Blank for a business abroad, where the country locates it instead.
+                "country": doc.get("country") or "India",
                 "business_types": doc.get("business_types", []),
                 "verification_status": doc.get("verification_status"),
                 "is_published": doc.get("is_published", False),
@@ -1317,8 +1542,48 @@ async def import_template(admin: User = Depends(require_super_admin)):
     )
 
 
+#: Excel's own XML format, which a lot of directories export under a .xls name.
+#: openpyxl cannot read it, so a 13,000-row export failed at "could not read the file".
+_SPREADSHEETML = "urn:schemas-microsoft-com:office:spreadsheet"
+
+
+def _rows_from_spreadsheetml(content: bytes) -> list[dict]:
+    import xml.etree.ElementTree as ET
+
+    ns = {"ss": _SPREADSHEETML}
+    root = ET.fromstring(content)
+    out: list[dict] = []
+    for sheet in root.findall("ss:Worksheet", ns):
+        rows = sheet.findall(".//ss:Row", ns)
+        if not rows:
+            continue
+
+        def cells(row) -> list[str]:
+            values: list[str] = []
+            for cell in row.findall("ss:Cell", ns):
+                # A cell may declare which column it is, leaving earlier ones out.
+                index = cell.get(f"{{{_SPREADSHEETML}}}Index")
+                if index:
+                    values.extend([""] * max(0, int(index) - 1 - len(values)))
+                values.append(cell.findtext("ss:Data", default="", namespaces=ns) or "")
+            return values
+
+        headers = [h.strip() for h in cells(rows[0])]
+        if not any(headers):
+            continue
+        for row in rows[1:]:
+            values = cells(row)
+            if not any(v.strip() for v in values):
+                continue
+            out.append({headers[i]: (values[i] if i < len(values) else "") for i in range(len(headers))})
+    return out
+
+
 def _rows_from_upload(filename: str, content: bytes) -> list[dict]:
     name = (filename or "").lower()
+    head = content[:4096].decode("utf-8", errors="replace")
+    if head.lstrip().startswith("<?xml") and _SPREADSHEETML in head:
+        return _rows_from_spreadsheetml(content)
     if name.endswith((".xlsx", ".xls")):
         import openpyxl
 
@@ -1354,24 +1619,39 @@ async def import_preview(
     if not raw_rows:
         raise HTTPException(status_code=400, detail="The file has no data rows.")
 
+    cleaned = [_clean_row(raw) for raw in raw_rows]
+    city_states = _city_state_map(cleaned)
+
     results = []
     seen_in_file: set[str] = set()
-    ok = dupes = invalid = 0
-    for index, raw in enumerate(raw_rows):
-        clean = _clean_row(raw)
-        parsed, errors = _validate_row(clean)
+    seen_mobiles: set[str] = set()
+    ok = dupes = invalid = filled_states = 0
+    for index, clean in enumerate(cleaned):
+        parsed, errors = _validate_row(clean, city_states)
+        if parsed.get("state_filled_from"):
+            filled_states += 1
         status = "ok"
         if errors:
             status = "error"
             invalid += 1
         else:
-            key = f"{parsed['business_name'].lower()}|{parsed['city'].lower()}"
+            key = f"{_fold(parsed['business_name'])}|{_fold(parsed['city'])}"
+            mobile = parsed.get("mobile")
             if key in seen_in_file:
                 status = "duplicate"
                 errors = ["Duplicate row within this file"]
                 dupes += 1
+            # One number cannot stand for two listings, and the import refuses the
+            # second on the way in. Said here so the count the admin approves is the
+            # count that is actually created.
+            elif mobile and mobile in seen_mobiles:
+                status = "duplicate"
+                errors = ["Another row in this file gives the same mobile"]
+                dupes += 1
             else:
                 seen_in_file.add(key)
+                if mobile:
+                    seen_mobiles.add(mobile)
                 dup = await _duplicate_reason(db, parsed)
                 if dup:
                     status = "duplicate"
@@ -1392,7 +1672,11 @@ async def import_preview(
             }
         )
     return {
-        "summary": {"total": len(raw_rows), "ok": ok, "duplicates": dupes, "invalid": invalid},
+        "summary": {
+            "total": len(raw_rows), "ok": ok, "duplicates": dupes, "invalid": invalid,
+            # Said out loud, because a state nobody typed into the sheet was worked out here.
+            "states_filled_from_file": filled_states,
+        },
         "rows": results,
     }
 
@@ -1410,12 +1694,19 @@ async def import_commit(payload: BulkImportCommitIn, admin: User = Depends(requi
             "mobile": row.mobile or "",
             "state": row.state or "",
             "city": row.city or "",
+            "country": row.country or "India",
+            "address": row.address or "",
+            "email": row.email or "",
             "business_types": ", ".join(row.business_types or []),
             "commodities": row.commodities or "",
             "gst_number": row.gst_number or "",
             "source_reference": row.source_reference or "",
         }
         parsed, row_errors = _validate_row(clean)
+        # The preview already read these out of the cell; re-parsing the single mobile
+        # here would drop the others.
+        parsed["other_number"] = row.other_number or parsed.get("other_number")
+        parsed["extra_numbers"] = row.extra_numbers or parsed.get("extra_numbers") or []
         if row_errors:
             skipped += 1
             errors.append({"index": index, "errors": row_errors})
