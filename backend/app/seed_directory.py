@@ -1,15 +1,17 @@
-"""Demo directory + market-news seed for Connect / Business Profile (Batch 2).
+"""Demo directory + market-news seed for Connect / Business Profile.
 
-These are placeholder businesses so Connect, ranking, Mutual Contacts and the
-Business Profile can be exercised end to end. Real businesses arrive through the
-admin CSV/Excel import (PRD §80) in Batch 6, at which point this seed is skipped.
+These businesses and stories are invented. They exist only so Connect, ranking,
+Mutual Contacts and the Business Profile can be exercised in development, and are
+created only when SEED_DEMO_DATA is on. Real businesses arrive through the admin
+CSV/Excel import, real stories through Admin -> News.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
+from app.core.config import settings
 from app.core.db import get_db
-from app.models.entities import BusinessContact, BusinessProfile, MarketNews
+from app.models.entities import BusinessContact, BusinessProfile
 
 logger = logging.getLogger(__name__)
 
@@ -101,27 +103,6 @@ BUSINESSES = [
      "Emerging exporter of seed spices from western Rajasthan."),
 ]
 
-NEWS = [
-    ("Government reviews export incentives for seed spices", "Government",
-     "The commerce ministry has begun a review of export incentives covering coriander, cumin "
-     "and fennel, with industry bodies asked to submit representations this month.",
-     ["coriander-seed", "jeera", "fennel"]),
-    ("Unseasonal rain reported in key coriander belts", "Weather",
-     "Light to moderate unseasonal rainfall has been recorded across parts of Rajasthan and "
-     "Madhya Pradesh, with trade watching arrival quality over the coming week.",
-     ["coriander-seed"]),
-    ("Cumin export shipments pick up ahead of festive demand", "Export",
-     "Exporters report firmer enquiry from West Asian buyers, with container bookings rising "
-     "from Mundra and Kandla ports.", ["jeera"]),
-    ("Pulse import quota notification expected shortly", "Policy",
-     "Trade sources indicate the annual import quota notification for select pulses is in the "
-     "final stages of inter-ministerial consultation.", ["moong", "urad", "tur-arhar"]),
-    ("Arrivals ease in major oilseed mandis", "Supply",
-     "Daily arrivals in leading soybean and mustard mandis have moderated from peak levels, "
-     "keeping prices range-bound.", ["soybean", "mustard"]),
-]
-
-
 def _initials(name: str) -> str:
     parts = [p for p in name.replace(".", " ").split() if p and p.lower() not in
              ("pvt", "ltd", "co", "and", "&", "the")]
@@ -133,6 +114,8 @@ def _initials(name: str) -> str:
 
 
 async def run_directory_seed() -> None:
+    if not settings.SEED_DEMO_DATA:
+        return
     db = get_db()
     now = datetime.now(timezone.utc)
 
@@ -160,16 +143,19 @@ async def run_directory_seed() -> None:
                 is_published=True,
                 initials=_initials(name),
             )
-            result = await db.business_profiles.insert_one(profile.to_mongo())
+            result = await db.business_profiles.insert_one({**profile.to_mongo(), "is_sample": True})
             business_id = str(result.inserted_id)
 
             await db.business_contacts.insert_one(
-                BusinessContact(
-                    business_id=business_id,
-                    contact_name="Primary contact",
-                    contact_type="primary",
-                    mobile=mobile,
-                ).to_mongo()
+                {
+                    **BusinessContact(
+                        business_id=business_id,
+                        contact_name="Primary contact",
+                        contact_type="primary",
+                        mobile=mobile,
+                    ).to_mongo(),
+                    "is_sample": True,
+                }
             )
 
             for slug in slugs:
@@ -181,25 +167,9 @@ async def run_directory_seed() -> None:
                             "commodity_id": str(commodity["_id"]),
                             "created_at": now,
                             "updated_at": now,
+                            "is_sample": True,
                         }
                     )
         logger.info("Seeded %s demo businesses", len(BUSINESSES))
 
-    if await db.market_news.count_documents({}) == 0:
-        for index, (headline, category, summary, slugs) in enumerate(NEWS):
-            commodity_ids = []
-            for slug in slugs:
-                commodity = await db.commodities.find_one({"slug": slug})
-                if commodity:
-                    commodity_ids.append(str(commodity["_id"]))
-            await db.market_news.insert_one(
-                MarketNews(
-                    headline=headline,
-                    summary=summary,
-                    category=category,
-                    commodity_ids=commodity_ids,
-                    source_name="MandiVista Desk",
-                    published_at=now - timedelta(hours=index * 5),
-                ).to_mongo()
-            )
-        logger.info("Seeded %s market news items", len(NEWS))
+    # Demo stories come from the Batch 4 seed, which carries Hindi, body and takeaways.

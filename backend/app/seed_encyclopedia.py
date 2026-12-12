@@ -13,6 +13,7 @@ preview build, not a licensed news feed.
 import logging
 from datetime import datetime, timedelta, timezone
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.models.entities import MarketNews
 
@@ -916,9 +917,11 @@ async def run_batch4_seed() -> None:
                 },
             )
 
-    # News: replace the thin Batch 2 placeholders with the full Batch 4 set once.
-    if await db.market_news.count_documents({"is_sample": True}) == 0:
-        await db.market_news.delete_many({})
+    # Demo stories (development only). This used to clear the whole news collection
+    # whenever no sample story was present, which would have deleted real stories an
+    # admin had written; it now only ever replaces its own samples.
+    if settings.SEED_DEMO_DATA and await db.market_news.count_documents({"is_sample": True}) == 0:
+        await db.market_news.delete_many({"is_sample": True})
         for index, (headline, category, is_top, summary, body, takeaways, slugs) in enumerate(NEWS):
             commodity_ids = []
             for slug in slugs:

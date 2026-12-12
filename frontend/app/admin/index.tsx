@@ -12,6 +12,14 @@ import { useToast } from "@/src/components/Toast";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
 
+type DemoCounts = {
+  prices: number;
+  sample_messages: number;
+  sources: number;
+  businesses: number;
+  news: number;
+};
+
 export default function AdminDashboard() {
   const toast = useToast();
   const [data, setData] = useState<any>(null);
@@ -19,7 +27,7 @@ export default function AdminDashboard() {
   const [running, setRunning] = useState(false);
   const [ov, setOv] = useState<any>(null);
   // Invented data left from development (super admins only; others get a 403 and see nothing).
-  const [demo, setDemo] = useState<{ prices: number; sample_messages: number; sources: number } | null>(null);
+  const [demo, setDemo] = useState<DemoCounts | null>(null);
   const [confirmDemo, setConfirmDemo] = useState(false);
   const [clearing, setClearing] = useState(false);
   const router = useRouter();
@@ -37,21 +45,21 @@ export default function AdminDashboard() {
   useEffect(() => {
     load();
     api("/admin/overview", { auth: true }).then(setOv).catch(() => {});
-    api<{ prices: number; sample_messages: number; sources: number }>("/admin/demo-data", { auth: true })
+    api<DemoCounts>("/admin/demo-data", { auth: true })
       .then(setDemo)
       .catch(() => setDemo(null));
   }, [load]);
 
-  const demoTotal = demo ? demo.prices + demo.sample_messages + demo.sources : 0;
+  const demoTotal = demo ? Object.values(demo).reduce((a, b) => a + b, 0) : 0;
 
   const clearDemo = async () => {
     setClearing(true);
     try {
-      const result = await api<{ removed: { prices: number; sample_messages: number; sources: number }; remaining: any }>(
+      const result = await api<{ removed: DemoCounts; remaining: DemoCounts }>(
         "/admin/demo-data/clear",
         { method: "POST", auth: true },
       );
-      toast.show(`Removed ${result.removed.prices} demo prices`, "success");
+      toast.show("Demo data removed", "success");
       setDemo(result.remaining);
       setConfirmDemo(false);
       load();
@@ -94,11 +102,17 @@ export default function AdminDashboard() {
           {demo && demoTotal > 0 ? (
             <Panel testID="admin-demo-data" title="Demo data still in the app">
               <Text style={adminStyles.cellText}>
-                {demo.prices} made-up prices · {demo.sample_messages} sample messages · {demo.sources} made-up groups
+                {[
+                  [demo.prices, "made-up prices"],
+                  [demo.businesses, "demo businesses"],
+                  [demo.news, "demo news stories"],
+                  [demo.sample_messages, "sample messages"],
+                  [demo.sources, "made-up groups"],
+                ].filter(([n]) => (n as number) > 0).map(([n, label]) => `${n} ${label}`).join(" · ")}
               </Text>
               <Text style={adminStyles.note}>
-                These were invented so the app looked populated during development. Removing them leaves only real
-                prices from your chat imports and groups. Real data is never touched.
+                These were invented so the app looked populated during development. Removing them leaves only what you
+                imported or wrote yourself. Real data is never touched.
               </Text>
               <AppButton testID="demo-clear" label="Remove demo data" variant="outline" onPress={() => setConfirmDemo(true)} />
             </Panel>
@@ -181,7 +195,7 @@ export default function AdminDashboard() {
         testID="demo-confirm"
         visible={confirmDemo}
         title="Remove all demo data?"
-        body={demo ? `${demo.prices} made-up prices, ${demo.sample_messages} sample messages and ${demo.sources} made-up groups will be deleted. Commodities without real prices will show no price until you import some.` : ""}
+        body="Every invented price, business, news story, sample message and made-up group will be deleted. Screens with no real data yet will show an empty state until you import or write some. Nothing you imported or wrote is touched."
         confirmLabel="Remove"
         destructive
         working={clearing}
