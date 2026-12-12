@@ -90,6 +90,26 @@ def consent_version() -> str:
         _CONSENT_VERSION = r.json()["version"]
     return _CONSENT_VERSION
 
+WEBHOOK_SECRET = os.environ.get("TEST_WHATSAPP_APP_SECRET", "test-webhook-secret")
+
+
+def post_signed_webhook(session, payload: dict, secret: str = WEBHOOK_SECRET):
+    """POST to the WhatsApp webhook the way Meta does: raw JSON body signed with
+    X-Hub-Signature-256. The server under test must run with the same
+    WHATSAPP_APP_SECRET (TEST_WHATSAPP_APP_SECRET overrides the default)."""
+    import hashlib
+    import hmac
+    import json
+
+    body = json.dumps(payload).encode()
+    signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return session.post(
+        f"{API}/admin/webhook/whatsapp",
+        data=body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": signature},
+    )
+
+
 def mongod_reachable() -> bool:
     """True when MONGO_URL answers. A few tests read the database directly."""
     try:

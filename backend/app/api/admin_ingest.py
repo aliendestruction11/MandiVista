@@ -76,13 +76,20 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+# A chat export's text is a few MB even for years of messages; anything far
+# larger is a malformed or hostile zip, refused before it is unpacked.
+MAX_CHAT_TEXT_BYTES = 200 * 1024 * 1024
+
+
 def _files_from_upload(name: str, data: bytes) -> list[tuple[str, str]]:
     if name.lower().endswith(".zip"):
         out = []
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            for info in z.infolist():
-                if info.filename.lower().endswith(".txt") and not info.is_dir():
-                    out.append((info.filename, _decode(z.read(info))))
+            texts = [i for i in z.infolist() if i.filename.lower().endswith(".txt") and not i.is_dir()]
+            if sum(i.file_size for i in texts) > MAX_CHAT_TEXT_BYTES:
+                raise ValueError("chat text in this zip is too large")
+            for info in texts:
+                out.append((info.filename, _decode(z.read(info))))
         return out
     return [(name, _decode(data))]
 
@@ -141,6 +148,8 @@ async def chat_import(
             texts = _files_from_upload(upload.filename or "chat.txt", data)
         except zipfile.BadZipFile:
             raise HTTPException(status_code=422, detail=f"{upload.filename} is not a valid zip")
+        except ValueError as error:
+            raise HTTPException(status_code=413, detail=f"{upload.filename}: {error}")
         for fname, text in texts:
             summary["files"] += 1
             gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname, upload.filename or "")

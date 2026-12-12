@@ -1,5 +1,6 @@
 """Commodities tab listing and the Commodity Encyclopedia (PRD §44-§53)."""
 
+import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
@@ -82,7 +83,7 @@ async def commodity_encyclopedia(commodity_id: str, user: User = Depends(get_cur
     news_count = await db.market_news.count_documents({"commodity_ids": commodity_id})
     # Seeded grades (coriander) win; otherwise fall back to the general variety guide.
     slug = commodity.get("slug", "")
-    photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({"key": {"$regex": f"^{slug}::"}})}
+    photos = {p["key"]: p.get("photo_url") async for p in db.variety_photos.find({"key": {"$regex": f"^{re.escape(slug)}::"}})}
     varieties = [
         {"name": g["grade_name"], "qualifier": None, "description": g.get("description"), "use": g.get("commercial_use")}
         for g in grades

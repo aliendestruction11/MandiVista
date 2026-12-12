@@ -38,13 +38,19 @@ class ConsoleSmsProvider(SmsProvider):
 
     name = "console"
 
+    def __init__(self, echo: bool = True):
+        # Only echo the code to the client when the deployment explicitly asked
+        # for console SMS. A fallback (SMS_PROVIDER=msg91 but no active
+        # credentials yet) logs the code but never shows it on screen.
+        self._echo = echo
+
     async def send_otp(self, mobile: str, code: str) -> bool:
         logger.info("[SMS:console] OTP for %s is %s", mobile, code)
         return True
 
     @property
     def exposes_code(self) -> bool:
-        return True
+        return self._echo
 
 
 class Msg91SmsProvider(SmsProvider):
@@ -115,5 +121,9 @@ async def get_sms_provider() -> SmsProvider:
         logger.error("unknown active SMS provider '%s'", config["provider"])
 
     if settings.SMS_PROVIDER != "console":
-        logger.warning("SMS_PROVIDER=%s has no credentials; using console", settings.SMS_PROVIDER)
+        logger.warning(
+            "SMS_PROVIDER=%s has no active credentials; OTPs go to the log only",
+            settings.SMS_PROVIDER,
+        )
+        return ConsoleSmsProvider(echo=False)
     return ConsoleSmsProvider()

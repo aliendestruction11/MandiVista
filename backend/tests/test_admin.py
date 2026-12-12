@@ -20,7 +20,7 @@ import uuid
 import pytest
 import requests
 
-from conftest import API, consent_version, login, unique_mobile
+from conftest import API, consent_version, login, post_signed_webhook, unique_mobile
 
 ADMIN_MOBILE = "9999000001"
 PRO_TRIAL_MOBILE = "9733844714"
@@ -602,7 +602,13 @@ class TestWebhook:
                 }
             ]
         }
-        r = admin_auth["session"].post(f"{API}/admin/webhook/whatsapp", json=payload)
+        # Meta signs every delivery; an unsigned or forged post must not get in.
+        unsigned = requests.post(f"{API}/admin/webhook/whatsapp", json=payload)
+        assert unsigned.status_code == 403, unsigned.text
+        forged = post_signed_webhook(requests.Session(), payload, secret="not-the-secret")
+        assert forged.status_code == 403, forged.text
+
+        r = post_signed_webhook(requests.Session(), payload)
         assert r.status_code == 200, r.text
         assert r.json()["received"] == 1
 

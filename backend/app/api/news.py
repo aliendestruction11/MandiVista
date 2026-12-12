@@ -4,6 +4,7 @@ News rows carry `is_sample` while the preview build runs on desk copy rather tha
 licensed feed; the client surfaces that instead of passing it off as live wire copy.
 """
 
+import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
@@ -58,7 +59,9 @@ async def list_news(
     if commodity_id:
         query["commodity_ids"] = commodity_id
     if q:
-        term = q.strip()
+        # Escaped: a news search is plain text, not a pattern a user can
+        # use to make the database do expensive work.
+        term = re.escape(q.strip()[:80])
         if term:
             query["$or"] = [
                 {"headline": {"$regex": term, "$options": "i"}},

@@ -10,7 +10,7 @@ from typing import Literal, Optional
 from uuid import uuid4
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -685,8 +685,35 @@ async def verify_webhook(
 
 
 @router.post("/webhook/whatsapp")
-async def receive_webhook(payload: dict):
-    """Store inbound WhatsApp messages, then parse them through the same pipeline."""
+async def receive_webhook(request: Request):
+    """Store inbound WhatsApp messages, then parse them through the same pipeline.
+
+    Every delivery must carry Meta's X-Hub-Signature-256 over the raw body,
+    signed with the app secret. Without a secret configured the endpoint
+    refuses everything — otherwise anyone could post prices into the queue."""
+    import hashlib
+    import hmac
+    import json as _json
+
+    config = await _whatsapp_config()
+    secret = config.get("app_secret") or ""
+    if not secret:
+        raise HTTPException(
+            status_code=503,
+            detail="WhatsApp app secret not set — add it in Admin → Integrations",
+        )
+    body = await request.body()
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    given = request.headers.get("x-hub-signature-256", "")
+    if not hmac.compare_digest(expected, given):
+        raise HTTPException(status_code=403, detail="Bad signature")
+    try:
+        payload = _json.loads(body or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Body is not JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Body is not a JSON object")
+
     db = get_db()
     now = datetime.now(timezone.utc)
     stored = 0
@@ -1205,9 +1232,9 @@ async def list_businesses(
         query["verification_status"] = status
     if q and q.strip():
         query["$or"] = [
-            {"business_name": {"$regex": q.strip(), "$options": "i"}},
-            {"city": {"$regex": q.strip(), "$options": "i"}},
-            {"state": {"$regex": q.strip(), "$options": "i"}},
+            {"business_name": {"$regex": re.escape(q.strip()), "$options": "i"}},
+            {"city": {"$regex": re.escape(q.strip()), "$options": "i"}},
+            {"state": {"$regex": re.escape(q.strip()), "$options": "i"}},
         ]
     docs = await db.business_profiles.find(query).sort("created_at", -1).to_list(limit)
     items = []

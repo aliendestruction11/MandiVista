@@ -129,25 +129,36 @@ async def verify_otp_route(payload: VerifyOtpIn):
     if expires_at < now:
         raise HTTPException(status_code=400, detail="That code has expired. Request a new one.")
 
-    if challenge.attempts >= settings.OTP_MAX_ATTEMPTS:
+    # Claim an attempt atomically before checking the code, so parallel guesses
+    # cannot slip past the cap between a read and a write.
+    claimed = await db.otp_challenges.update_one(
+        {
+            "_id": to_object_id(challenge.id),
+            "consumed": False,
+            "attempts": {"$lt": settings.OTP_MAX_ATTEMPTS},
+        },
+        {"$inc": {"attempts": 1}},
+    )
+    if not claimed.modified_count:
         await db.otp_challenges.update_one(
             {"_id": to_object_id(challenge.id)}, {"$set": {"consumed": True}}
         )
         raise HTTPException(status_code=429, detail="Too many wrong attempts. Request a new code.")
 
     if not verify_otp(payload.code.strip(), challenge.code_hash):
-        await db.otp_challenges.update_one(
-            {"_id": to_object_id(challenge.id)}, {"$inc": {"attempts": 1}}
-        )
         remaining = settings.OTP_MAX_ATTEMPTS - (challenge.attempts + 1)
         detail = "Incorrect code."
         if remaining > 0:
             detail = f"Incorrect code. {remaining} attempt{'s' if remaining != 1 else ''} left."
         raise HTTPException(status_code=400, detail=detail)
 
-    await db.otp_challenges.update_one(
-        {"_id": to_object_id(challenge.id)}, {"$set": {"consumed": True, "updated_at": now}}
+    used = await db.otp_challenges.update_one(
+        {"_id": to_object_id(challenge.id), "consumed": False},
+        {"$set": {"consumed": True, "updated_at": now}},
     )
+    if not used.modified_count:
+        # Another request already spent this code.
+        raise HTTPException(status_code=400, detail="Request a new code to continue")
 
     user_doc = await db.users.find_one({"mobile": mobile})
     if user_doc:

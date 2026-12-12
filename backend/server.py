@@ -170,8 +170,10 @@ app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
+    # Auth is a bearer header, never a cookie, so browsers need no credentialed
+    # CORS. CORS_ORIGINS (comma-separated) narrows the web origins in production.
+    allow_credentials=False,
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )

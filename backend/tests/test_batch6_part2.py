@@ -18,7 +18,7 @@ import uuid
 import pytest
 import requests
 
-from conftest import API, login, unique_mobile
+from conftest import API, login, post_signed_webhook, unique_mobile
 from test_admin import admin_auth, non_admin_auth  # reuse module-scoped fixtures
 
 
@@ -108,8 +108,9 @@ class TestWebhookVerifyAndReceive:
                 }
             ]
         }
-        # Webhook does not require admin auth (Meta calls it) — use unauth client
-        r = client.post(f"{API}/admin/webhook/whatsapp", json=payload)
+        # Webhook does not require admin auth (Meta calls it) but it does
+        # require Meta's signature over the body.
+        r = post_signed_webhook(client, payload)
         assert r.status_code == 200, r.text
         assert r.json()["received"] == 1
 
