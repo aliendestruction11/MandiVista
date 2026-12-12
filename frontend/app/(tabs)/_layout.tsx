@@ -162,6 +162,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="settings/privacy" options={{ href: null }} />
       <Tabs.Screen name="settings/saved-news" options={{ href: null }} />
       <Tabs.Screen name="settings/mutual-contacts" options={{ href: null }} />
+      <Tabs.Screen name="settings/legal" options={{ href: null }} />
     </Tabs>
   );
 }
