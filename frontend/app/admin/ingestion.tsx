@@ -448,8 +448,8 @@ export default function AdminIngestion() {
                       busy={working}
                     >
                       <Text style={adminStyles.note}>
-                        Change whatever the parser read wrongly, then publish. Your figure wins for this mandi and day,
-                        and a later import of the same chat will not undo it.
+                        Change whatever the parser read wrongly, then publish. Your figure replaces this reading, and a
+                        later import of the same chat will not undo it.
                       </Text>
                     </PriceForm>
                   ) : (

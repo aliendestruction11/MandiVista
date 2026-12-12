@@ -281,10 +281,10 @@ async def chat_import(
         # Days an admin has corrected or entered by hand are theirs: a later import of
         # the same export must not bring the original wrong figure back beside the fix.
         locked = {
-            (o["commodity_id"], o["market_name"], o["observed_on"])
+            (o["commodity_id"], o["market_name"], o["observed_on"], o.get("grade"))
             async for o in db.market_observations.find(
                 {"commodity_id": {"$in": list(ids.values())}, "admin_override": True},
-                {"commodity_id": 1, "market_name": 1, "observed_on": 1},
+                {"commodity_id": 1, "market_name": 1, "observed_on": 1, "grade": 1},
             )
         }
         existing = {
@@ -298,7 +298,7 @@ async def chat_import(
             if (d["commodity_id"], d["market_name"], d["grade"], d["observed_on"], d["modal_price"]) in existing:
                 summary["duplicates"] += 1
                 continue
-            if (d["commodity_id"], d["market_name"], d["observed_on"]) in locked:
+            if (d["commodity_id"], d["market_name"], d["observed_on"], d.get("grade")) in locked:
                 summary["admin_corrected_kept"] = summary.get("admin_corrected_kept", 0) + 1
                 continue
             fresh.append(d)

@@ -3,11 +3,16 @@
 The parser is good but not perfect, and some prices only ever arrive by phone. An
 admin can therefore fix any price the pipeline produced, or type one in directly.
 
-An admin's figure is the last word for that commodity, mandi and day:
-  * other rows for the same commodity + mandi + day are marked `superseded`, so
-    they leave every trader-facing view but stay in the database for audit, and
-  * a later import of the same chat export skips that day for that mandi, so a
-    wrong number cannot come back tomorrow.
+An admin's figure is the last word for the price it replaces:
+  * any other row for the same commodity, mandi, day AND grade is marked
+    `superseded`, so it leaves every trader-facing view but stays in the database
+    for audit, and
+  * a later import of the same chat export skips that one, so a wrong number
+    cannot come back tomorrow.
+
+Grade matters. A mandi quotes Eagle, Badami and Scooter dhaniya on the same day, and
+the screens take the median across them. Correcting the Eagle price must therefore
+leave the other grades alone, which is why the match includes the grade.
 """
 
 from datetime import date, datetime, timezone
@@ -90,20 +95,22 @@ async def _desk_source_id(db) -> str:
 
 
 async def _supersede_others(db, row: dict, keep_id) -> int:
-    """Every other row for the same commodity, mandi and day steps aside."""
+    """Another row for the same commodity, mandi, day and grade steps aside. Other
+    grades of the same commodity on that day are a different quote, and stay."""
     result = await db.market_observations.update_many(
         {
             "_id": {"$ne": keep_id},
             "commodity_id": row["commodity_id"],
             "market_name": row["market_name"],
             "observed_on": row["observed_on"],
+            "grade": row.get("grade"),
             "validation_status": {"$in": EDITABLE},
         },
         {
             "$set": {
                 "validation_status": "superseded",
                 "superseded_at": datetime.now(timezone.utc),
-                "review_reason": "an admin entered or corrected this mandi's price for this day",
+                "review_reason": "an admin entered or corrected this mandi's price for this day and grade",
             }
         },
     )
@@ -184,6 +191,7 @@ async def add_price(payload: PriceIn, admin: User = Depends(require_admin)):
             "commodity_id": payload.commodity_id,
             "market_name": market,
             "observed_on": day,
+            "grade": payload.grade,
             "validation_status": {"$in": EDITABLE},
         }
     )

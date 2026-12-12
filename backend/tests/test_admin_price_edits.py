@@ -58,11 +58,11 @@ def _commodity(db, slug="coriander-seed", name="Dhaniya"):
     )).inserted_id)
 
 
-def _price(db, cid, day, modal, market="Kota", status="auto_validated", **extra):
+def _price(db, cid, day, modal, market="Kota", status="auto_validated", grade=None, **extra):
     return str(run(db.market_observations.insert_one(
         {"commodity_id": cid, "market_name": market, "state": "Rajasthan", "observed_on": day,
          "price": modal, "modal_price": modal, "min_price": modal - 50, "max_price": modal + 50,
-         "arrivals": 4000, "grade": None, "validation_status": status,
+         "arrivals": 4000, "grade": grade, "validation_status": status,
          "source_text": "Kota Mandi Dhaniya 7510 Rs/Quintal", **extra}
     )).inserted_id)
 
@@ -216,3 +216,38 @@ def test_a_stale_band_is_dropped_rather_than_blocking_the_correction(db):
     assert body["price"]["modal_price"] == 7150
     assert body["price"]["min_price"] is None
     assert body["price"]["max_price"] == 7560.0  # still above the new figure, so kept
+
+
+def test_correcting_one_grade_leaves_the_other_grades_of_that_day_alone(db):
+    """A real case from the Agriworld export: Neemuch quoted three dhaniya grades on
+    one day. Correcting Eagle must not take Badami and Scooter down with it."""
+    cid = _commodity(db)
+    day = (date.today() - timedelta(days=2)).isoformat()
+    eagle = _price(db, cid, day, 15550.0, market="Neemuch", grade="Eagle")
+    badami = _price(db, cid, day, 14900.0, market="Neemuch", grade="Badami")
+    scooter = _price(db, cid, day, 15100.0, market="Neemuch", grade="Scooter")
+
+    body = run(admin_prices.edit_price(eagle, PricePatch(modal_price=13995), ADMIN))
+
+    assert body["superseded"] == 0
+    live = {
+        (r["grade"], r["modal_price"])
+        for r in run(db.market_observations.find(
+            {"validation_status": {"$in": admin_prices.PUBLISHED}}).to_list(None))
+    }
+    assert live == {("Eagle", 13995), ("Badami", 14900.0), ("Scooter", 15100.0)}
+    assert {badami, scooter} <= {str(r["_id"]) for r in run(db.market_observations.find({}).to_list(None))}
+
+
+def test_a_duplicate_of_the_same_grade_still_steps_aside(db):
+    cid = _commodity(db)
+    day = (date.today() - timedelta(days=2)).isoformat()
+    first = _price(db, cid, day, 15550.0, market="Neemuch", grade="Eagle")
+    _price(db, cid, day, 15600.0, market="Neemuch", grade="Eagle")  # same grade, two readings
+
+    body = run(admin_prices.edit_price(first, PricePatch(modal_price=13995), ADMIN))
+
+    assert body["superseded"] == 1
+    live = [r["modal_price"] for r in run(db.market_observations.find(
+        {"validation_status": {"$in": admin_prices.PUBLISHED}}).to_list(None))]
+    assert live == [13995]

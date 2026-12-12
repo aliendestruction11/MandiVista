@@ -130,7 +130,7 @@ export default function AdminPrices() {
     <AdminShell
       testID="admin-prices"
       title="Fix or add a price"
-      subtitle="Your figure is the last word for that mandi and day"
+      subtitle="Your figure replaces the price you corrected"
       actions={commodityId ? <AppButton testID="price-add" label="Add a price" leadingIcon="plus" onPress={startAdd} /> : undefined}
     >
       <Panel testID="price-filter" title="Which prices">
@@ -153,8 +153,9 @@ export default function AdminPrices() {
           testID="price-mandi"
         />
         <Text style={adminStyles.note}>
-          Correcting a price publishes your figure at once, pushes aside any other price for that mandi and day, and
-          keeps what the message said in the log. A later import of the same chat will not undo it.
+          Correcting a price publishes your figure at once and keeps what the message said in the log. Another reading
+          of the same mandi, day and grade steps aside; other grades that mandi quoted that day are left alone. A later
+          import of the same chat will not undo your correction.
         </Text>
       </Panel>
 

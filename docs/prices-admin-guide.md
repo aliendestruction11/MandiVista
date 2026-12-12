@@ -34,6 +34,9 @@ Use this for a price you got on the phone, or for a mandi no group covers.
 
 ## Correcting a price
 
+Your figure replaces the one price it corrects. It does not replace a mandi's other
+grades for that day.
+
 Two places, same effect:
 
 - **Admin → Fix or Add a Price.** Choose the commodity (and a mandi, to narrow it),
@@ -45,12 +48,14 @@ Two places, same effect:
 What a correction does:
 
 - your figure is published immediately;
-- any other price for the same commodity, mandi and day steps aside (it stays in the
-  database, marked superseded, so the history can be checked, but no trader sees it);
+- any other reading of **the same** commodity, mandi, day and grade steps aside (it
+  stays in the database, marked superseded, so the history can be checked, but no
+  trader sees it). Other grades quoted by that mandi that day are a different quote
+  and are left alone — correcting Eagle does not touch Badami;
 - the original reading is kept on the row, so the screen can show "message said
   ₹7,510" beside your ₹7,150;
 - a later import of the same chat export **will not** undo it. The import reports
-  how many days it left alone as `admin_corrected_kept`;
+  how many rows it left alone as `admin_corrected_kept`;
 - the change is recorded in **Admin → Logs & Activity** with the old and new values.
 
 If you correct only the price and the old lowest/highest no longer make sense (the
