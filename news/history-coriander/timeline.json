@@ -1,0 +1,23 @@
+[
+ {
+  "date": "Neolithic (PPNB)",
+  "event": "Nahal Hemar mericarps",
+  "claim": "C2",
+  "confidence": "partial",
+  "source": "https://www.wikipedia.org/wiki/Spice_use_in_Antiquity"
+ },
+ {
+  "date": "Bronze Age",
+  "event": "Sitagroi coriander layer",
+  "claim": "C3",
+  "confidence": "partial",
+  "source": "https://www.wikipedia.org/wiki/Spice_use_in_Antiquity"
+ },
+ {
+  "date": "New Kingdom Egypt",
+  "event": "Tutankhamun's tomb",
+  "claim": "C1",
+  "confidence": "partial",
+  "source": "https://www.wikipedia.org/wiki/Spice_use_in_Antiquity"
+ }
+]

@@ -1,0 +1,39 @@
+{
+ "format": "feed",
+ "name": "carousel",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "COMMODITY HISTORY",
+   "title": "Black pepper: the Malabar trail",
+   "subtitle": "What excavations and a papyrus show"
+  },
+  {
+   "type": "bullets",
+   "title": "Evidence trail",
+   "items": [
+    "Berenike: several thousand peppercorns",
+    "Muziris papyrus: cargo and loan",
+    "Pattanam: Roman pottery on Malabar coast"
+   ]
+  },
+  {
+   "type": "bullets",
+   "title": "Origin",
+   "items": [
+    "Piper nigrum: south-west India",
+    "Long pepper: north-east India"
+   ]
+  },
+  {
+   "type": "source",
+   "items": [
+    "Cobb 2018: repository.uwtsd.ac.uk/848",
+    "NYRB 2023 review of 'Garum and Masala'",
+    "Cambridge: 'The site at Pattanam'",
+    "Excluded as contested: tax-share estimate; Ramesses II claim",
+    "Status: PARTIAL; current-market link OPEN"
+   ]
+  }
+ ]
+}

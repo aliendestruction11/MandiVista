@@ -1,0 +1,66 @@
+{
+ "commodity": "coriander",
+ "status": "DRAFT",
+ "scenes": [
+  {
+   "n": 1,
+   "visual": "Quote card: 'found in Tutankhamun's tomb' with attribution",
+   "provenance": "DATA_VIZ",
+   "narration": "Coriander seeds were reportedly found in Tutankhamun's tomb.",
+   "caption": "TUTANKHAMUN'S TOMB",
+   "claim_refs": [
+    "C1"
+   ]
+  },
+  {
+   "n": 2,
+   "visual": "Diagram card: not wild in Egypt -> cultivated",
+   "provenance": "DATA_VIZ",
+   "narration": "The plant is not wild in Egypt.",
+   "caption": "NOT WILD IN EGYPT",
+   "claim_refs": [
+    "C1"
+   ]
+  },
+  {
+   "n": 3,
+   "visual": "Illustrated coriander plant, seeds (botanical vector)",
+   "provenance": "GENERATED_ILLUSTRATION",
+   "narration": "Researchers read that as proof of cultivation.",
+   "caption": "Illustration: coriander",
+   "claim_refs": [],
+   "gen_prompt": "botanical flat vector illustration of coriander plant with round seed fruits, cream background, green and gold, no text",
+   "gen_status": "prompt only - needs cost approval (Open Generative AI/MuAPI); not generated"
+  },
+  {
+   "n": 4,
+   "visual": "Find card: Nahal Hemar, 15 mericarps",
+   "provenance": "DATA_VIZ",
+   "narration": "One cave in Israel yielded fifteen seeds, possibly the oldest find.",
+   "caption": "NAHAL HEMAR: 15 SEEDS",
+   "claim_refs": [
+    "C2"
+   ]
+  },
+  {
+   "n": 5,
+   "visual": "Find card: Sitagroi Bronze Age layer",
+   "provenance": "DATA_VIZ",
+   "narration": "A Bronze Age layer in Macedonia held large quantities.",
+   "caption": "SITAGROI",
+   "claim_refs": [
+    "C3"
+   ]
+  },
+  {
+   "n": 6,
+   "visual": "Source card + 'India link: sources pending'",
+   "provenance": "DATA_VIZ",
+   "narration": "Coriander's deep past is documented. India's side still needs sources.",
+   "caption": "SOURCES",
+   "claim_refs": [
+    "C1"
+   ]
+  }
+ ]
+}

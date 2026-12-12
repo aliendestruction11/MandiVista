@@ -1,0 +1,68 @@
+{
+ "commodity": "soybean",
+ "status": "DRAFT",
+ "scenes": [
+  {
+   "n": 1,
+   "visual": "Big number card: 1970 -> 10,000 t, source tag",
+   "provenance": "DATA_VIZ",
+   "narration": "Reportedly, India grew 10,000 tonnes of soybean.",
+   "caption": "1970: 10,000 t (as reported)",
+   "claim_refs": [
+    "C2"
+   ]
+  },
+  {
+   "n": 2,
+   "visual": "Zero-based bar: 1970 vs 2022-23 production (million t)",
+   "provenance": "DATA_VIZ",
+   "narration": "By 2022-23, 14 million tonnes, according to one analysis.",
+   "caption": "2022-23: 14 million t",
+   "claim_refs": [
+    "C2"
+   ]
+  },
+  {
+   "n": 3,
+   "visual": "Illustrated soybean field-to-mill flow (stylised, not a real place)",
+   "provenance": "GENERATED_ILLUSTRATION",
+   "narration": "Per those figures, about 1,400 times more.",
+   "caption": "Illustration: field to mill",
+   "claim_refs": [
+    "C2"
+   ],
+   "gen_prompt": "flat vector illustration, soybean pods, field to processing plant to oil and meal, deep green and gold palette, no text, no people",
+   "gen_status": "prompt only - needs cost approval (Open Generative AI/MuAPI); not generated"
+  },
+  {
+   "n": 4,
+   "visual": "Map-style card: MP ~57% of area",
+   "provenance": "DATA_VIZ",
+   "narration": "Reports put Madhya Pradesh at 57 percent of the area.",
+   "caption": "MP: ~57% of area",
+   "claim_refs": [
+    "C3"
+   ]
+  },
+  {
+   "n": 5,
+   "visual": "Timeline card: 1979 OILFED, SOPA (Indore)",
+   "provenance": "DATA_VIZ",
+   "narration": "Records show SOPA and OILFED were set up in 1979.",
+   "caption": "1979: SOPA, OILFED",
+   "claim_refs": [
+    "C4"
+   ]
+  },
+  {
+   "n": 6,
+   "visual": "Source card with 'Attributed - sources being verified' tag",
+   "provenance": "DATA_VIZ",
+   "narration": "Reported soybean figures. Sources on the last slide. Save this.",
+   "caption": "SOURCES",
+   "claim_refs": [
+    "C2"
+   ]
+  }
+ ]
+}

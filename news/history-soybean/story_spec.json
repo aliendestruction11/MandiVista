@@ -1,0 +1,28 @@
+{
+ "format": "story",
+ "name": "story",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "HISTORY",
+   "title": "Soybean: 1970 vs 2022-23",
+   "subtitle": "10,000 t -> 14 million t (as reported)"
+  },
+  {
+   "type": "bullets",
+   "title": "Why it matters",
+   "items": [
+    "Meal and oil supply chain",
+    "MP ~57% of area",
+    "Indore: SOPA, 1979"
+   ]
+  },
+  {
+   "type": "source",
+   "items": [
+    "Sources on the carousel's last slide",
+    "Draft - awaiting approval"
+   ]
+  }
+ ]
+}

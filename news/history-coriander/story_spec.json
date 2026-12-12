@@ -1,0 +1,18 @@
+{
+ "format": "story",
+ "name": "story",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "HISTORY",
+   "title": "Coriander: ancient finds",
+   "subtitle": "Indian link: sources pending"
+  },
+  {
+   "type": "source",
+   "items": [
+    "Draft - awaiting approval"
+   ]
+  }
+ ]
+}

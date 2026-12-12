@@ -1,0 +1,36 @@
+{
+ "format": "feed",
+ "name": "carousel",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "COMMODITY HISTORY",
+   "title": "Coriander: the ancient seed",
+   "subtitle": "What the finds show - and what is unproven"
+  },
+  {
+   "type": "stat",
+   "label": "Seeds, Nahal Hemar cave",
+   "value": "15",
+   "note": "Possibly the oldest find",
+   "source": "Secondary summary; primary pending"
+  },
+  {
+   "type": "bullets",
+   "title": "Finds",
+   "items": [
+    "Tutankhamun's tomb",
+    "Nahal Hemar cave, Israel",
+    "Sitagroi, Macedonia (Bronze Age)"
+   ]
+  },
+  {
+   "type": "source",
+   "items": [
+    "Wikipedia 'Spice use in antiquity' (secondary; cites Zohary & Hopf)",
+    "Excluded: unsourced India-since-5000-BC claim",
+    "Status: PARTIAL; India link OPEN"
+   ]
+  }
+ ]
+}

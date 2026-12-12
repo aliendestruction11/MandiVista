@@ -1,0 +1,19 @@
+{
+ "format": "story",
+ "name": "story",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "HISTORY",
+   "title": "Black pepper: the Malabar trail",
+   "subtitle": "Evidence from Berenike, Muziris, Pattanam"
+  },
+  {
+   "type": "source",
+   "items": [
+    "Sources on carousel last slide",
+    "Draft - awaiting approval"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+[
+ {
+  "date": "1970-71",
+  "event": "Commercial soybean cultivation begins in India",
+  "claim": "C1",
+  "confidence": "partial",
+  "source": "https://arxiv.org/pdf/2202.08590"
+ },
+ {
+  "date": "1970",
+  "event": "~10,000 t produced",
+  "claim": "C2",
+  "confidence": "partial",
+  "source": "https://theprint.in/opinion/soybean-should-become-the-next-egg-needs-necc-type-campaign-support/1671812"
+ },
+ {
+  "date": "1979",
+  "event": "OILFED and SOPA (Indore) established",
+  "claim": "C4",
+  "confidence": "partial",
+  "source": "https://www.asianagrihistory.org/pdf/articles/successofsoyabean.pdf"
+ },
+ {
+  "date": "2022-23",
+  "event": "14 million t; 12.2 Mha",
+  "claim": "C2",
+  "confidence": "partial",
+  "source": "https://theprint.in/opinion/soybean-should-become-the-next-egg-needs-necc-type-campaign-support/1671812"
+ }
+]

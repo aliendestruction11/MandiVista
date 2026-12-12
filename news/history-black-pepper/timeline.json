@@ -1,0 +1,23 @@
+[
+ {
+  "date": "c.1st-2nd c. CE (period of Roman trade; exact dating not confirmed)",
+  "event": "Pattanam on Malabar coast receives Roman goods",
+  "claim": "C3",
+  "confidence": "partial",
+  "source": "https://www.cambridge.org/core/product/8FBFA06CFF75BAD53D762ED49CB7ED53/core-reader"
+ },
+ {
+  "date": "Roman period",
+  "event": "Muziris papyrus records cargo and loan",
+  "claim": "C2",
+  "confidence": "partial",
+  "source": "https://www.nybooks.com/articles/2023/04/20/garum-masala-indian-ocean-trade-in-antiquity-cobb/"
+ },
+ {
+  "date": "Roman period",
+  "event": "Several thousand Indian peppercorns stored at Berenike",
+  "claim": "C1",
+  "confidence": "partial",
+  "source": "https://repository.uwtsd.ac.uk/848/1/Cobb%2C%20Matthew%20%282018%29%20Black%20Pepper%20Consumption%20in%20the%20Roman%20Empire%20-%20revised.pdf"
+ }
+]

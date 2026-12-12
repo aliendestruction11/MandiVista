@@ -1,0 +1,61 @@
+{
+ "format": "feed",
+ "name": "carousel",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "COMMODITY HISTORY",
+   "title": "Soybean: 10,000 t to 14 million t",
+   "subtitle": "As reported - sources attributed"
+  },
+  {
+   "type": "stat",
+   "label": "Production, 1970",
+   "value": "10,000 t",
+   "note": "Yield 0.43 t/ha",
+   "source": "ThePrint (opinion), attributed"
+  },
+  {
+   "type": "stat",
+   "label": "Production, 2022-23",
+   "value": "14 mn t",
+   "note": "Area ~12.2 million ha",
+   "source": "ThePrint (opinion), attributed"
+  },
+  {
+   "type": "bars",
+   "title": "Soybean production",
+   "unit": "million tonnes",
+   "items": [
+    [
+     "1970",
+     0.01
+    ],
+    [
+     "2022-23",
+     14
+    ]
+   ]
+  },
+  {
+   "type": "bullets",
+   "title": "Why central India",
+   "items": [
+    "MP: ~57% of area (date of share unconfirmed)",
+    "OILFED and SOPA set up 1979",
+    "SOPA HQ: Indore"
+   ]
+  },
+  {
+   "type": "source",
+   "items": [
+    "ThePrint opinion (theprint.in), soybean / NECC piece",
+    "ICAR J. Oilseeds Res. (epubs.icar.org.in), soybean revolution",
+    "Springer s40003-013-0088-0",
+    "Asian Agri-History: Success of Soybean in India",
+    "Full URLs: fact_check.md",
+    "Status: PARTIAL - primary series to be added"
+   ]
+  }
+ ]
+}

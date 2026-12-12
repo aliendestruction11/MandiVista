@@ -1,0 +1,66 @@
+{
+ "commodity": "black-pepper",
+ "status": "DRAFT",
+ "scenes": [
+  {
+   "n": 1,
+   "visual": "Title-quote card: 'several thousand peppercorns, Berenike'",
+   "provenance": "DATA_VIZ",
+   "narration": "Excavations at Berenike, in Egypt, reportedly found pots of several thousand Indian peppercorns.",
+   "caption": "BERENIKE: PEPPERCORNS",
+   "claim_refs": [
+    "C1"
+   ]
+  },
+  {
+   "n": 2,
+   "visual": "Stylised route map India -> Red Sea (vector, labelled approximate)",
+   "provenance": "DATA_VIZ",
+   "narration": "Indian merchants shipped pepper west.",
+   "caption": "MALABAR -> RED SEA",
+   "claim_refs": [
+    "C4"
+   ]
+  },
+  {
+   "n": 3,
+   "visual": "Illustrated sailing vessel and pepper sacks (stylised)",
+   "provenance": "GENERATED_ILLUSTRATION",
+   "narration": "A papyrus records a cargo and loan tied to Muziris, in Kerala.",
+   "caption": "Illustration: spice cargo",
+   "claim_refs": [],
+   "gen_prompt": "flat vector illustration of an ancient Indian Ocean cargo ship loaded with sacks, no text, no real people, deep green, gold, navy",
+   "gen_status": "prompt only - needs cost approval (Open Generative AI/MuAPI); not generated"
+  },
+  {
+   "n": 4,
+   "visual": "Document card: Muziris papyrus described (no image of papyrus used)",
+   "provenance": "DATA_VIZ",
+   "narration": "Digs at Pattanam on the Malabar coast found Roman pottery.",
+   "caption": "MUZIRIS PAPYRUS",
+   "claim_refs": [
+    "C2"
+   ]
+  },
+  {
+   "n": 5,
+   "visual": "Dig-site card: Pattanam finds list",
+   "provenance": "DATA_VIZ",
+   "narration": "Black pepper was domesticated in south-west India.",
+   "caption": "PATTANAM",
+   "claim_refs": [
+    "C3"
+   ]
+  },
+  {
+   "n": 6,
+   "visual": "Source card with 'Attributed - scholarly cites pending'",
+   "provenance": "DATA_VIZ",
+   "narration": "Pepper's trade trail starts on the Malabar coast. Sources are on the last slide.",
+   "caption": "SOURCES",
+   "claim_refs": [
+    "C1"
+   ]
+  }
+ ]
+}

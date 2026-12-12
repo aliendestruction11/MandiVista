@@ -1,0 +1,9 @@
+# Fact-check: Soybean: from 10,000 tonnes to 14 million (DRAFT)
+Retrieved via web search 2026-12-12. Primary documents NOT opened; PARTIAL = attributed secondary snippet. UNVERIFIED claims are excluded.
+| # | claim | type | primary/candidate source | corroboration | status | note |
+|---|---|---|---|---|---|---|
+| C1 | Commercial cultivation began in India in 1970-71; earlier only small-scale in parts of central India incl. MP | date/place | https://arxiv.org/pdf/2202.08590 (candidate; exact document unconfirmed) | https://ageconsearch.umn.edu/record/241245/files/4-P-Sharma.pdf | PARTIAL | Search-result snippet only (document not opened) |
+| C2 | India produced ~10,000 t soybean in 1970 (yield 0.43 t/ha); 14 million t by 2022-23; area ~30,000 ha (1970s) to 12.2 Mha (2022-23) | figure | https://theprint.in/opinion/soybean-should-become-the-next-egg-needs-necc-type-campaign-support/1671812 | https://epubs.icar.org.in/index.php/JOR/article/view/150841 | PARTIAL | Opinion piece; primary series (Agri Ministry/SOPA) still to be pulled |
+| C3 | Madhya Pradesh holds ~57% of national soybean area ('Soy-State') | figure | https://link.springer.com/content/pdf/10.1007/s40003-013-0088-0.pdf (candidate) | - | PARTIAL | 'at present' date of the 57% unknown |
+| C4 | MP Oilseeds Growers' Federation (OILFED) and Soybean Processors Association of India (SOPA, Indore) both set up in 1979 | date/person | https://www.asianagrihistory.org/pdf/articles/successofsoyabean.pdf (candidate) | - | PARTIAL | Search-result snippet only (document not opened) |
+| C5 | ICAR all-India coordinated soybean project from April 1967 (centres Pantnagar, Jabalpur, Delhi) | date | https://theprint.in/opinion/soybean-should-become-the-next-egg-needs-necc-type-campaign-support/1671812 | - | UNVERIFIED | Conflicts in framing with C1 (1970-71); excluded from narration |
