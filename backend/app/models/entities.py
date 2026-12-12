@@ -26,7 +26,7 @@ Plan = Literal["free", "pro"]
 TrialStatus = Literal["eligible", "active", "used", "expired", "not_eligible"]
 CommodityCategory = Literal["grains", "spices", "pulses", "oilseeds", "cotton", "oils", "meals", "others"]
 ForecastDirection = Literal["bullish", "neutral", "bearish", "unavailable"]
-ValidationStatus = Literal["pending", "auto_validated", "admin_approved", "flagged", "rejected"]
+ValidationStatus = Literal["pending", "auto_validated", "admin_approved", "flagged", "rejected", "superseded"]
 Language = Literal["en", "hi"]
 
 

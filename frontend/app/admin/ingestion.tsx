@@ -8,6 +8,7 @@ import { AdminShell, Panel, adminStyles } from "@/src/components/AdminShell";
 import { AppButton } from "@/src/components/AppButton";
 import { ConfirmSheet } from "@/src/components/ConfirmSheet";
 import { PickerField } from "@/src/components/PickerField";
+import { EMPTY_PRICE, PriceFields, PriceForm, priceBody } from "@/src/components/PriceForm";
 import { useToast } from "@/src/components/Toast";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
@@ -38,6 +39,10 @@ export default function AdminIngestion() {
   const [pullNote, setPullNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  // Correcting what the parser read, then publishing the corrected figure.
+  const [fixing, setFixing] = useState(false);
+  const [fixForm, setFixForm] = useState<PriceFields>(EMPTY_PRICE);
 
   const load = useCallback(async (p: number, confidence: string | null) => {
     try {
@@ -109,6 +114,34 @@ export default function AdminIngestion() {
     pullFrom.trim() && `from ${pullFrom.trim()}`,
     pullTo.trim() && `to ${pullTo.trim()}`,
   ].filter(Boolean) as string[];
+
+  const startFix = () => {
+    setFixForm({
+      market_name: selected?.market_name ?? "",
+      state: selected?.state ?? "",
+      observed_on: selected?.observed_on ?? "",
+      modal_price: selected?.modal_price?.toString() ?? "",
+      min_price: selected?.min_price?.toString() ?? "",
+      max_price: selected?.max_price?.toString() ?? "",
+      arrivals: selected?.arrivals?.toString() ?? "",
+      note: "",
+    });
+    setFixing(true);
+  };
+
+  const saveFix = async () => {
+    setWorking(true);
+    try {
+      await api(`/admin/prices/${selected.id}`, { method: "PATCH", auth: true, body: priceBody(fixForm) });
+      toast.show("Corrected and published", "success");
+      setFixing(false);
+      load(page, band);
+    } catch (e: any) {
+      toast.show(e?.message ?? "Could not save that correction", "error");
+    } finally {
+      setWorking(false);
+    }
+  };
 
   const review = async (ids: string[], action: "approve" | "reject") => {
     if (!ids.length) return;
@@ -404,18 +437,43 @@ export default function AdminIngestion() {
                       key fields the parser actually read.
                     </Text>
                   ) : null}
-                  <AppButton
-                    testID="ingestion-detail-approve"
-                    label="Approve & Publish"
-                    loading={working}
-                    onPress={() => review([selected.id], "approve")}
-                  />
-                  <AppButton
-                    testID="ingestion-detail-reject"
-                    label="Reject"
-                    variant="outline"
-                    onPress={() => review([selected.id], "reject")}
-                  />
+                  {fixing ? (
+                    <PriceForm
+                      testID="ingestion-fix"
+                      form={fixForm}
+                      onChange={setFixForm}
+                      onSubmit={saveFix}
+                      onCancel={() => setFixing(false)}
+                      submitLabel="Correct & publish"
+                      busy={working}
+                    >
+                      <Text style={adminStyles.note}>
+                        Change whatever the parser read wrongly, then publish. Your figure wins for this mandi and day,
+                        and a later import of the same chat will not undo it.
+                      </Text>
+                    </PriceForm>
+                  ) : (
+                    <>
+                      <AppButton
+                        testID="ingestion-detail-approve"
+                        label="Approve & Publish"
+                        loading={working}
+                        onPress={() => review([selected.id], "approve")}
+                      />
+                      <AppButton
+                        testID="ingestion-detail-fix"
+                        label="Correct a figure first"
+                        variant="outline"
+                        onPress={startFix}
+                      />
+                      <AppButton
+                        testID="ingestion-detail-reject"
+                        label="Reject"
+                        variant="outline"
+                        onPress={() => review([selected.id], "reject")}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </Panel>

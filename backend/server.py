@@ -24,6 +24,7 @@ from app.api import (  # noqa: E402
     admin_control,
     admin_pricing,
     admin_ingest,
+    admin_prices,
     alerts,
     auth,
     businesses,
@@ -161,6 +162,7 @@ api_router.include_router(admin.router)
 api_router.include_router(admin_control.router)
 api_router.include_router(admin_pricing.router)
 api_router.include_router(admin_ingest.router)
+api_router.include_router(admin_prices.router)
 api_router.include_router(media.router)
 api_router.include_router(integrations.router)
 api_router.include_router(payments.router)

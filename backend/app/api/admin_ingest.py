@@ -139,7 +139,7 @@ async def chat_import(
     date it was posted. Sample/seed prices for commodities that now have real data are removed.
     """
     db = get_db()
-    summary = {"files": 0, "messages": 0, "messages_with_prices": 0, "observations": 0, "duplicates": 0,
+    summary = {"files": 0, "messages": 0, "messages_with_prices": 0, "observations": 0, "duplicates": 0, "admin_corrected_kept": 0,
                "auto_validated": 0, "flagged": 0, "rejected": 0, "commodities": {}, "markets": {},
                "first_date": None, "last_date": None, "groups": []}
     batch: list[tuple[PriceRecord, dict]] = []  # (record, provenance)
@@ -278,6 +278,15 @@ async def chat_import(
             raw_docs.append(doc)
         for i in range(0, len(raw_docs), 2000):
             await db.raw_market_inputs.insert_many(raw_docs[i:i + 2000])
+        # Days an admin has corrected or entered by hand are theirs: a later import of
+        # the same export must not bring the original wrong figure back beside the fix.
+        locked = {
+            (o["commodity_id"], o["market_name"], o["observed_on"])
+            async for o in db.market_observations.find(
+                {"commodity_id": {"$in": list(ids.values())}, "admin_override": True},
+                {"commodity_id": 1, "market_name": 1, "observed_on": 1},
+            )
+        }
         existing = {
             (o["commodity_id"], o["market_name"], o.get("grade"), o["observed_on"], o["modal_price"])
             async for o in db.market_observations.find(
@@ -288,6 +297,9 @@ async def chat_import(
         for d in docs:  # skip anything an earlier import already stored
             if (d["commodity_id"], d["market_name"], d["grade"], d["observed_on"], d["modal_price"]) in existing:
                 summary["duplicates"] += 1
+                continue
+            if (d["commodity_id"], d["market_name"], d["observed_on"]) in locked:
+                summary["admin_corrected_kept"] = summary.get("admin_corrected_kept", 0) + 1
                 continue
             fresh.append(d)
         for i in range(0, len(fresh), 2000):

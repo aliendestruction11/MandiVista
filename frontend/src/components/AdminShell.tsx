@@ -20,6 +20,7 @@ const NAV: NavItem[] = [
   { key: "announcements", label: "Announcements", short: "Announce", icon: "bell", href: "/admin/announcements" },
   { key: "businesses", label: "Businesses / Traders", short: "Businesses", icon: "briefcase", href: "/admin/businesses" },
   { key: "ingestion", label: "Price Review Queue", short: "Prices", icon: "check-square", href: "/admin/ingestion" },
+  { key: "prices", label: "Fix or Add a Price", short: "Fix price", icon: "edit-3", href: "/admin/prices" },
   { key: "chat-import", label: "Import WhatsApp Chats", short: "Import", icon: "upload", href: "/admin/chat-import" },
   { key: "insights", label: "Forecast & Compare", short: "Insights", icon: "trending-up", href: "/admin/insights" },
   { key: "sources", label: "WhatsApp Connection", short: "Sources", icon: "link", href: "/admin/sources" },
