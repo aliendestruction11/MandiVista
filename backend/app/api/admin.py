@@ -1032,6 +1032,8 @@ import csv as _csv
 import io as _io
 import unicodedata
 
+from app.services.pipeline import find_commodity
+
 from fastapi import Response
 
 from app.api.reference import (
@@ -1364,28 +1366,83 @@ async def _duplicate_reason(db, parsed: dict) -> str | None:
     return None
 
 
+#: Trade words a directory glues onto a commodity name ("toordaal", "pigeonpeaswhole").
+_COMMODITY_FORMS = ("daal", "dal", "whole", "split", "mogar", "seeds", "seed",
+                    "kernels", "oilcake", "cake", "husk")
+
+#: English trade names for commodities the catalogue holds under their mandi names.
+#: Each one is rewritten to a word the commodity alias table already knows, never to a
+#: slug: slugs change, and a mapping straight to one silently matches nothing when it
+#: does. Kept out of the chat parser's own table, which reads price messages, because
+#: "green" or "lentils" on a rate line is too loose to key a price off.
+_COMMODITY_TRADE_NAMES = {
+    "chickpeas": "chana", "desi chickpeas": "chana", "desichickpeas": "chana",
+    "desichana": "chana", "kabuli chickpeas": "kabuli chana",
+    "pigeon peas": "arhar", "pigeonpeas": "arhar", "pigeon pea": "arhar",
+    "red lentils": "masoor", "lentils": "masoor",
+    "black lentils": "urad", "green gram": "moong", "black gram": "urad",
+    "brown eyed beans": "cowpea", "browneyedbeans": "cowpea",
+    "black eyed beans": "cowpea", "blackeyedbeans": "cowpea", "cowpeas": "cowpea",
+    "green peas": "green peas", "greenpeas": "green peas",
+    "yellow peas": "yellow peas", "yellowpeas": "yellow peas",
+    "chickpea": "chana",
+}
+
+
+def _commodity_slug_for(token: str) -> str | None:
+    """A directory's word for a commodity as one of our slugs, or None.
+
+    A directory names its products more finely than this app does — "toorwhole" and
+    "toorsplit" are both toor here — and spells them run together. Matching only an
+    exact name or slug recognised about a fifth of what these exports list.
+    """
+    text = _tidy(token).lower()
+    if not text:
+        return None
+    found = find_commodity(_COMMODITY_TRADE_NAMES.get(text, text))
+    if found:
+        return found
+    for form in _COMMODITY_FORMS:
+        if text.endswith(form) and len(text) > len(form) + 2:
+            stem = text[: -len(form)].strip()
+            found = find_commodity(_COMMODITY_TRADE_NAMES.get(stem, stem))
+            if found:
+                return found
+    spaced = re.sub(r"(?<=[a-z])(?=(?:" + "|".join(_COMMODITY_FORMS) + r")$)", " ", text)
+    return find_commodity(spaced)
+
+
 async def _resolve_commodities(db, commodities_raw: str | None) -> tuple[list[str], list[str]]:
-    """Return (matched_commodity_ids, unmatched_names)."""
+    """Return (matched_commodity_ids, unmatched_names).
+
+    The catalogue is read once. This used to be a database query per token, which on a
+    13,000-row import with a dozen commodities each meant 200,000 queries.
+    """
     tokens = _split_multi(commodities_raw)
     if not tokens:
         return [], []
+    by_slug = {
+        doc["slug"]: str(doc["_id"])
+        async for doc in db.commodities.find({}, {"slug": 1, "name": 1, "name_hi": 1})
+    }
+    by_name = {}
+    async for doc in db.commodities.find({}, {"slug": 1, "name": 1, "name_hi": 1}):
+        by_name[(doc.get("name") or "").lower()] = str(doc["_id"])
+        if doc.get("name_hi"):
+            by_name[doc["name_hi"]] = str(doc["_id"])
+
     matched: list[str] = []
     unmatched: list[str] = []
     for tok in tokens:
-        doc = await db.commodities.find_one(
-            {
-                "$or": [
-                    {"name": {"$regex": f"^{re.escape(tok)}$", "$options": "i"}},
-                    {"slug": tok.lower().replace(" ", "-")},
-                    {"name_hi": tok},
-                ]
-            }
-        )
-        if doc:
-            matched.append(str(doc["_id"]))
+        slug = _commodity_slug_for(tok)
+        found = by_slug.get(slug) if slug else None
+        if not found:
+            found = by_name.get(_tidy(tok).lower()) or by_name.get(_tidy(tok))
+        if found:
+            matched.append(found)
         else:
             unmatched.append(tok)
-    return matched, unmatched
+    return list(dict.fromkeys(matched)), unmatched
 
 
 async def _insert_business(db, admin_id: str, parsed: dict) -> str:

@@ -81,8 +81,11 @@ yet. Once the app is on Emergent, repeat the checks under "After hosting" there.
 
 The legal check recorded above covers **prices only**. Three directory exports of
 businesses (about 13,900 rows: names, phone numbers, addresses, email addresses) were
-loaded through Admin → Businesses → Import. That is other people's personal data
-compiled by another service, and two things sit outside whether the import works:
+read by Admin → Businesses → Import to prove the importer handles them. That was done
+only against a throwaway in-memory test database, which is discarded when the dev
+server restarts; the rows have never been written to a real database. That is other
+people's personal data compiled by another service, and two things sit outside
+whether the import works:
 
 1. **Licence.** Whether the terms on that export allow republishing those listings
    inside this app, to paying traders. Unchecked.

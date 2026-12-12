@@ -111,6 +111,14 @@ export default function AdminBusinessesImport() {
   };
 
   const summary = preview?.summary;
+  // A 13,000-row export would lock up a phone if every row were drawn. The rows that
+  // need a decision are all shown; the ones that are simply ready are capped, and all
+  // of them are still sent on Import.
+  const allRows: any[] = preview?.rows ?? [];
+  const needsAttention = allRows.filter((r) => r.status !== "ok");
+  const readyRows = allRows.filter((r) => r.status === "ok");
+  const readyShown = readyRows.slice(0, 50);
+  const shownRows = [...needsAttention, ...readyShown];
 
   return (
     <AdminShell
@@ -149,12 +157,21 @@ export default function AdminBusinessesImport() {
           </View>
 
           <Panel testID="import-preview-list" title="3. Preview">
+            <Text style={adminStyles.mutedText}>
+              {needsAttention.length
+                ? `Every row that needs attention is listed first. ${
+                    readyShown.length < readyRows.length
+                      ? `Then the first ${readyShown.length} of ${readyRows.length} ready rows.`
+                      : ""
+                  }`
+                : "Nothing is written until you press Import."}
+            </Text>
             <View style={[adminStyles.row, adminStyles.rowBorder]}>
               <Text style={[adminStyles.headText, styles.colRow]}>#</Text>
               <Text style={[adminStyles.headText, styles.colName]}>Business</Text>
               <Text style={[adminStyles.headText, styles.colStatus]}>Status</Text>
             </View>
-            {preview.rows.map((r: any) => {
+            {shownRows.map((r: any) => {
               const tone = STATUS_TONE[r.status] ?? STATUS_TONE.error;
               return (
                 <View key={r.row} testID={`import-row-${r.row}`} style={[adminStyles.row, adminStyles.rowBorder, styles.previewRow]}>
@@ -185,6 +202,11 @@ export default function AdminBusinessesImport() {
                 </View>
               );
             })}
+            {readyShown.length < readyRows.length ? (
+              <Text testID="import-more" style={adminStyles.mutedText}>
+                … and {readyRows.length - readyShown.length} more rows ready to import.
+              </Text>
+            ) : null}
           </Panel>
 
           <View style={styles.commitRow}>

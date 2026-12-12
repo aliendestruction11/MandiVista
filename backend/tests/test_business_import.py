@@ -220,3 +220,46 @@ def test_a_commit_stores_the_country_the_address_and_the_other_numbers(monkeypat
     assert saved["contact_number_as_written"] == "971555500002"
     contacts = run(db.business_contacts.find({"business_id": str(saved["_id"])}).to_list(10))
     assert [c["mobile"] for c in contacts] == ["971555500003"]
+
+
+# ------------------------------------------------------------------ commodity matching
+def test_every_trade_name_in_the_map_resolves_to_a_real_commodity():
+    # The map used to point straight at slugs, several of which do not exist
+    # ("toor", "haldi"), so those names silently matched nothing. Each one is now a
+    # word the alias table knows, and this test fails the moment one stops resolving.
+    from app.api.admin import _COMMODITY_TRADE_NAMES
+    from app.data.commodity_catalog import CATALOG
+    from app.services.pipeline import find_commodity
+
+    slugs = {slug for slug, _n, _hi, _cat, _aliases in CATALOG}
+    broken = {name: word for name, word in _COMMODITY_TRADE_NAMES.items()
+              if find_commodity(word) not in slugs}
+    assert broken == {}
+
+
+def test_a_directorys_run_together_product_names_reach_our_commodities():
+    from app.api.admin import _commodity_slug_for
+
+    # Matching an exact name or slug recognised about a fifth of what these exports
+    # list. A directory names its products more finely than this app does and spells
+    # them run together.
+    assert _commodity_slug_for("chanadaal") == "chana"
+    assert _commodity_slug_for("psylliumhusk") == "isabgol"
+    assert _commodity_slug_for("mungdaal") == "moong"
+    assert _commodity_slug_for("desi chickpeas") == "chana"
+    assert _commodity_slug_for("greenpeas") == "green-peas"
+    assert _commodity_slug_for("browneyedbeans") == "cowpea"
+    assert _commodity_slug_for("toordaal") == _commodity_slug_for("pigeonpeaswhole")
+    assert _commodity_slug_for("nonsearchablerice") is None   # a tag, not a commodity
+
+
+def test_commodity_links_are_made_once_each(monkeypatch):
+    db = AsyncMongoMockClient()["import_commodities"]
+    run(db.commodities.insert_one({"slug": "chana", "name": "Chana", "name_hi": "चना"}))
+    run(db.commodities.insert_one({"slug": "isabgol", "name": "Isabgol"}))
+
+    matched, unmatched = run(admin._resolve_commodities(
+        db, "chanadaal, chana, desi chickpeas, psylliumhusk, nonsearchablerice"
+    ))
+    assert len(matched) == 2                 # chana named three ways, isabgol once
+    assert unmatched == ["nonsearchablerice"]
