@@ -8,12 +8,21 @@ nothing sample-shaped can leak into trader-facing prices unreviewed.
 import logging
 from datetime import datetime, timedelta, timezone
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.models.entities import MarketSource, RawMarketInput, User
 
 logger = logging.getLogger(__name__)
 
-ADMIN_MOBILE = "9999000001"
+# Development placeholder. A deployed host sets ADMIN_MOBILE instead and this number is
+# demoted, because it is public knowledge.
+PLACEHOLDER_ADMIN_MOBILE = "9999000001"
+ADMIN_MOBILE = settings.ADMIN_MOBILE or PLACEHOLDER_ADMIN_MOBILE
+
+if settings.ADMIN_MOBILE and not (
+    len(settings.ADMIN_MOBILE) == 10 and settings.ADMIN_MOBILE.isdigit() and settings.ADMIN_MOBILE[0] in "6789"
+):
+    raise RuntimeError("ADMIN_MOBILE must be a 10-digit Indian mobile number, without +91")
 
 GROUPS = [
     ("Kota Coriander Mandi", ["coriander-seed"], ["Kota"]),
@@ -61,6 +70,13 @@ async def run_admin_seed() -> None:
         logger.info("Seeded super admin %s", ADMIN_MOBILE)
     elif admin.get("role") != "super_admin":
         await db.users.update_one({"_id": admin["_id"]}, {"$set": {"role": "super_admin"}})
+
+    if ADMIN_MOBILE != PLACEHOLDER_ADMIN_MOBILE:
+        demoted = await db.users.update_one(
+            {"mobile": PLACEHOLDER_ADMIN_MOBILE, "role": {"$ne": "user"}}, {"$set": {"role": "user"}}
+        )
+        if demoted.modified_count:
+            logger.warning("Demoted the placeholder admin %s", PLACEHOLDER_ADMIN_MOBILE)
 
     source_ids: dict[str, str] = {}
     for index, (name, commodities, markets) in enumerate(GROUPS):

@@ -104,7 +104,7 @@ async def request_otp(payload: RequestOtpIn):
         "resend_after": settings.OTP_RESEND_COOLDOWN_SECONDS,
         "is_new_user": existing is None,
     }
-    if provider.exposes_code:
+    if provider.exposes_code and mobile != settings.ADMIN_MOBILE:
         # Development-only convenience so the flow is testable before SMS credentials exist.
         response["dev_code"] = code
     return response

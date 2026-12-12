@@ -36,6 +36,12 @@ class Settings:
     FREE_DAILY_CONTACT_LIMIT: int = int(os.environ["FREE_DAILY_CONTACT_LIMIT"])
     PRO_TRIAL_DAYS: int = int(os.environ["PRO_TRIAL_DAYS"])
 
+    # --- Owner account ---------------------------------------------------
+    # The mobile number that is the super admin. Set it on any deployed host. When it is
+    # set, that number's login code is never echoed back by the dev SMS provider, so the
+    # owner account cannot be signed into by someone who merely knows the number.
+    ADMIN_MOBILE: str = os.environ.get("ADMIN_MOBILE", "").strip()
+
     @property
     def is_dev_sms(self) -> bool:
         return self.SMS_PROVIDER == "console"
