@@ -6,6 +6,8 @@ import { Text } from "@/src/ui/Text";
 import { api } from "@/src/api/client";
 import { AdminShell, Panel, adminStyles } from "@/src/components/AdminShell";
 import { AppButton } from "@/src/components/AppButton";
+import { ConfirmSheet } from "@/src/components/ConfirmSheet";
+import { PickerField } from "@/src/components/PickerField";
 import { useToast } from "@/src/components/Toast";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 import { timeAgo } from "@/src/utils/time";
@@ -26,6 +28,15 @@ export default function AdminIngestion() {
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
+
+  // Pulling back published prices: a filter, a preview of what it will touch, then a confirm.
+  const [commodities, setCommodities] = useState<{ id: string; name: string }[]>([]);
+  const [pullCommodity, setPullCommodity] = useState("");
+  const [pullMandi, setPullMandi] = useState("");
+  const [pullFrom, setPullFrom] = useState("");
+  const [pullTo, setPullTo] = useState("");
+  const [pullNote, setPullNote] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async (p: number, confidence: string | null) => {
     try {
@@ -50,6 +61,49 @@ export default function AdminIngestion() {
   useEffect(() => {
     load(page, band);
   }, [load, page, band]);
+
+  useEffect(() => {
+    api<{ commodities: { id: string; name: string }[] }>("/reference/commodities")
+      .then((data) => setCommodities(data.commodities))
+      .catch(() => setCommodities([]));
+  }, []);
+
+  const pullBack = async () => {
+    setWorking(true);
+    try {
+      const commodity = commodities.find((c) => c.name === pullCommodity);
+      const result = await api<{ unpublished: number }>("/admin/ingestion/unpublish", {
+        method: "POST",
+        auth: true,
+        body: {
+          commodity_id: commodity?.id ?? null,
+          market_name: pullMandi.trim() || null,
+          date_from: pullFrom.trim() || null,
+          date_to: pullTo.trim() || null,
+          note: pullNote.trim() || null,
+        },
+      });
+      toast.show(`${result.unpublished} published prices pulled back`, "success");
+      setConfirming(false);
+      setPullCommodity("");
+      setPullMandi("");
+      setPullFrom("");
+      setPullTo("");
+      setPullNote("");
+      load(page, band);
+    } catch (e: any) {
+      toast.show(e?.message ?? "Could not pull those prices back", "error");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const pullFilters = [
+    pullCommodity && `commodity ${pullCommodity}`,
+    pullMandi.trim() && `mandi ${pullMandi.trim()}`,
+    pullFrom.trim() && `from ${pullFrom.trim()}`,
+    pullTo.trim() && `to ${pullTo.trim()}`,
+  ].filter(Boolean) as string[];
 
   const review = async (ids: string[], action: "approve" | "reject") => {
     if (!ids.length) return;
@@ -142,6 +196,89 @@ export default function AdminIngestion() {
             />
             <AppButton testID="ingestion-add-message" label="Ingest & parse" loading={working} onPress={addMessage} />
           </Panel>
+
+          <Panel testID="ingestion-pull-panel" title="Pull back published prices">
+            <Text style={adminStyles.note}>
+              Sets matching published rows back to rejected, so they leave the app at once. Give at
+              least one filter. Super admins only, and every pull-back is written to the audit log.
+            </Text>
+            <View style={styles.pullRow}>
+              <View style={styles.pullField}>
+                <PickerField
+                  testID="pull-commodity"
+                  label="Commodity"
+                  placeholder="Any commodity"
+                  searchPlaceholder="Search commodity"
+                  value={pullCommodity}
+                  options={commodities.map((c) => c.name)}
+                  onSelect={setPullCommodity}
+                />
+              </View>
+              <View style={styles.pullField}>
+                <Text style={styles.pullLabel}>Mandi</Text>
+                <TextInput
+                  testID="pull-mandi"
+                  value={pullMandi}
+                  onChangeText={setPullMandi}
+                  placeholder="Any mandi"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.pullInput}
+                />
+              </View>
+            </View>
+            <View style={styles.pullRow}>
+              <View style={styles.pullField}>
+                <Text style={styles.pullLabel}>From date</Text>
+                <TextInput
+                  testID="pull-from"
+                  value={pullFrom}
+                  onChangeText={setPullFrom}
+                  placeholder="2026-12-01"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.pullInput}
+                />
+              </View>
+              <View style={styles.pullField}>
+                <Text style={styles.pullLabel}>To date</Text>
+                <TextInput
+                  testID="pull-to"
+                  value={pullTo}
+                  onChangeText={setPullTo}
+                  placeholder="2026-12-12"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.pullInput}
+                />
+              </View>
+            </View>
+            <Text style={styles.pullLabel}>Why (saved to the audit log)</Text>
+            <TextInput
+              testID="pull-note"
+              value={pullNote}
+              onChangeText={setPullNote}
+              placeholder="Wrong unit from this source on these days"
+              placeholderTextColor={colors.textMuted}
+              style={styles.pullInput}
+            />
+            <AppButton
+              testID="pull-submit"
+              label="Pull these prices back"
+              variant="outline"
+              disabled={pullFilters.length === 0}
+              onPress={() => setConfirming(true)}
+            />
+          </Panel>
+
+          <ConfirmSheet
+            testID="pull-confirm"
+            visible={confirming}
+            working={working}
+            destructive
+            title="Pull these prices back?"
+            body={`Every published price matching ${pullFilters.join(", ")} is set to rejected and disappears from the app. Charts and movers recalculate without them.`}
+            confirmLabel="Pull them back"
+            onConfirm={pullBack}
+            onCancel={() => setConfirming(false)}
+          />
 
           <View style={[styles.split, wide && styles.splitWide]}>
             <Panel testID="ingestion-queue-panel" title={`Pending Review (${data.total})`} flex={wide ? 2 : undefined}>
@@ -283,6 +420,21 @@ export default function AdminIngestion() {
 }
 
 const styles = StyleSheet.create({
+  pullRow: { flexDirection: "row", gap: spacing.md, flexWrap: "wrap" },
+  pullField: { flex: 1, minWidth: 180 },
+  pullLabel: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 16, color: colors.textSecondary, marginBottom: 4 },
+  pullInput: {
+    borderWidth: 1,
+    borderColor: colors.divider,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    color: colors.text,
+    backgroundColor: colors.surfaceCard,
+    marginBottom: spacing.sm,
+  },
   split: { gap: spacing.md },
   splitWide: { flexDirection: "row", alignItems: "flex-start" },
   sourceRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
