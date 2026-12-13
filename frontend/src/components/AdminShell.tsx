@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
   { key: "ingestion", label: "Prices to check", short: "Prices", icon: "check-square", href: "/admin/ingestion" },
   { key: "prices", label: "Add or fix a price", short: "Fix price", icon: "edit-3", href: "/admin/prices" },
   { key: "chat-import", label: "Upload chats", short: "Import", icon: "upload", href: "/admin/chat-import" },
+  { key: "outlook", label: "Set outlook", short: "Outlook", icon: "compass", href: "/admin/outlook" },
   { key: "insights", label: "Price trends", short: "Insights", icon: "trending-up", href: "/admin/insights" },
   { key: "sources", label: "Price groups", short: "Sources", icon: "link", href: "/admin/sources" },
   { key: "reports", label: "Weekly Report", short: "Report", icon: "bar-chart-2", href: "/admin/reports" },
@@ -34,7 +35,7 @@ const NAV: NavItem[] = [
 ];
 
 /** The four things an owner opens daily; everything else lives behind "More". */
-const DAILY = ["index", "ingestion", "prices", "news", "businesses", "requests", "users"];
+const DAILY = ["index", "ingestion", "prices", "outlook", "news", "businesses", "requests", "users"];
 const PRIMARY = ["index", "ingestion", "news", "users"];
 
 /** Chrome for the admin dashboard: sidebar on desktop, top nav on phones. */

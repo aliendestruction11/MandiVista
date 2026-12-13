@@ -43,10 +43,11 @@ class TestNewsList:
         assert r.status_code == 200
         body = r.json()
         assert "items" in body and "categories" in body
-        # spec: 12 items
-        assert len(body["items"]) == 12
-        # Every news row is desk copy => is_sample true (product rule)
-        assert all(it["is_sample"] is True for it in body["items"])
+        # The 12 demo stories are still there, now alongside the desk's real ones.
+        assert len(body["items"]) >= 12
+        # Demo copy is flagged as a sample; the desk's real stories are not (product rule).
+        assert sum(1 for it in body["items"] if it["is_sample"]) == 12
+        assert any(it["is_sample"] is False for it in body["items"])
         labels = [c["label"] for c in body["categories"]]
         assert labels[0] == "All News"
         for expected in ["Top News", "Spices", "Pulses", "Oilseeds", "Grains"]:

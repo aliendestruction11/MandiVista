@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import re
 import zipfile
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -21,6 +22,7 @@ from app.data.commodity_catalog import BENCHMARKS, CATALOG
 from app.models.entities import Commodity, MarketObservation, MarketSource, RawMarketInput
 from app.services.pipeline import (
     KNOWN_MARKETS,
+    find_commodity,
     PriceRecord,
     compare_markets,
     forecast_series,
@@ -100,6 +102,40 @@ def _files_from_upload(name: str, data: bytes) -> list[tuple[str, str]]:
     return [(name, _decode(data))]
 
 
+MAX_PDF_BYTES = 15 * 1024 * 1024
+_ATTACHED_PDF = re.compile(r"<attached:\s*([^>]+?\.pdf)>", re.I)
+
+
+def _pdf_reports(name: str, data: bytes) -> dict[str, str]:
+    """Text of every PDF inside an 'Export chat → Include media' zip, by file name.
+
+    Weekly market reports arrive as PDFs and carry the reasons behind a move, which a
+    price line never does. A scanned or image-only PDF has no text layer and yields
+    nothing: reading pictures needs an OCR or vision service this app does not run.
+    """
+    if not name.lower().endswith(".zip"):
+        return {}
+    out: dict[str, str] = {}
+    try:
+        from pypdf import PdfReader
+
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if not info.filename.lower().endswith(".pdf") or info.is_dir() or info.file_size > MAX_PDF_BYTES:
+                    continue
+                try:
+                    reader = PdfReader(io.BytesIO(z.read(info)))
+                    text = "\n".join((p.extract_text() or "") for p in reader.pages[:30])
+                except Exception:  # a damaged PDF must not stop the price import
+                    continue
+                text = re.sub(r"[ \t]+", " ", text).strip()
+                if text:
+                    out[info.filename.rsplit("/", 1)[-1]] = text[:20000]
+    except Exception:
+        return out
+    return out
+
+
 def _group_name(filename: str, fallback: str = "") -> str:
     base = filename.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     if base.startswith("_chat") and fallback:
@@ -156,6 +192,7 @@ async def chat_import(
             raise HTTPException(status_code=422, detail=f"{upload.filename} is not a valid zip")
         except ValueError as error:
             raise HTTPException(status_code=413, detail=f"{upload.filename}: {error}")
+        pdfs = _pdf_reports(upload.filename or "", data)
         for fname, text in texts:
             summary["files"] += 1
             gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname, upload.filename or "")
@@ -180,6 +217,27 @@ async def chat_import(
             if source and not dry_run:
                 touched.append((source["_id"], newest))
             summary["groups"].append({"name": gname, "messages": len(messages)})
+            if pdfs and not dry_run:
+                for m in messages:
+                    for attached in _ATTACHED_PDF.findall(m.text):
+                        body = pdfs.get(attached.strip())
+                        if not body:
+                            continue
+                        key = hashlib.sha1(f"{gname}|{attached}|{body[:200]}".encode()).hexdigest()
+                        # By file name only: every report carries a footer naming wheat, pulses and
+                        # spices, so the body would tag them all wrongly. "Coriender" is the
+                        # group's own spelling.
+                        named = find_commodity(re.sub(r"(?i)coriender", "coriander", attached))
+                        await db.chat_reports.update_one(
+                            {"key": key},
+                            {"$setOnInsert": {
+                                "key": key, "group": gname, "file": attached.strip(),
+                                "posted_at": m.ts, "commodity_slug": named, "text": body,
+                                "created_at": datetime.now(timezone.utc),
+                            }},
+                            upsert=True,
+                        )
+                        summary["reports"] = summary.get("reports", 0) + 1
             for m in messages:
                 summary["messages"] += 1
                 for fq in parse_ncdex_message(m.text, m.ts.date()):

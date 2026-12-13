@@ -161,3 +161,20 @@ LLM-written without a key.
   guessed from the price.
 - **No cross-commodity arrivals average.** One mandi reports sacks and the next
   quintals, and averaging jeera's arrivals with wheat's says nothing either way.
+
+## The desk's own call
+
+The automatic reading sees prices and (for 7 commodities) arrivals, nothing else. When
+the desk knows more (a weekly report, a policy move, a trader's call) an admin opens
+**Set outlook**, picks a commodity, chooses bullish, neutral or bearish, writes the
+reason traders will read, and chooses how long it holds (3 to 30 days, default 7).
+
+- Traders see the call with the desk's reason, in place of the automatic direction.
+- The call lapses by itself; the automatic reading then returns. A stale view never
+  outlives the news behind it.
+- Setting and clearing a call is written to the activity log.
+- PDF reports found in chats exported "Include media" (Agriworld's weekly reports, the
+  Gujarat sowing report) are read when the chat is uploaded and listed under the
+  commodity named in the file name, so the admin can read them while deciding. They
+  never move the outlook by themselves. Photos are not read: that needs an OCR or
+  vision service this app does not run.

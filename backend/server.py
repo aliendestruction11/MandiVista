@@ -25,6 +25,7 @@ from app.api import (  # noqa: E402
     admin_pricing,
     admin_ingest,
     admin_prices,
+    admin_outlook,
     alerts,
     auth,
     businesses,
@@ -51,6 +52,7 @@ from app.seed import run_seed  # noqa: E402
 from app.seed_directory import run_directory_seed  # noqa: E402
 from app.seed_admin import run_admin_seed  # noqa: E402
 from app.seed_encyclopedia import run_batch4_seed  # noqa: E402
+from app.seed_news import seed_real_news  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -103,6 +105,7 @@ async def lifespan(_app: FastAPI):
     await run_seed()
     await run_directory_seed()
     await run_batch4_seed()
+    await seed_real_news()
     await run_admin_seed()
     logger.info(
         "MandiVista API ready (sms=%s, ai=%s)", settings.SMS_PROVIDER, settings.AI_PROVIDER
@@ -163,6 +166,7 @@ api_router.include_router(admin_control.router)
 api_router.include_router(admin_pricing.router)
 api_router.include_router(admin_ingest.router)
 api_router.include_router(admin_prices.router)
+api_router.include_router(admin_outlook.router)
 api_router.include_router(media.router)
 api_router.include_router(integrations.router)
 api_router.include_router(payments.router)

@@ -1255,6 +1255,12 @@ def _validate_row(clean: dict, city_states: dict[str, str] | None = None) -> tup
             type_keys.append("warehouse")
         else:
             errors.append(f"Unknown business type '{tok}'")
+    # A firm abroad reaches an Indian trader as a buyer or a seller across the border, so
+    # one with neither tag (or no type at all) is listed as importer and exporter.
+    if not indian and not {"importer", "exporter"} & set(type_keys) and not any(
+        "business type" in e.lower() for e in errors
+    ):
+        type_keys += ["importer", "exporter"]
     if not type_keys and not any("business type" in e.lower() for e in errors):
         errors.append("At least one valid Business Type is required")
 

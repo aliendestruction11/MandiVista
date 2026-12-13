@@ -5,6 +5,7 @@ insufficient the payload says so instead of inventing a value (PRD §40, §78, �
 """
 
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -268,6 +269,37 @@ async def commodity_market(
 
 @router.get("/commodities/{commodity_id}/analysis")
 async def commodity_analysis(commodity_id: str, user: User = Depends(get_current_user)):
+    """The automatic analysis, with the desk's own call laid over it while one is in force."""
+    result = await _automatic_analysis(commodity_id, user)
+    override = await db_active_override(get_db(), commodity_id)
+    if override:
+        result["outlook"] = {
+            **result.get("outlook", {}),
+            "direction": override["direction"],
+            "manual": True,
+            "basis": override.get("note") or "Set by the MandiVista desk from market information.",
+            "as_of": override["set_at"].date().isoformat() if override.get("set_at") else None,
+            "automatic_direction": result.get("outlook", {}).get("direction"),
+        }
+        result["available"] = True
+    return result
+
+
+async def db_active_override(db, commodity_id: str):
+    """The desk's outlook for a commodity if one is set and has not run out."""
+    doc = await db.outlook_overrides.find_one({"commodity_id": str(commodity_id)})
+    if not doc:
+        return None
+    expires = doc.get("expires_at")
+    if expires:
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires < datetime.now(timezone.utc):
+            return None
+    return doc
+
+
+async def _automatic_analysis(commodity_id: str, user: User):
     """Factor-based analysis. Direction only — no fabricated target prices (PRD §37, §38)."""
     db = get_db()
     commodity = await db.commodities.find_one({"_id": to_object_id(commodity_id)})
