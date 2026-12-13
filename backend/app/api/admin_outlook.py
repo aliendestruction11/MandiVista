@@ -102,10 +102,28 @@ async def list_reports(
         if not commodity:
             raise HTTPException(status_code=404, detail="Commodity not found")
         query["commodity_slug"] = commodity.get("slug")
-    docs = await db.chat_reports.find(query).sort("posted_at", -1).to_list(limit)
+    docs = await db.chat_reports.find(query, {"image": 0}).sort("posted_at", -1).to_list(limit)
+    if commodity_id and len(docs) < limit:
+        # General reports (a daily trend picture, a sowing table) name no one commodity.
+        general = await db.chat_reports.find(
+            {"commodity_slug": None}, {"image": 0}
+        ).sort("posted_at", -1).to_list(limit - len(docs))
+        docs += general
     return {"items": [
-        {"id": str(d["_id"]), "group": d.get("group"), "file": d.get("file"),
-         "posted_at": d.get("posted_at"), "commodity_slug": d.get("commodity_slug"),
-         "text": d.get("text")}
+        {"id": str(d["_id"]), "kind": d.get("kind", "pdf"), "group": d.get("group"),
+         "file": d.get("file"), "posted_at": d.get("posted_at"),
+         "commodity_slug": d.get("commodity_slug"), "text": d.get("text")}
         for d in docs
     ]}
+
+
+@router.get("/reports/{report_id}/image")
+async def report_image(report_id: str, admin: User = Depends(require_admin)):
+    """The kept photo of a report, as a data URI (an admin screen cannot send a header with an <img>)."""
+    import base64
+
+    db = get_db()
+    doc = await db.chat_reports.find_one({"_id": to_object_id(report_id), "kind": "photo"}, {"image": 1})
+    if not doc or not doc.get("image"):
+        raise HTTPException(status_code=404, detail="No photo for this report")
+    return {"image": "data:image/jpeg;base64," + base64.b64encode(bytes(doc["image"])).decode()}

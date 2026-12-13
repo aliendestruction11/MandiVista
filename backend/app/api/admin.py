@@ -1261,6 +1261,10 @@ def _validate_row(clean: dict, city_states: dict[str, str] | None = None) -> tup
         "business type" in e.lower() for e in errors
     ):
         type_keys += ["importer", "exporter"]
+    # A directory row that gives no type at all is taken to be a trader, the commonest
+    # kind. A type that IS written but not recognised is still refused above.
+    if not type_tokens and not type_keys:
+        type_keys = ["trader"]
     if not type_keys and not any("business type" in e.lower() for e in errors):
         errors.append("At least one valid Business Type is required")
 

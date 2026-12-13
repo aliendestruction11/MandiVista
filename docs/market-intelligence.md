@@ -176,5 +176,6 @@ reason traders will read, and chooses how long it holds (3 to 30 days, default 7
 - PDF reports found in chats exported "Include media" (Agriworld's weekly reports, the
   Gujarat sowing report) are read when the chat is uploaded and listed under the
   commodity named in the file name, so the admin can read them while deciding. They
-  never move the outlook by themselves. Photos are not read: that needs an OCR or
-  vision service this app does not run.
+  never move the outlook by themselves. Photos from the last 90 days are kept
+  (shrunk to about 100 KB) with their caption and shown on the same screen for the
+  admin to read; the app does not read the words inside a picture itself.

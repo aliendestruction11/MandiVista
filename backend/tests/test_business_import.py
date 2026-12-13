@@ -171,7 +171,7 @@ def test_the_preview_counts_what_it_accepted_and_why_it_refused_the_rest(monkeyp
     content = _spreadsheetml([
         _row("Iota Traders"),
         _row("Kappa Agro", city="Neemuch", state=""),            # filled from the file? no other Neemuch row
-        _row("Lambda Dal", type_=""),                            # no trade stated: refused
+        _row("Lambda Dal", type_="Wizard"),                      # a trade nobody knows: refused (a blank one is a trader)
         _row("Iota Traders"),                                    # the same firm twice: duplicate
     ])
     body = _preview(db, monkeypatch, content)
@@ -181,7 +181,7 @@ def test_the_preview_counts_what_it_accepted_and_why_it_refused_the_rest(monkeyp
     assert body["summary"]["duplicates"] == 1
     assert body["summary"]["invalid"] == 2
     refused = [r for r in body["rows"] if r["status"] == "error"]
-    assert any("Business Type" in e for r in refused for e in r["errors"])
+    assert any("business type" in e.lower() for r in refused for e in r["errors"])
 
 
 def test_the_same_firm_written_two_ways_is_caught_as_one(monkeypatch):

@@ -106,3 +106,49 @@ def test_a_firm_abroad_with_no_trade_tag_is_listed_as_importer_and_exporter():
         {"Company": "Rajkot Traders", "Contacts (phone & name)": "9811122233", "City": "Rajkot",
          "State": "Gujarat", "Type": "Trader"}))
     assert india["business_types"] == ["trader"] and not errs
+
+
+def test_an_indian_row_with_no_type_is_a_trader_but_an_unknown_type_is_refused():
+    row = {"Company": "Rajkot Traders", "Contacts (phone & name)": "9811122233", "City": "Rajkot", "State": "Gujarat"}
+    blank, errs = admin_api._validate_row(admin_api._clean_row({**row, "Type": ""}))
+    assert blank["business_types"] == ["trader"] and not errs
+    _, errs = admin_api._validate_row(admin_api._clean_row({**row, "Type": "Wizard"}))
+    assert any("Unknown business type" in e for e in errs)
+
+
+def test_recent_chat_photos_are_kept_small_and_old_ones_are_not(monkeypatch):
+    from PIL import Image
+
+    def jpeg(size):
+        b = io.BytesIO()
+        Image.new("RGB", size, (30, 90, 160)).save(b, "JPEG")
+        return b.getvalue()
+
+    chat = (
+        "[24/04/26, 5:12:44 PM] Ag: *SPICES DAILY TREND REPORT* <attached: 00000011-PHOTO-a.jpg>\n"
+        "[20/12/26, 5:12:44 PM] Ag: *JEERA TREND* <attached: 00000012-PHOTO-b.jpg>\n"
+    )
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("_chat.txt", chat)
+        f.writestr("00000011-PHOTO-a.jpg", jpeg((3000, 3000)))
+        f.writestr("00000012-PHOTO-b.jpg", jpeg((800, 600)))
+    db = AsyncMongoMockClient()["t"]
+    monkeypatch.setattr(admin_ingest, "get_db", lambda: db)
+    monkeypatch.setattr(admin_api, "get_db", lambda: db)
+
+    class Up:
+        filename = "WhatsApp Chat - Test.zip"
+        async def read(self):
+            return z.getvalue()
+
+    async def go():
+        out = await admin_ingest.chat_import(
+            files=[Up()], group_name=None, default_market=None, dry_run=False,
+            replace_sample=False, full=False, admin=_admin())
+        assert out["photos"] == 1
+        kept = await db.chat_reports.find({"kind": "photo"}).to_list(10)
+        assert [k["file"] for k in kept] == ["00000012-PHOTO-b.jpg"]
+        assert kept[0]["commodity_slug"] == "jeera" and len(kept[0]["image"]) < 200_000
+
+    run(go())

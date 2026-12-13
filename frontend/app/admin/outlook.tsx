@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 
 import { api } from "@/src/api/client";
@@ -12,7 +12,7 @@ import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 type Dir = "bullish" | "neutral" | "bearish";
 type Call = { direction: Dir; note: string | null; expires_at: string | null; active: boolean };
 type Item = { id: string; name: string; call: Call | null };
-type Report = { id: string; group: string; file: string; posted_at: string | null; text: string };
+type Report = { id: string; kind: string; group: string; file: string; posted_at: string | null; text: string };
 
 const LABEL: Record<Dir, string> = { bullish: "Bullish", neutral: "Neutral", bearish: "Bearish" };
 const TONE: Record<Dir, string> = { bullish: colors.upInk, neutral: colors.goldInk, bearish: colors.downInk };
@@ -27,6 +27,7 @@ export default function AdminOutlook() {
   const [days, setDays] = useState(7);
   const [reports, setReports] = useState<Report[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  const [pics, setPics] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -40,10 +41,20 @@ export default function AdminOutlook() {
     setNote(current?.call?.active ? (current.call.note ?? "") : "");
     setOpen(null);
     if (!current) return setReports([]);
-    api<{ items: Report[] }>(`/admin/reports?commodity_id=${current.id}&limit=5`, { auth: true })
+    api<{ items: Report[] }>(`/admin/reports?commodity_id=${current.id}&limit=8`, { auth: true })
       .then((r) => setReports(r.items))
       .catch(() => setReports([]));
   }, [current?.id, current?.call?.active, current?.call?.direction]);
+
+  const toggle = (r: Report) => {
+    const next = open === r.id ? null : r.id;
+    setOpen(next);
+    if (next && r.kind === "photo" && !pics[r.id]) {
+      api<{ image: string }>(`/admin/reports/${r.id}/image`, { auth: true })
+        .then((x) => setPics((p) => ({ ...p, [r.id]: x.image })))
+        .catch(() => undefined);
+    }
+  };
 
   const save = async () => {
     if (!current || !dir) return;
@@ -125,19 +136,24 @@ export default function AdminOutlook() {
               After the days run out the automatic reading returns by itself, so an old view never outlives the news behind it.
             </Text>
 
-            <Text style={s.sub}>Reports from your groups about {current.name}</Text>
+            <Text style={s.sub}>Reports and photos from your groups about {current.name}</Text>
             {reports.length === 0 ? (
               <Text style={adminStyles.note}>
-                None yet. PDF reports are read when you upload a chat exported with media ("Include media").
+                None yet. PDF reports and recent photos are kept when you upload a chat exported with media ("Include media").
               </Text>
             ) : (
               reports.map((r) => (
-                <Pressable key={r.id} onPress={() => setOpen(open === r.id ? null : r.id)} style={s.report}>
+                <Pressable key={r.id} onPress={() => toggle(r)} style={s.report}>
                   <Text style={adminStyles.cellText}>
                     {r.posted_at?.slice(0, 10)} · {r.group}
                   </Text>
-                  <Text style={adminStyles.mutedText}>{r.file.replace(/^\d+-/, "")}</Text>
-                  {open === r.id ? <Text style={s.reportBody}>{r.text}</Text> : null}
+                  <Text style={adminStyles.mutedText}>
+                    {r.kind === "photo" ? `Photo · ${r.text || "no caption"}` : r.file.replace(/^\d+-/, "")}
+                  </Text>
+                  {open === r.id && r.kind === "photo" ? (
+                    pics[r.id] ? <Image source={{ uri: pics[r.id] }} style={s.pic} resizeMode="contain" /> : null
+                  ) : null}
+                  {open === r.id && r.kind !== "photo" ? <Text style={s.reportBody}>{r.text}</Text> : null}
                 </Pressable>
               ))
             )}
@@ -174,5 +190,6 @@ const s = StyleSheet.create({
   dayText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.text },
   sub: { fontFamily: fonts.bold, fontSize: 13, color: colors.text, marginTop: spacing.lg },
   report: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  pic: { width: "100%", height: 520, marginTop: spacing.sm },
   reportBody: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: spacing.sm },
 });

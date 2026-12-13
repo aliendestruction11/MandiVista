@@ -136,6 +136,36 @@ def _pdf_reports(name: str, data: bytes) -> dict[str, str]:
     return out
 
 
+_ATTACHED_PHOTO = re.compile(r"<attached:\s*([^>]+?\.(?:jpe?g|png))>", re.I)
+PHOTO_KEEP_DAYS = 90
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+
+def _zip_index(name: str, data: bytes):
+    """(open zip, base name -> member) so photos are read one at a time, not all at once."""
+    if not name.lower().endswith(".zip"):
+        return None, {}
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        return None, {}
+    return z, {i.filename.rsplit("/", 1)[-1]: i for i in z.infolist() if not i.is_dir()}
+
+
+def _small_jpeg(raw: bytes) -> bytes | None:
+    """A photo shrunk to something a phone-sized screen can show (about 100 KB)."""
+    try:
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(raw))
+        img.thumbnail((1100, 3000))
+        out = io.BytesIO()
+        img.convert("RGB").save(out, "JPEG", quality=62, optimize=True)
+        return out.getvalue()
+    except Exception:
+        return None
+
+
 def _group_name(filename: str, fallback: str = "") -> str:
     base = filename.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     if base.startswith("_chat") and fallback:
@@ -193,6 +223,7 @@ async def chat_import(
         except ValueError as error:
             raise HTTPException(status_code=413, detail=f"{upload.filename}: {error}")
         pdfs = _pdf_reports(upload.filename or "", data)
+        zf, members = _zip_index(upload.filename or "", data)
         for fname, text in texts:
             summary["files"] += 1
             gname = (group_name if group_name and len(files) == 1 and len(texts) == 1 else None) or _group_name(fname, upload.filename or "")
@@ -238,6 +269,33 @@ async def chat_import(
                             upsert=True,
                         )
                         summary["reports"] = summary.get("reports", 0) + 1
+            if zf and members and not dry_run:
+                # Photos are kept for the recent weeks only: a trend picture from last
+                # April does not help the call on today's price, and they add up.
+                recent = newest - timedelta(days=PHOTO_KEEP_DAYS)
+                for m in messages:
+                    if m.ts < recent:
+                        continue
+                    for attached in _ATTACHED_PHOTO.findall(m.text):
+                        info = members.get(attached.strip())
+                        if not info or info.file_size > MAX_PHOTO_BYTES:
+                            continue
+                        raw = zf.read(info)
+                        key = hashlib.sha1(f"{gname}|{attached}|{len(raw)}".encode()).hexdigest()
+                        if await db.chat_reports.find_one({"key": key}, {"_id": 1}):
+                            continue
+                        small = _small_jpeg(raw)
+                        if not small:
+                            continue
+                        caption = _ATTACHED_PHOTO.sub("", m.text).strip()[:300]
+                        await db.chat_reports.insert_one({
+                            "key": key, "kind": "photo", "group": gname, "file": attached.strip(),
+                            "posted_at": m.ts, "caption": caption,
+                            "commodity_slug": find_commodity(re.sub(r"(?i)coriender", "coriander", caption)),
+                            "image": small, "text": caption, "created_at": datetime.now(timezone.utc),
+                        })
+                        summary["photos"] = summary.get("photos", 0) + 1
+                await db.chat_reports.delete_many({"kind": "photo", "posted_at": {"$lt": recent}})
             for m in messages:
                 summary["messages"] += 1
                 for fq in parse_ncdex_message(m.text, m.ts.date()):
