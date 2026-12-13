@@ -39,6 +39,7 @@ async def observations(
                 "arrivals_unit": 1,
                 "market_name": 1,
                 "state": 1,
+                "grade": 1,
             },
         )
         .sort("observed_on", -1)

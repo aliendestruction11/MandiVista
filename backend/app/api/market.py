@@ -4,12 +4,14 @@ Every number is derived from stored `market_observations`. Where evidence is
 insufficient the payload says so instead of inventing a value (PRD §40, §78, §92).
 """
 
+import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_current_user, to_object_id
 from app.core.db import get_db
+from app.data.commodity_guide import VARIETIES
 from app.models.entities import User
 from app.services.ai import get_ai_provider
 from app.services.sea import export_prices_for, futures_for
@@ -177,6 +179,29 @@ async def commodity_market(
                            "max_price": v["max_price"], "change_pct": chg})
         if len(grades) >= 2 and variant_day == m.get("observed_on"):
             m["grades"] = sorted(grades, key=lambda g: -g["price"])
+
+    # Rate lists that name their grades ("Eagle", "Scooter", "Badami" for dhaniya) are not
+    # Khoj lists, so they have no variant rows. Their grade labels are too noisy to show
+    # as they stand ("HIGH", "LOW", "भाव", a futures month), so only a label that is one of
+    # this commodity's own varieties — the ones the admin curates — becomes a grade price.
+    names = [g["grade_name"] for g in await db.commodity_grades.find(
+        {"commodity_id": commodity_id}).to_list(100)] or [v[0] for v in VARIETIES.get(commodity.get("slug", ""), [])]
+    lowered = {n.lower(): n for n in names}
+    for m in mandis:
+        if m.get("grades") or not lowered:
+            continue
+        day = [d for d in by_market[m["market_name"]] if d.get("observed_on") == m.get("observed_on")]
+        found: dict[str, dict] = {}
+        for d in day:
+            label = (d.get("grade") or "").lower().strip()
+            hit = lowered.get(label) or next((n for k, n in lowered.items() if k and re.search(rf"\b{re.escape(k)}\b", label)), None)
+            if hit and hit not in found and d.get("modal_price"):
+                found[hit] = d
+        if len(found) >= 2:
+            m["grades"] = sorted(
+                [{"grade": n, "price": d["modal_price"], "min_price": d.get("min_price"),
+                  "max_price": d.get("max_price"), "change_pct": None} for n, d in found.items()],
+                key=lambda g: -g["price"])
 
     # Stats describe the SELECTED period, which is what the screen labels them with.
     period_prices = [d["modal_price"] for d in docs if d.get("modal_price") is not None]

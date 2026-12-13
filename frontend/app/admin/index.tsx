@@ -25,6 +25,7 @@ export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [details, setDetails] = useState(false);
   const [ov, setOv] = useState<any>(null);
   // Invented data left from development (super admins only; others get a 403 and see nothing).
   const [demo, setDemo] = useState<DemoCounts | null>(null);
@@ -77,7 +78,7 @@ export default function AdminDashboard() {
         method: "POST",
         auth: true,
       });
-      toast.show(`Parsed ${result.parsed}, failed ${result.failed}`, "success");
+      toast.show(result.parsed ? `${result.parsed} new prices checked` : "Nothing new to check", "success");
       load();
     } catch {
       toast.show("Pipeline run failed", "error");
@@ -91,9 +92,9 @@ export default function AdminDashboard() {
   return (
     <AdminShell
       testID="admin-dashboard"
-      title="Dashboard"
-      subtitle="Import → Auto-review → Publish"
-      actions={<AppButton testID="admin-run-now" label="Auto-review now" leadingIcon="check-square" loading={running} onPress={runNow} />}
+      title="Home"
+      subtitle="What needs you today"
+      actions={<AppButton testID="admin-run-now" label="Check new prices" leadingIcon="check-square" loading={running} onPress={runNow} />}
     >
       {loading || !data ? (
         <ActivityIndicator color={colors.brand} />
@@ -121,7 +122,7 @@ export default function AdminDashboard() {
           {ov ? (
             <Panel testID="admin-attention" title="Needs your attention">
               {[
-                ["Prices to review", ov.queues.pending_prices, "/admin/ingestion", "clock"],
+                ["Prices that look odd — take a look", ov.queues.pending_prices, "/admin/ingestion", "clock"],
                 ["Verifications waiting", ov.queues.verifications, "/admin/verifications", "shield"],
                 ["Open trade requests", ov.queues.requests, "/admin/requests", "inbox"],
               ].filter((row: any) => row[1] > 0).map(([label, n, href, icon]: any) => (
@@ -140,15 +141,21 @@ export default function AdminDashboard() {
             </Panel>
           ) : null}
 
+          <Pressable testID="admin-details-toggle" onPress={() => setDetails((v) => !v)} style={styles.attn}>
+            <Feather name="activity" size={16} color={colors.brand} />
+            <Text style={[adminStyles.cellText, { flex: 1 }]}>{details ? "Hide" : "Show"} how the price feed is doing</Text>
+            <Feather name={details ? "chevron-up" : "chevron-down"} size={16} color={colors.textMuted} />
+          </Pressable>
+          {details ? (<>
           <View style={adminStyles.grid}>
-            <StatCard testID="stat-messages" label="Messages Today" value={stats.messages_today} icon="message-circle" hint="Received from groups" />
-            <StatCard testID="stat-parsed" label="Parsed Successfully" value={stats.parsed_today} icon="check-circle" hint={stats.success_rate !== null ? `${stats.success_rate}% success rate` : "No messages yet"} />
-            <StatCard testID="stat-pending" label="Pending Review" value={stats.pending_review} icon="clock" tone="gold" hint="Needs attention" />
-            <StatCard testID="stat-approved" label="Approved Today" value={stats.approved_today} icon="check" hint="Published to market" />
+            <StatCard testID="stat-messages" label="Messages today" value={stats.messages_today} icon="message-circle" hint="Received from groups" />
+            <StatCard testID="stat-parsed" label="Understood" value={stats.parsed_today} icon="check-circle" hint={stats.success_rate !== null ? `${stats.success_rate}% success rate` : "No messages yet"} />
+            <StatCard testID="stat-pending" label="To check" value={stats.pending_review} icon="clock" tone="gold" hint="Needs attention" />
+            <StatCard testID="stat-approved" label="Published today" value={stats.approved_today} icon="check" hint="Published to market" />
             <StatCard testID="stat-rejected" label="Rejected today" value={stats.rejected_today} icon="x-circle" tone="error" hint="Price looked wrong" />
           </View>
 
-          <Panel testID="admin-groups-panel" title="Price Sources">
+          <Panel testID="admin-groups-panel" title="Where prices come from">
             {data.groups.length === 0 ? (
               <Text style={adminStyles.note}>No groups yet. Import a WhatsApp chat export to add one.</Text>
             ) : null}
@@ -172,7 +179,7 @@ export default function AdminDashboard() {
             </Text>
           </Panel>
 
-          <Panel testID="admin-activity-panel" title="Recent Activity">
+          <Panel testID="admin-activity-panel" title="Recent changes">
             {data.activity.length === 0 ? (
               <Text style={adminStyles.note}>No admin activity recorded yet.</Text>
             ) : (
@@ -189,6 +196,7 @@ export default function AdminDashboard() {
               ))
             )}
           </Panel>
+          </>) : null}
         </>
       )}
       <ConfirmSheet

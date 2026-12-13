@@ -193,8 +193,8 @@ export default function AdminIngestion() {
   return (
     <AdminShell
       testID="admin-ingestion"
-      title="WhatsApp Ingestion & Review"
-      subtitle="Nothing reaches traders until an admin approves it"
+      title="Prices to check"
+      subtitle="Good prices go live by themselves. Only odd ones wait here for you."
       actions={
         <AppButton
           testID="ingestion-approve-selected"
@@ -208,7 +208,7 @@ export default function AdminIngestion() {
         <ActivityIndicator color={colors.brand} />
       ) : (
         <>
-          <Panel testID="ingestion-add-panel" title="Add a message">
+          <Panel testID="ingestion-add-panel" title="Paste a message">
             <Text style={adminStyles.note}>
               The webhook is live and will start receiving messages the moment the WhatsApp Business
               account is connected. Until then, paste mandi messages here — they run through exactly the
@@ -239,7 +239,7 @@ export default function AdminIngestion() {
           </Panel>
 
           {isSuperAdmin ? (
-          <Panel testID="ingestion-pull-panel" title="Pull back published prices">
+          <Panel testID="ingestion-pull-panel" title="Take published prices back">
             <Text style={adminStyles.note}>
               Sets matching published rows back to rejected, so they leave the app at once. Give at
               least one filter. Super admins only, and every pull-back is written to the audit log.
@@ -405,7 +405,7 @@ export default function AdminIngestion() {
               </View>
             </Panel>
 
-            <Panel testID="ingestion-details-panel" title="Parsing Details" flex={wide ? 1 : undefined}>
+            <Panel testID="ingestion-details-panel" title="What the message said" flex={wide ? 1 : undefined}>
               {!selected ? (
                 <Text style={adminStyles.note}>Select a record to see how it was parsed.</Text>
               ) : (

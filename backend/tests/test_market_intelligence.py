@@ -296,3 +296,29 @@ def test_skipping_commentary_does_not_lose_the_quotes_under_it():
     assert [r.modal_price for r in recs] == [6550.0, 7475.0]
     assert {r.commodity_slug for r in recs} == {"coriander-seed"}
     assert all("गिरावट" not in r.source_text for r in recs)
+
+
+def test_named_grades_from_a_rate_list_become_grade_prices_and_noise_does_not():
+    """Dhaniya rate lists name their grades (Eagle, Scooter, Badami) but are not Khoj lists.
+    Their labels also include 'HIGH', 'LOW' and 'भाव', which are not grades."""
+    db = AsyncMongoMockClient()["intel_grades"]
+    cid = _commodity_with_history(db, [7000.0] * 3)
+    run(db.commodities.update_one({"slug": "dhaniya"}, {"$set": {"slug": "coriander-seed"}}))
+    for name in ("Eagle", "Scooter", "Badami"):
+        run(db.commodity_grades.insert_one({"commodity_id": cid, "grade_name": name}))
+    day = date(2026, 12, 7).isoformat()
+    for label, price in [("Eagle", 7400.0), ("Scooter", 8200.0), ("HIGH", 9000.0), ("भाव", 5.0)]:
+        run(db.market_observations.insert_one(
+            {"commodity_id": cid, "market_name": "Rajkot", "state": "Gujarat", "observed_on": day,
+             "price": price, "modal_price": price, "min_price": price - 50, "max_price": price + 50,
+             "grade": label, "validation_status": "auto_validated"}))
+    monkey = __import__("pytest").MonkeyPatch()
+    try:
+        monkey.setattr(market, "get_db", lambda: db)
+        import app.services.market as ms
+        monkey.setattr(ms, "get_db", lambda: db, raising=False)
+        out = run(market.commodity_market(cid, period="1M", user=User(id="u1", mobile="9999999999", role="user")))
+    finally:
+        monkey.undo()
+    grades = out["mandis"][0].get("grades") or []
+    assert [g["grade"] for g in grades] == ["Scooter", "Eagle"]

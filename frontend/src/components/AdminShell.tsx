@@ -12,29 +12,30 @@ import { colors, fonts, radius, shadow, spacing } from "@/src/theme/tokens";
 type NavItem = { key: string; label: string; short: string; icon: keyof typeof Feather.glyphMap; href: string };
 
 const NAV: NavItem[] = [
-  { key: "index", label: "Dashboard", short: "Home", icon: "grid", href: "/admin" },
-  { key: "requests", label: "Trade Requests", short: "Requests", icon: "inbox", href: "/admin/requests" },
-  { key: "verifications", label: "Traders & Verification", short: "Verify", icon: "shield", href: "/admin/verifications" },
-  { key: "users", label: "Users & Plans", short: "Users", icon: "users", href: "/admin/users" },
-  { key: "news", label: "Market News", short: "News", icon: "file-text", href: "/admin/news" },
+  { key: "index", label: "Home", short: "Home", icon: "grid", href: "/admin" },
+  { key: "requests", label: "Requests", short: "Requests", icon: "inbox", href: "/admin/requests" },
+  { key: "verifications", label: "Verify traders", short: "Verify", icon: "shield", href: "/admin/verifications" },
+  { key: "users", label: "Users", short: "Users", icon: "users", href: "/admin/users" },
+  { key: "news", label: "News", short: "News", icon: "file-text", href: "/admin/news" },
   { key: "announcements", label: "Announcements", short: "Announce", icon: "bell", href: "/admin/announcements" },
-  { key: "businesses", label: "Businesses / Traders", short: "Businesses", icon: "briefcase", href: "/admin/businesses" },
-  { key: "ingestion", label: "Price Review Queue", short: "Prices", icon: "check-square", href: "/admin/ingestion" },
-  { key: "prices", label: "Fix or Add a Price", short: "Fix price", icon: "edit-3", href: "/admin/prices" },
-  { key: "chat-import", label: "Import WhatsApp Chats", short: "Import", icon: "upload", href: "/admin/chat-import" },
-  { key: "insights", label: "Forecast & Compare", short: "Insights", icon: "trending-up", href: "/admin/insights" },
-  { key: "sources", label: "WhatsApp Connection", short: "Sources", icon: "link", href: "/admin/sources" },
+  { key: "businesses", label: "Businesses", short: "Businesses", icon: "briefcase", href: "/admin/businesses" },
+  { key: "ingestion", label: "Prices to check", short: "Prices", icon: "check-square", href: "/admin/ingestion" },
+  { key: "prices", label: "Add or fix a price", short: "Fix price", icon: "edit-3", href: "/admin/prices" },
+  { key: "chat-import", label: "Upload chats", short: "Import", icon: "upload", href: "/admin/chat-import" },
+  { key: "insights", label: "Price trends", short: "Insights", icon: "trending-up", href: "/admin/insights" },
+  { key: "sources", label: "Price groups", short: "Sources", icon: "link", href: "/admin/sources" },
   { key: "reports", label: "Weekly Report", short: "Report", icon: "bar-chart-2", href: "/admin/reports" },
-  { key: "commodities", label: "Commodity Photos", short: "Photos", icon: "image", href: "/admin/commodities" },
-  { key: "varieties", label: "Variety Photos", short: "Varieties", icon: "camera", href: "/admin/varieties" },
+  { key: "commodities", label: "Commodity photos", short: "Photos", icon: "image", href: "/admin/commodities" },
+  { key: "varieties", label: "Varieties & grades", short: "Varieties", icon: "camera", href: "/admin/varieties" },
   { key: "pricing", label: "Plans & Pricing", short: "Pricing", icon: "tag", href: "/admin/pricing" },
   { key: "subscriptions", label: "Subscriptions", short: "Plans", icon: "credit-card", href: "/admin/subscriptions" },
   { key: "integrations", label: "Integrations", short: "Integrations", icon: "sliders", href: "/admin/integrations" },
-  { key: "logs", label: "Logs & Activity", short: "Logs", icon: "list", href: "/admin/logs" },
+  { key: "logs", label: "Activity log", short: "Logs", icon: "list", href: "/admin/logs" },
 ];
 
 /** The four things an owner opens daily; everything else lives behind "More". */
-const PRIMARY = ["index", "ingestion", "chat-import", "users"];
+const DAILY = ["index", "ingestion", "prices", "news", "businesses", "requests", "users"];
+const PRIMARY = ["index", "ingestion", "news", "users"];
 
 /** Chrome for the admin dashboard: sidebar on desktop, top nav on phones. */
 export function AdminShell({
@@ -56,6 +57,7 @@ export function AdminShell({
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
+  const [sideMore, setSideMore] = useState(false);
   const [admin, setAdmin] = useState<any>(null);
   const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
   const [more, setMore] = useState(false);
@@ -111,7 +113,7 @@ export function AdminShell({
 
   const sidebarNav = (
     <View style={styles.sidebarNav}>
-      {NAV.map((item) => {
+      {NAV.filter((n) => DAILY.includes(n.key) || sideMore || n.key === active).map((item) => {
         const isActive = item.key === active;
         return (
           <Pressable
@@ -127,6 +129,10 @@ export function AdminShell({
           </Pressable>
         );
       })}
+      <Pressable testID="admin-nav-toggle" onPress={() => setSideMore((v) => !v)} style={styles.navItem}>
+        <Feather name={sideMore ? "chevron-up" : "more-horizontal"} size={16} color="#CBD5E1" />
+        <Text style={styles.navLabel}>{sideMore ? "Fewer" : "Setup & tools"}</Text>
+      </Pressable>
     </View>
   );
 
@@ -197,7 +203,7 @@ export function AdminShell({
         {!wide && more ? (
           <Pressable style={styles.sheetScrim} onPress={() => setMore(false)} testID="admin-more-scrim">
             <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 72 }]} onPress={() => {}}>
-              <Text style={styles.sheetTitle}>Everything</Text>
+              <Text style={styles.sheetTitle}>More</Text>
               <View style={styles.sheetGrid}>
                 {NAV.filter((n) => !PRIMARY.includes(n.key)).map((item) => {
                   const on = item.key === active;
