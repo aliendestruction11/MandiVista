@@ -183,3 +183,38 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------------------------------------------------------------- the web app itself
+# The Expo web build lives in backend/web (rebuilt with the live address baked in; see
+# docs/web-build.md). It is served at "/" so the one live address is both the API and the
+# app. API routes are registered first, so nothing under /api is ever shadowed.
+from pathlib import Path  # noqa: E402
+
+from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+_WEB = Path(__file__).parent / "web"
+
+
+class _SinglePageApp(StaticFiles):
+    """Static files, and the app's own index.html for a screen path like /login."""
+
+    async def get_response(self, path, scope):
+        try:
+            response = await super().get_response(path, scope)
+        except Exception:
+            response = None
+        if response is not None and response.status_code != 404:
+            return response
+        if path.startswith("api/"):
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=404, detail="Not Found")
+        if path.startswith(("_expo/", "assets/")) or "." in path.rsplit("/", 1)[-1]:
+            return response if response is not None else FileResponse(_WEB / "index.html", status_code=404)
+        return FileResponse(_WEB / "index.html")
+
+
+if (_WEB / "index.html").is_file():
+    app.mount("/", _SinglePageApp(directory=str(_WEB), html=True), name="web")
