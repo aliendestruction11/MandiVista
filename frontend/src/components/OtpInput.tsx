@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 
@@ -23,6 +23,12 @@ export function OtpInput({
   const styles = useScaledStyles(baseStyles);
   const inputRef = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
+  // autoFocus is lost on some devices while the screen is still sliding in, so focus
+  // again once it has settled: the keyboard is up and the first box is live.
+  useEffect(() => {
+    const timer = setTimeout(() => inputRef.current?.focus(), 450);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, LENGTH);

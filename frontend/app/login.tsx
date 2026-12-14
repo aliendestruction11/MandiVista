@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -30,6 +30,13 @@ function LoginForm() {
   const toast = useToast();
 
   const [mobile, setMobile] = useState("");
+  const phoneRef = useRef<TextInput>(null);
+  // Ready to type the moment the screen settles: autoFocus can be lost while the
+  // screen is still sliding in, so focus again once the entrance animation is done.
+  useEffect(() => {
+    const timer = setTimeout(() => phoneRef.current?.focus(), 450);
+    return () => clearTimeout(timer);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -85,6 +92,8 @@ function LoginForm() {
           <View style={styles.phoneDivider} />
           <TextInput
             testID="mobile-number-input"
+            ref={phoneRef}
+            autoFocus
             value={mobile}
             onChangeText={(text) => {
               setMobile(text.replace(/\D/g, "").slice(0, 10));
@@ -170,7 +179,7 @@ const baseStyles = StyleSheet.create({
   flag: { fontSize: 15.5, lineHeight: 21 },
   dialCode: { fontFamily: fonts.bold, fontSize: 13.5, lineHeight: 18, color: colors.text },
   phoneDivider: { width: 1, height: 20, backgroundColor: colors.border, marginHorizontal: spacing.md },
-  phoneInput: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text, padding: 0 },
+  phoneInput: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 18, color: colors.text, padding: 0, outlineStyle: "none" as any },
   errorText: {
     fontFamily: fonts.medium,
     fontSize: 11.5,
