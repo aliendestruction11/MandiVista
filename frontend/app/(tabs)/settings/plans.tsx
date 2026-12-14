@@ -40,7 +40,7 @@ export default function PlansScreen() {
     setWorking(true);
     try {
       await api("/plans/trial", { method: "POST", auth: true });
-      toast.show(`Your ${data?.trial_days ?? 7}-day Pro trial has started`, "success");
+      toast.show("Your Pro trial has started", "success");
       load();
     } catch (error: any) {
       toast.show(error?.message ?? t("common.error"), "error");
