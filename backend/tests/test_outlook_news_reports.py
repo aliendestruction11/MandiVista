@@ -152,3 +152,20 @@ def test_recent_chat_photos_are_kept_small_and_old_ones_are_not(monkeypatch):
         assert kept[0]["commodity_slug"] == "jeera" and len(kept[0]["image"]) < 200_000
 
     run(go())
+
+
+def test_with_no_trial_days_no_trial_is_offered_or_started(monkeypatch):
+    from app.services import entitlements, pricing
+    from app.models.entities import Subscription
+
+    db = AsyncMongoMockClient()["t"]
+    monkeypatch.setattr(pricing.settings, "PRO_TRIAL_DAYS", 0)
+
+    async def go():
+        sub = Subscription(user_id="u1")
+        sub.id = str((await db.subscriptions.insert_one(sub.to_mongo())).inserted_id)
+        started, message = await entitlements.start_pro_trial(db, sub)
+        assert started is False and "no free trial" in message.lower()
+        assert (await pricing.get_pricing(db))["trial_days"] == 0
+
+    run(go())

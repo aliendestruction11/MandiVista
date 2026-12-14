@@ -61,7 +61,7 @@ Short daily notes on what moved and why, written for people who trade, not for r
 FREE AND PRO
 
 Free forever: your business profile, the directory, commodity prices, and the guide.
-Pro, ₹59 a month or ₹599 a year: full contact details for every business, the names behind your mutual contacts, price forecasts, full market reports, AI market intelligence and better visibility for your own listing. A free trial is available.
+Pro, ₹59 a month or ₹599 a year: full contact details for every business, the names behind your mutual contacts, price forecasts, full market reports, AI market intelligence and better visibility for your own listing.
 
 HONEST ABOUT THE DATA
 

@@ -112,7 +112,10 @@ async def start_pro_trial(db: AsyncIOMotorDatabase, sub: Subscription) -> tuple[
     now = _now()
     from app.services.pricing import get_pricing
 
-    expiry = now + timedelta(days=(await get_pricing(db))["trial_days"])
+    trial_days = (await get_pricing(db))["trial_days"]
+    if trial_days <= 0:
+        return False, "There is no free trial right now"
+    expiry = now + timedelta(days=trial_days)
     await db.subscriptions.update_one(
         {"_id": _oid(sub.id)},
         {

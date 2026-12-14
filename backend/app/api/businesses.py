@@ -202,7 +202,9 @@ async def contact_business(
             raise HTTPException(
                 status_code=402,
                 detail=(
-                    f"You have used all {limit} free business contacts for today. "
+                    "Contacting businesses is a Pro feature. Upgrade to Pro to call or message them."
+                    if limit == 0
+                    else f"You have used all {limit} free business contacts for today. "
                     "Upgrade to Pro for unlimited contacts."
                 ),
             )

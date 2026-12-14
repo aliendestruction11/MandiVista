@@ -84,7 +84,7 @@ async def list_plans(user: User = Depends(get_current_user)):
         "expiry_date": sub.expiry_date,
         "auto_renew": sub.auto_renew,
         "plans": catalogue,
-        "trial_available": sub.trial_status == "eligible",
+        "trial_available": sub.trial_status == "eligible" and pricing["trial_days"] > 0,
         "payments_enabled": payments_enabled,
         "payments_note": (
             "Pay securely through Razorpay. Your plan starts the moment Razorpay confirms the payment."
