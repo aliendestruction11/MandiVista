@@ -299,7 +299,8 @@ class TestBusinessProfile:
 
         # Deep-scan entire JSON for any 10-digit number
         import json as _json
-        blob = _json.dumps(j)
+        # Record ids are 24 hex characters and can contain ten digits by chance; they are not numbers.
+        blob = re.sub(r"[0-9a-f]{24}", "", _json.dumps(j))
         assert not re.search(r"(?<!\d)\d{10}(?!\d)", blob), (
             "10-digit sequence found in business profile response body"
         )
