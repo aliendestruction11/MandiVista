@@ -68,6 +68,23 @@ async function connect(module: IapModule): Promise<void> {
   connected = true;
 }
 
+/** Google's recurrence mode for the phase that goes on charging, rather than a trial. */
+const INFINITE_RECURRING = 1;
+
+/**
+ * The amount Google charges each period, as Google formats it, e.g. "₹59.00".
+ *
+ * This comes from the offer's own pricing phase rather than the offer's summary
+ * line, because the summary may already read "₹59.00/month" and the screen adds
+ * the period itself. Taking the phase's amount keeps that from being said twice.
+ */
+function recurringPrice(offer: any): string {
+  const phases = (offer?.pricingPhasesAndroid?.pricingPhaseList ?? []) as any[];
+  if (phases.length === 0) return "";
+  const ongoing = phases.find((phase) => phase?.recurrenceMode === INFINITE_RECURRING);
+  return (ongoing ?? phases[phases.length - 1])?.formattedPrice ?? "";
+}
+
 /**
  * What Google says these subscriptions cost, in the trader's own currency.
  *
@@ -89,7 +106,7 @@ export async function fetchPlayOffers(skus: string[]): Promise<PlayOffer[]> {
     );
     return {
       sku: product?.id ?? "",
-      displayPrice: best?.displayPrice ?? product?.displayPrice ?? "",
+      displayPrice: recurringPrice(best) || best?.displayPrice || product?.displayPrice || "",
       offerToken: best?.offerTokenAndroid ?? null,
     };
   });
@@ -130,7 +147,9 @@ export async function buyPlaySubscription(args: {
 
     const bought = module.purchaseUpdatedListener((purchase: any) => {
       const token = purchase?.purchaseToken;
-      if (!token) return;
+      // Google may report a purchase of something else that was already in the
+      // queue; only the one being bought here settles this call.
+      if (!token || (purchase?.productId && purchase.productId !== args.sku)) return;
       done(() => resolve({ purchaseToken: token, productId: purchase?.productId ?? args.sku, raw: purchase }));
     });
 
@@ -182,7 +201,16 @@ export async function finishPlayPurchase(purchase: PlayPurchase): Promise<void> 
   }
 }
 
-/** Any Pro subscription Google already holds for this device, for restoring a plan. */
+/**
+ * Every purchase Google still holds for this account: active subscriptions and
+ * transactions that have not finished.
+ *
+ * This is what catches a payment the app never saw through. A UPI payment is
+ * often reported as pending first and completes minutes later, and the app may
+ * have been closed by then — and an unacknowledged purchase is refunded by Google
+ * after three days. Asking Google on every visit to the Plans screen is what
+ * makes sure such a payment is still honoured.
+ */
 export async function existingPlayPurchases(): Promise<PlayPurchase[]> {
   const module = iap();
   if (!module) return [];

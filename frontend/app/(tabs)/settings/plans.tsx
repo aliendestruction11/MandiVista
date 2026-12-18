@@ -70,9 +70,12 @@ export default function PlansScreen() {
       .catch(() => {
         // Google Play unreachable; our own prices stay on screen.
       });
+    // A payment that finished while the app was closed is honoured here.
+    syncPlayPurchases(true);
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playReady, data?.play?.product_monthly, data?.play?.product_yearly]);
 
   const startTrial = async () => {
@@ -140,30 +143,48 @@ export default function PlansScreen() {
     }
   };
 
-  /** Give back a plan Google already holds, after a reinstall or a new phone. */
-  const restoreFromPlay = async () => {
-    setWorking(true);
+  /**
+   * Hand Google's outstanding purchases to the server.
+   *
+   * Two things need this. A trader who reinstalls or changes phone taps Restore.
+   * And a payment the app never saw finish — a UPI payment is usually pending for
+   * a few minutes, by which time the app may be closed — is picked up quietly the
+   * next time this screen is opened. Without that, the purchase goes
+   * unacknowledged and Google refunds it after three days.
+   */
+  const syncPlayPurchases = async (quiet: boolean) => {
+    if (!quiet) setWorking(true);
     try {
       const held = await existingPlayPurchases();
       const ours = held.filter((p) => p.productId === skuFor("monthly") || p.productId === skuFor("yearly"));
       if (ours.length === 0) {
-        toast.show("Google Play has no MandiVista subscription on this account.", "info");
+        if (!quiet) toast.show("Google Play has no MandiVista subscription on this account.", "info");
         return;
       }
+      let honoured = 0;
       for (const purchase of ours) {
-        await api("/payments/google/verify", {
-          method: "POST",
-          auth: true,
-          body: { purchase_token: purchase.purchaseToken, product_id: purchase.productId },
-        });
-        await finishPlayPurchase(purchase);
+        try {
+          await api("/payments/google/verify", {
+            method: "POST",
+            auth: true,
+            body: { purchase_token: purchase.purchaseToken, product_id: purchase.productId },
+          });
+          await finishPlayPurchase(purchase);
+          honoured += 1;
+        } catch (error: any) {
+          // A payment Google has not finished taking yet is normal here, and will
+          // be picked up on a later visit. Anything else is worth saying once.
+          if (!quiet) toast.show(error?.message ?? t("common.error"), "error");
+        }
       }
-      toast.show("Pro restored", "success");
-      load();
+      if (honoured > 0) {
+        if (!quiet) toast.show("Pro restored", "success");
+        load();
+      }
     } catch (error: any) {
-      toast.show(error?.message ?? t("common.error"), "error");
+      if (!quiet) toast.show(error?.message ?? t("common.error"), "error");
     } finally {
-      setWorking(false);
+      if (!quiet) setWorking(false);
     }
   };
 
@@ -352,7 +373,7 @@ export default function PlansScreen() {
               label="Restore a purchase"
               variant="outline"
               loading={working}
-              onPress={restoreFromPlay}
+              onPress={() => syncPlayPurchases(false)}
             />
           ) : null}
 

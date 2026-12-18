@@ -16,6 +16,7 @@ client, so that nothing in the request path waits on a synchronous socket.
 import json
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
@@ -27,12 +28,20 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 API_ROOT = "https://androidpublisher.googleapis.com/androidpublisher/v3"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 
-#: Google's states for a subscription. Only these two mean "let them in":
-#: a paid, running subscription, and one whose payment failed but which Google
-#: is still retrying — cutting a trader off mid-grace would be wrong.
+#: Google's states in which a trader still has what they paid for:
+#: a running subscription; one whose payment failed but which Google is still
+#: retrying; and one whose auto-renewal has been switched off but whose paid
+#: period has not run out yet. Google is explicit that the last of these keeps
+#: its access — "the user retains access to the content until the end of the
+#: current billing cycle" — and warns against taking it away early.
+#:
+#: Each of these is only good while `expiryTime` is still ahead. That matters:
+#: cancelling during an account hold leaves the state CANCELED with an expiry
+#: already in the past, and that trader is not entitled to anything.
 ENTITLING_STATES = {
     "SUBSCRIPTION_STATE_ACTIVE",
     "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+    "SUBSCRIPTION_STATE_CANCELED",
 }
 
 #: Access tokens live an hour; keep each one until a minute before it lapses.
@@ -41,6 +50,17 @@ _token_cache: dict[str, tuple[str, float]] = {}
 
 class PlayError(Exception):
     """Something was wrong with the credentials, the token, or Google's answer."""
+
+
+def parse_expiry(value: str) -> Optional[datetime]:
+    """Google's RFC3339 timestamp, tolerant of the trailing Z and fractional seconds."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def parse_service_account(raw: str) -> dict[str, Any]:
@@ -170,11 +190,15 @@ def read_state(purchase: dict[str, Any]) -> dict[str, Any]:
     """
     line_items = purchase.get("lineItems") or []
     first = line_items[0] if line_items else {}
+    state = purchase.get("subscriptionState") or ""
+    expiry_at = parse_expiry(first.get("expiryTime") or "")
     return {
-        "state": purchase.get("subscriptionState") or "",
-        "entitled": (purchase.get("subscriptionState") or "") in ENTITLING_STATES,
+        "state": state,
+        # Both halves matter: the right state, and a paid period that has not run out.
+        "entitled": state in ENTITLING_STATES and bool(expiry_at) and expiry_at > datetime.now(timezone.utc),
         "product_id": first.get("productId") or "",
         "expiry": first.get("expiryTime") or "",
+        "expiry_at": expiry_at,
         "auto_renewing": bool((first.get("autoRenewingPlan") or {}).get("autoRenewEnabled")),
         "acknowledged": purchase.get("acknowledgementState") == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
         "test_purchase": "testPurchase" in purchase,

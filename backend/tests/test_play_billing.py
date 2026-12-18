@@ -12,6 +12,7 @@ from app.api import payments_google as pay
 from app.api import plans as plans_api
 from app.models.entities import User
 from app.services import google_play as gp
+from app.services import play_sync as sync
 
 PACKAGE = "com.mandivista.app"
 CONFIG = {
@@ -60,13 +61,20 @@ def _google_says(
 
 def _wire(monkeypatch, db, answer, acks: list):
     monkeypatch.setattr(pay, "get_db", lambda: db)
-    monkeypatch.setattr(pay, "get_active_config", lambda _db, _key: _async(CONFIG))
-    monkeypatch.setattr(pay, "fetch_subscription", lambda _c, token: _async(answer))
+    for mod in (pay, sync):
+        monkeypatch.setattr(mod, "get_active_config", lambda _db, _key: _async(CONFIG))
+        monkeypatch.setattr(mod, "fetch_subscription", lambda _c, token: _async(answer))
 
     async def fake_ack(config, product_id, token):
         acks.append((product_id, token))
 
     monkeypatch.setattr(pay, "acknowledge", fake_ack)
+
+
+def _google_now_says(monkeypatch, answer):
+    """Change what Google reports for a later refresh."""
+    for mod in (pay, sync):
+        monkeypatch.setattr(mod, "fetch_subscription", lambda _c, _t: _async(answer))
 
 
 def _async(value):
@@ -140,7 +148,7 @@ def test_one_purchase_token_cannot_unlock_two_accounts(monkeypatch):
 
 def test_a_purchase_carrying_someone_elses_account_id_is_refused(monkeypatch):
     db = AsyncMongoMockClient()["t"]
-    stranger = pay.obfuscated_account_id("someone-else")
+    stranger = sync.obfuscated_account_id("someone-else")
     _wire(monkeypatch, db, _google_says(account_id=stranger), [])
 
     with pytest.raises(HTTPException) as refused:
@@ -151,7 +159,7 @@ def test_a_purchase_carrying_someone_elses_account_id_is_refused(monkeypatch):
 def test_a_purchase_carrying_this_accounts_own_id_is_accepted(monkeypatch):
     db = AsyncMongoMockClient()["t"]
     user = _user()
-    _wire(monkeypatch, db, _google_says(account_id=pay.obfuscated_account_id(user.id)), [])
+    _wire(monkeypatch, db, _google_says(account_id=sync.obfuscated_account_id(user.id)), [])
     assert run(pay.verify(pay.VerifyIn(purchase_token="tok-abcdefghij", product_id="pro_monthly"), user))["plan"] == "pro"
 
 
@@ -160,8 +168,8 @@ def test_a_purchase_carrying_this_accounts_own_id_is_accepted(monkeypatch):
     [
         ("SUBSCRIPTION_STATE_PENDING", "not finished taking the payment"),
         ("SUBSCRIPTION_STATE_ON_HOLD", "could not take the payment"),
+        ("SUBSCRIPTION_STATE_PAUSED", "paused in Google Play"),
         ("SUBSCRIPTION_STATE_EXPIRED", "has ended"),
-        ("SUBSCRIPTION_STATE_CANCELED", "been cancelled"),
     ],
 )
 def test_a_payment_google_has_not_confirmed_grants_nothing(monkeypatch, state, words):
@@ -175,6 +183,46 @@ def test_a_payment_google_has_not_confirmed_grants_nothing(monkeypatch, state, w
         assert await db.subscriptions.count_documents({"plan": "pro"}) == 0
 
     run(go())
+
+
+def test_switching_off_auto_renewal_does_not_take_away_the_paid_period(monkeypatch):
+    """Google: "the user retains access to the content until the end of the current
+    billing cycle". Cutting a trader off the moment they switch off renewal would
+    take away something they have paid for."""
+    db = AsyncMongoMockClient()["t"]
+    user = _user()
+    _wire(monkeypatch, db, _google_says(state="SUBSCRIPTION_STATE_CANCELED", days=20), [])
+
+    async def go():
+        result = await pay.verify(pay.VerifyIn(purchase_token="tok-abcdefghij", product_id="pro_monthly"), user)
+        assert result["plan"] == "pro"
+        assert (await db.subscriptions.find_one({"user_id": user.id}))["plan"] == "pro"
+
+    run(go())
+
+
+def test_a_cancellation_whose_paid_period_has_run_out_grants_nothing(monkeypatch):
+    """Cancelling during an account hold leaves the state CANCELED with an expiry
+    already in the past. That trader is owed nothing."""
+    db = AsyncMongoMockClient()["t"]
+    _wire(monkeypatch, db, _google_says(state="SUBSCRIPTION_STATE_CANCELED", days=-3), [])
+
+    async def go():
+        with pytest.raises(HTTPException) as refused:
+            await pay.verify(pay.VerifyIn(purchase_token="tok-abcdefghij", product_id="pro_monthly"), _user())
+        assert refused.value.status_code == 402
+        assert await db.subscriptions.count_documents({"plan": "pro"}) == 0
+
+    run(go())
+
+
+def test_an_active_state_with_a_past_expiry_grants_nothing(monkeypatch):
+    """Google reports a past expiry during an account hold; the state alone is not enough."""
+    db = AsyncMongoMockClient()["t"]
+    _wire(monkeypatch, db, _google_says(days=-1), [])
+    with pytest.raises(HTTPException) as refused:
+        run(pay.verify(pay.VerifyIn(purchase_token="tok-abcdefghij", product_id="pro_monthly"), _user()))
+    assert refused.value.status_code == 402
 
 
 def test_a_product_that_is_not_one_of_our_plans_is_refused(monkeypatch):
@@ -221,9 +269,9 @@ def test_a_renewal_extends_the_plan_when_the_stored_expiry_has_run_out(monkeypat
             {"user_id": user.id},
             {"$set": {"expiry_date": datetime.now(timezone.utc) - timedelta(days=2)}},
         )
-        monkeypatch.setattr(pay, "fetch_subscription", lambda _c, _t: _async(_google_says(days=62)))
+        _google_now_says(monkeypatch, _google_says(days=62))
 
-        assert await pay.refresh_play_subscription(db, user.id) is True
+        assert await sync.refresh_subscription(db, user.id) is True
         sub = await db.subscriptions.find_one({"user_id": user.id})
         assert sub["expiry_date"].replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
 
@@ -237,10 +285,8 @@ def test_a_subscription_google_now_calls_expired_stops_renewing(monkeypatch):
 
     async def go():
         await pay.verify(pay.VerifyIn(purchase_token="tok-abcdefghij", product_id="pro_monthly"), user)
-        monkeypatch.setattr(
-            pay, "fetch_subscription", lambda _c, _t: _async(_google_says(state="SUBSCRIPTION_STATE_EXPIRED"))
-        )
-        assert await pay.refresh_play_subscription(db, user.id) is True
+        _google_now_says(monkeypatch, _google_says(state="SUBSCRIPTION_STATE_EXPIRED"))
+        assert await sync.refresh_subscription(db, user.id) is True
         assert (await db.subscriptions.find_one({"user_id": user.id}))["auto_renew"] is False
         assert (await db.play_purchases.find_one({"_id": "tok-abcdefghij"}))["entitled"] is False
 
@@ -258,8 +304,9 @@ def test_a_paid_trader_keeps_pro_when_google_cannot_be_reached(monkeypatch):
         async def unreachable(_config, _token):
             raise gp.PlayError("Google refused the service account.")
 
-        monkeypatch.setattr(pay, "fetch_subscription", unreachable)
-        assert await pay.refresh_play_subscription(db, user.id) is False
+        for mod in (pay, sync):
+            monkeypatch.setattr(mod, "fetch_subscription", unreachable)
+        assert await sync.refresh_subscription(db, user.id) is False
         assert (await db.subscriptions.find_one({"user_id": user.id}))["plan"] == "pro"
 
     run(go())
@@ -272,11 +319,7 @@ def test_changing_plan_supersedes_the_old_purchase_token(monkeypatch):
 
     async def go():
         await pay.verify(pay.VerifyIn(purchase_token="tok-monthlyaaa", product_id="pro_monthly"), user)
-        monkeypatch.setattr(
-            pay,
-            "fetch_subscription",
-            lambda _c, _t: _async(_google_says(product="pro_yearly", days=366, linked="tok-monthlyaaa")),
-        )
+        _google_now_says(monkeypatch, _google_says(product="pro_yearly", days=366, linked="tok-monthlyaaa"))
         await pay.verify(pay.VerifyIn(purchase_token="tok-yearlybbbb", product_id="pro_yearly"), user)
 
         assert (await db.play_purchases.find_one({"_id": "tok-monthlyaaa"}))["entitled"] is False
@@ -292,8 +335,9 @@ def test_a_trader_with_no_play_purchase_is_never_asked_about(monkeypatch):
     def must_not_be_called(*_args, **_kwargs):
         raise AssertionError("Google must not be asked about an account that never bought on Play")
 
-    monkeypatch.setattr(pay, "fetch_subscription", must_not_be_called)
-    assert run(pay.refresh_play_subscription(db, "cccccccccccccccccccccca")) is False
+    for mod in (pay, sync):
+        monkeypatch.setattr(mod, "fetch_subscription", must_not_be_called)
+    assert run(sync.refresh_subscription(db, "cccccccccccccccccccccca")) is False
 
 
 # ------------------------------------------------------------------ what the app is told
@@ -314,7 +358,7 @@ def test_the_app_is_told_the_product_ids_rather_than_hardcoding_them(monkeypatch
         assert body["play"]["product_monthly"] == "pro_monthly"
         assert body["play"]["product_yearly"] == "pro_yearly"
         # The id Google carries for this buyer is not the account id itself.
-        assert body["play"]["account_id"] == pay.obfuscated_account_id(user.id)
+        assert body["play"]["account_id"] == sync.obfuscated_account_id(user.id)
         assert user.id not in body["play"]["account_id"]
 
     run(go())
@@ -341,8 +385,21 @@ def test_a_damaged_service_account_file_is_explained_not_crashed():
         assert words in str(complaint.value)
 
 
-def test_only_running_or_grace_subscriptions_entitle_anyone():
-    assert gp.read_state({"subscriptionState": "SUBSCRIPTION_STATE_ACTIVE"})["entitled"] is True
-    assert gp.read_state({"subscriptionState": "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"})["entitled"] is True
+def test_entitlement_needs_both_a_good_state_and_a_paid_period_still_running():
+    def answer(state: str, days: int):
+        return _google_says(state=state, days=days)
+
+    for state in (
+        "SUBSCRIPTION_STATE_ACTIVE",
+        "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+        "SUBSCRIPTION_STATE_CANCELED",
+    ):
+        assert gp.read_state(answer(state, 10))["entitled"] is True, state
+        # The same state with the paid period behind us entitles nobody.
+        assert gp.read_state(answer(state, -1))["entitled"] is False, state
+
     for state in ("SUBSCRIPTION_STATE_PAUSED", "SUBSCRIPTION_STATE_EXPIRED", "SUBSCRIPTION_STATE_ON_HOLD", ""):
-        assert gp.read_state({"subscriptionState": state})["entitled"] is False
+        assert gp.read_state(answer(state, 10))["entitled"] is False, state
+
+    # No line items at all: Google has said nothing about an expiry.
+    assert gp.read_state({"subscriptionState": "SUBSCRIPTION_STATE_ACTIVE"})["entitled"] is False

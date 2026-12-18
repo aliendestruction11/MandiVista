@@ -84,7 +84,7 @@ Questions: support@mandivista.in
 | Personal info — Email address | Collected, optional (a business contact detail the user may add to their listing). |
 | Contacts — Contacts | Collected. **Optional**, off until the user turns it on. Purpose: app functionality (mutual-contact counts). Stored as one-way hashes; the phone book itself is never uploaded. Users can withdraw consent, which deletes every hash held for them. |
 | App activity — App interactions | Collected. Optional. Purpose: analytics, to fix what is slow or broken. |
-| Financial info — Purchase history | Collected. Required for a paid subscription. Purpose: app functionality, and invoices we are required to keep. Card details never reach our servers: payment is taken on Razorpay's hosted page. |
+| Financial info — Purchase history | Collected. Required for a paid subscription. Purpose: app functionality, and invoices we are required to keep. Card details never reach our servers. In the Android app the payment is taken by Google Play, and all we store is the purchase token Google gives us and what Google says about it; on the website it is taken on Razorpay's hosted page. |
 | Location | Not collected. The user types a city and state; no device location is read. |
 | Is all data encrypted in transit? | Yes, HTTPS throughout. |
 | Can users request data deletion? | Yes, from inside the app: Settings → Privacy → Delete my account, and the policy gives support@mandivista.in as well. |

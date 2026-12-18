@@ -69,7 +69,14 @@
           "defaultChannel": "default"
         }
       ],
-      "expo-iap"
+      [
+        "expo-iap",
+        {
+          "android": {
+            "store": "play"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

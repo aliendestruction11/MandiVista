@@ -6,7 +6,7 @@ POLICY_VERSION is stored on every consent record so an old consent can be matche
 text that was shown at the time.
 """
 
-POLICY_VERSION = "2026-12-12"
+POLICY_VERSION = "2026-12-18"
 CONTACT_EMAIL = "support@mandivista.in"
 GRIEVANCE_OFFICER = "Grievance Officer, MandiVista"
 
@@ -67,7 +67,8 @@ PRIVACY: list[tuple[str, list[str]]] = [
             "To run the app: sign you in, show your markets, send the alerts you set.",
             "To show your business in Connect, after our team approves it.",
             "To count mutual contacts, if you have turned that on.",
-            "To take payment for a Pro subscription, through our payment provider.",
+            "To take payment for a Pro subscription, through Google Play in the Android app or "
+            "our payment provider on the website, and to check with them that it went through.",
             "We do not sell personal data, and a paid plan never moves a business above a more "
             "relevant one in search.",
         ],
@@ -75,8 +76,10 @@ PRIVACY: list[tuple[str, list[str]]] = [
     (
         "Who else sees it",
         [
-            "Our payment provider, Razorpay, to process a subscription. Card and UPI details are "
-            "entered with them and never reach our servers.",
+            "Whoever takes the payment for a subscription. In the Android app that is Google "
+            "Play, because Google requires it; on our website it is Razorpay. Card and UPI "
+            "details are entered with them and never reach our servers. Where Google takes the "
+            "payment it tells us only that a subscription is running and when it ends.",
             "Our SMS provider, to deliver your one-time password.",
             "Our hosting and database providers, who store the data on our behalf in India.",
             "A government or court order, where the law requires it.",
@@ -171,9 +174,13 @@ TERMS: list[tuple[str, list[str]]] = [
             "Pro is sold as a monthly or yearly subscription at the price shown in the app at the "
             "time you subscribe. A discount applies for the life of that subscription unless stated "
             "otherwise.",
-            "Payments are taken by Razorpay. A subscription renews until you cancel it.",
+            "In the Android app, payment is taken by Google Play, which is what Google requires "
+            "of an app on the Play Store. On our website it is taken by Razorpay. A subscription "
+            "renews until you cancel it.",
             "You may cancel at any time, and Pro stays active until the end of the period you have "
-            "paid for. We do not refund part of a period, except where the law requires it.",
+            "paid for. A subscription bought through Google Play is cancelled in Google Play, and "
+            "refunds for it are Google's to give. We do not refund part of a period, except where "
+            "the law requires it.",
             "If a payment fails your account returns to the Free plan, and your data stays where it "
             "is.",
         ],

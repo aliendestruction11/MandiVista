@@ -64,6 +64,18 @@ def _aware(value: datetime | None) -> datetime | None:
 async def get_or_create_subscription(db: AsyncIOMotorDatabase, user_id: str) -> Subscription:
     doc = await db.subscriptions.find_one({"user_id": user_id})
     if doc:
+        # Google renews a Play subscription without telling us, and there is no
+        # Pub/Sub feed yet. Every entitlement check comes through here, so a
+        # Play-backed plan whose paid period looks finished is checked with Google
+        # here rather than only on the Plans screen — otherwise a trader who has
+        # just been charged again would be treated as Free everywhere else.
+        # Imported inside the function: play_sync writes subscriptions itself, and
+        # a module-level import would have the two modules importing each other.
+        from app.services.play_sync import needs_recheck, refresh_subscription
+
+        if needs_recheck(doc):
+            if await refresh_subscription(db, user_id):
+                doc = await db.subscriptions.find_one({"user_id": user_id}) or doc
         return Subscription.from_mongo(doc)
     sub = Subscription(user_id=user_id)
     result = await db.subscriptions.insert_one(sub.to_mongo())
