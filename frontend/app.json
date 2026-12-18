@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.marketdata.gciw32",
+      "bundleIdentifier": "com.mandivista.app",
       "infoPlist": {
         "NSContactsUsageDescription": "Match contacts to find mutual business connections",
         "NSPhotoLibraryUsageDescription": "Upload commodity photographs for the app"
@@ -22,7 +22,7 @@
         "backgroundColor": "#F8FAFC"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.marketdata.gciw32",
+      "package": "com.mandivista.app",
       "permissions": [
         "android.permission.READ_CONTACTS",
         "android.permission.READ_MEDIA_IMAGES",
