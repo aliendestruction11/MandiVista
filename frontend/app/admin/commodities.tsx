@@ -45,7 +45,9 @@ export default function AdminCommodities() {
 
   const pickAndUpload = async (commodityId: string) => {
     setMessage(null);
-    if (Platform.OS !== "web") {
+    // Android's own photo picker needs no permission, and asking for one would make Google
+    // review the app for broad photo access. Only iOS still gets the up-front check.
+    if (Platform.OS === "ios") {
       const current = await ImagePicker.getMediaLibraryPermissionsAsync();
       if (!current.granted) {
         if (!current.canAskAgain) {
