@@ -94,6 +94,25 @@ Questions: support@mandivista.in
 matching, asked for only after an in-app consent screen that explains it),
 `POST_NOTIFICATIONS` (price alerts), `INTERNET`.
 
+Libraries the app depends on ask Android for more than the app itself needs, and a
+built bundle carries whatever they declare unless it is blocked. The permissions
+below are therefore blocked in `frontend/app.json` (`android.blockedPermissions`),
+which strips them when the app is built. Verify any new one against the app's own
+behaviour before unblocking it.
+
+| Blocked | Came from | Why the app does not need it |
+| --- | --- | --- |
+| `CAMERA` | expo-image-picker | Photographs are chosen from the library; the app never opens the camera. |
+| `READ_MEDIA_IMAGES` | earlier app config | Android's own photo picker needs no permission. |
+| `WRITE_CONTACTS` | expo-contacts | Contacts are only read, never written. |
+| `RECORD_AUDIO` | a transitive library | Nothing in the app records sound. |
+| `USE_BIOMETRIC`, `USE_FINGERPRINT` | androidx.biometric | Login is by SMS code; no biometric unlock. |
+| `SYSTEM_ALERT_WINDOW` | React Native | The app draws nothing over other apps. |
+| `DUMP` | a transitive library | A diagnostic permission never granted to ordinary apps. |
+
+`READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE` are left in place: older
+Android versions still want them when a photograph is picked from the library.
+
 ## Closed testing track
 
 Play now requires a period of closed testing with real testers before a personal
