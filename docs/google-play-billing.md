@@ -96,6 +96,29 @@ Plans screen. The app asks Google what subscriptions that Google account holds
 and has the server verify each one. Google expects a subscription app to offer
 this.
 
+## If the first build fails
+
+The billing module is `expo-iap`, which pulls in Google's Play Billing Library
+9.1.0 — comfortably above the version 8 Google now requires for a new upload.
+What could not be proved without actually running a Gradle build:
+
+- `openiap-google` 4.4.2, which `expo-iap` wraps, is compiled with Kotlin 2.2,
+  while Expo SDK 54 builds with Kotlin 2.1.20. Kotlin's usual rule is that a
+  compiler reads metadata up to one minor version ahead of itself, so 2.1.20
+  should read it, and the library's own documentation claims SDK 54 support. It
+  was not possible to confirm this here.
+
+If a build fails with "was compiled with an incompatible version of Kotlin … the
+binary version of its metadata is 2.2.0", that is this and nothing else. The fix
+is to build with Kotlin 2.2, by adding `expo-build-properties` to the app config
+with `android.kotlinVersion` set to a 2.2 release. The alternative is to pin an
+older `expo-iap` whose Play Billing version is still 8 or above.
+
+Everything else was checked here: the module is picked up by Expo's autolinking,
+the store is pinned to Play, `com.android.vending.BILLING` comes from the
+library's own manifest, and the library declares no minimum compile SDK or
+Gradle plugin version.
+
 ## If the app is rejected over payments
 
 Check that the Android app is not showing any other way to pay. It must not name
