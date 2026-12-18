@@ -68,7 +68,8 @@
           "color": "#0F6B3A",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true

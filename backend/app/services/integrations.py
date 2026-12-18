@@ -51,6 +51,32 @@ INTEGRATIONS: dict[str, dict[str, Any]] = {
             }
         },
     },
+    "google_play": {
+        "label": "Google Play — Android subscriptions",
+        "purpose": (
+            "Sell Pro inside the Android app. Google Play's own billing is the only way "
+            "Play allows an app to charge for a subscription, so this is what Android "
+            "traders pay through. Razorpay stays for the web."
+        ),
+        "where": (
+            "Play Console → Monetise → Subscriptions for the product IDs. The key file comes "
+            "from Google Cloud → IAM & Admin → Service Accounts → Keys → Add key → JSON, and "
+            "that service account must then be granted access under Play Console → Users and "
+            "permissions."
+        ),
+        "providers": {
+            "google_play": {
+                "label": "Google Play Billing",
+                "fields": [
+                    _field("package_name", "Package name", hint="com.mandivista.app"),
+                    _field("service_account_json", "Service account key (JSON)", secret=True,
+                           hint="Paste the whole downloaded file, braces included."),
+                    _field("product_monthly", "Monthly subscription ID", hint="e.g. pro_monthly"),
+                    _field("product_yearly", "Yearly subscription ID", hint="e.g. pro_yearly"),
+                ],
+            }
+        },
+    },
     "sms": {
         "label": "SMS / OTP",
         "purpose": "Deliver login OTPs to traders. Until this is active, the OTP is shown on screen for development.",
@@ -381,6 +407,45 @@ async def _run_test(key: str, config: dict[str, Any]) -> tuple[bool, str]:
         if response.status_code in (401, 403):
             return False, "Razorpay rejected this key pair."
         return False, f"Razorpay returned {response.status_code}."
+
+    if key == "google_play":
+        from app.services.google_play import PlayError, access_token, parse_service_account
+
+        package = (config.get("package_name") or "").strip()
+        if not package:
+            raise IntegrationError("Enter the app's package name, e.g. com.mandivista.app")
+        if not (config.get("product_monthly") or "").strip():
+            raise IntegrationError("Enter the monthly subscription ID from Play Console")
+        try:
+            account = parse_service_account(config["service_account_json"])
+            token = await access_token(account)
+        except PlayError as error:
+            return False, str(error)
+
+        # Reads the app's subscription list: it confirms the key, the package name and
+        # the Play Console link in one call, and changes nothing.
+        async with httpx.AsyncClient(timeout=25) as client:
+            response = await client.get(
+                f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{package}/monetization/subscriptions",
+                params={"pageSize": 1},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        if response.status_code == 200:
+            found = len(response.json().get("subscriptions") or [])
+            if found:
+                return True, "Google Play accepted the key and can see this app's subscriptions."
+            return True, (
+                "Google Play accepted the key, but this app has no subscriptions yet. "
+                "Create them under Monetise → Subscriptions."
+            )
+        if response.status_code in (401, 403):
+            return False, (
+                "Google accepted the key but refused this app. Grant the service account access "
+                "in Play Console → Users and permissions, then test again."
+            )
+        if response.status_code == 404:
+            return False, f"Google Play has no app with the package name {package}."
+        return False, f"Google Play returned {response.status_code}."
 
     if key == "sms" and provider == "msg91":
         async with httpx.AsyncClient(timeout=20) as client:

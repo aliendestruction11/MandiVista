@@ -41,6 +41,7 @@ from app.api import (  # noqa: E402
     notifications,
     onboarding,
     payments,
+    payments_google,
     plans,
     profile,
     reference,
@@ -143,6 +144,9 @@ async def health():
         "sms_provider": sms.name,
         "ai_provider": ai.name,
         "payments": "razorpay" if await get_active_config(get_db(), "razorpay") else "not_connected",
+        "android_payments": (
+            "google_play" if await get_active_config(get_db(), "google_play") else "not_connected"
+        ),
     }
 
 
@@ -170,6 +174,7 @@ api_router.include_router(admin_outlook.router)
 api_router.include_router(media.router)
 api_router.include_router(integrations.router)
 api_router.include_router(payments.router)
+api_router.include_router(payments_google.router)
 api_router.include_router(legal.router)
 
 app.include_router(api_router)

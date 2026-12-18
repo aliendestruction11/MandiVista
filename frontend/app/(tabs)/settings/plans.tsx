@@ -9,6 +9,15 @@ import { AppButton } from "@/src/components/AppButton";
 import { SettingsCard, SettingsNote, SettingsShell } from "@/src/components/SettingsShell";
 import { useToast } from "@/src/components/Toast";
 import { useI18n } from "@/src/i18n";
+import {
+  PLAY_CANCELLED,
+  buyPlaySubscription,
+  existingPlayPurchases,
+  fetchPlayOffers,
+  finishPlayPurchase,
+  playBillingAvailable,
+  type PlayOffer,
+} from "@/src/payments/playBilling";
 import { colors, fonts, radius, spacing } from "@/src/theme/tokens";
 
 export default function PlansScreen() {
@@ -21,6 +30,17 @@ export default function PlansScreen() {
   const [code, setCode] = useState("");
   const [coupon, setCoupon] = useState<any>(null); // server quote for the typed code
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [playOffers, setPlayOffers] = useState<Record<string, PlayOffer>>({});
+
+  // Google requires a Play-distributed app to charge through Play's own billing, so
+  // Android buys through Google and never through Razorpay. Where Play is not
+  // connected yet, the Android app simply sells nothing rather than steering the
+  // trader somewhere Google does not allow.
+  const androidStore = Platform.OS === "android";
+  const playReady = androidStore && Boolean(data?.play?.enabled) && playBillingAvailable();
+  const canBuy = androidStore ? playReady : Platform.OS === "web" && Boolean(data?.payments_enabled);
+  const skuFor = (billingCycle: "monthly" | "yearly") =>
+    (billingCycle === "monthly" ? data?.play?.product_monthly : data?.play?.product_yearly) || "";
 
   const load = useCallback(async () => {
     try {
@@ -35,6 +55,25 @@ export default function PlansScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Google's own localised prices. They are what the trader is actually charged,
+  // taxes included, so they are shown in place of our catalogue figures.
+  useEffect(() => {
+    if (!playReady) return;
+    const skus = [data?.play?.product_monthly, data?.play?.product_yearly].filter(Boolean) as string[];
+    let cancelled = false;
+    fetchPlayOffers(skus)
+      .then((offers) => {
+        if (cancelled) return;
+        setPlayOffers(Object.fromEntries(offers.filter((o) => o.sku).map((o) => [o.sku, o])));
+      })
+      .catch(() => {
+        // Google Play unreachable; our own prices stay on screen.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [playReady, data?.play?.product_monthly, data?.play?.product_yearly]);
 
   const startTrial = async () => {
     setWorking(true);
@@ -69,7 +108,67 @@ export default function PlansScreen() {
     if (code.trim()) applyCode();
   }, [cycle]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Buy Pro through Google Play, then let the server check it with Google. */
+  const upgradeThroughPlay = async () => {
+    const sku = skuFor(cycle);
+    if (!sku) {
+      toast.show("This plan is not set up in Google Play yet.", "info");
+      return;
+    }
+    setWorking(true);
+    try {
+      const purchase = await buyPlaySubscription({
+        sku,
+        offerToken: playOffers[sku]?.offerToken ?? null,
+        accountId: data?.play?.account_id ?? "",
+      });
+      // Nothing is granted on the app's say-so: the server asks Google.
+      await api("/payments/google/verify", {
+        method: "POST",
+        auth: true,
+        body: { purchase_token: purchase.purchaseToken, product_id: purchase.productId },
+      });
+      await finishPlayPurchase(purchase);
+      toast.show("Pro is now active", "success");
+      load();
+    } catch (error: any) {
+      if (error?.message !== PLAY_CANCELLED) {
+        toast.show(error?.message ?? t("common.error"), "error");
+      }
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  /** Give back a plan Google already holds, after a reinstall or a new phone. */
+  const restoreFromPlay = async () => {
+    setWorking(true);
+    try {
+      const held = await existingPlayPurchases();
+      const ours = held.filter((p) => p.productId === skuFor("monthly") || p.productId === skuFor("yearly"));
+      if (ours.length === 0) {
+        toast.show("Google Play has no MandiVista subscription on this account.", "info");
+        return;
+      }
+      for (const purchase of ours) {
+        await api("/payments/google/verify", {
+          method: "POST",
+          auth: true,
+          body: { purchase_token: purchase.purchaseToken, product_id: purchase.productId },
+        });
+        await finishPlayPurchase(purchase);
+      }
+      toast.show("Pro restored", "success");
+      load();
+    } catch (error: any) {
+      toast.show(error?.message ?? t("common.error"), "error");
+    } finally {
+      setWorking(false);
+    }
+  };
+
   const upgrade = async (planKey: string) => {
+    if (androidStore) return upgradeThroughPlay();
     setWorking(true);
     try {
       const order = await api<any>("/payments/subscribe", {
@@ -160,6 +259,8 @@ export default function PlansScreen() {
             const list = cycle === "monthly" ? plan.monthly : plan.yearly;
             const offer = plan.key === "pro" ? (coupon ?? (cycle === "monthly" ? plan.offer_monthly : plan.offer_yearly)) : null;
             const price = offer && offer.final_price < list ? offer.final_price : list;
+            // On Android the trader pays Google, so Google's price is the true one.
+            const playPrice = plan.key === "pro" ? playOffers[skuFor(cycle)]?.displayPrice : undefined;
             return (
               <SettingsCard key={plan.key} testID={`plan-card-${plan.key}`}>
                 <View style={styles.planHead}>
@@ -174,14 +275,14 @@ export default function PlansScreen() {
                   ) : null}
                 </View>
                 <Text style={styles.planPrice}>
-                  {price === 0 ? "Free" : `₹${price.toLocaleString("en-IN")}`}
+                  {price === 0 ? "Free" : (playPrice || `₹${price.toLocaleString("en-IN")}`)}
                   {price === 0 ? "" : (
                     <Text style={styles.planCycle}>
                       {cycle === "monthly" ? t("settings.perMonth") : t("settings.perYear")}
                     </Text>
                   )}
                 </Text>
-                {price < list ? (
+                {price < list && !playPrice ? (
                   <View testID="plan-offer" style={styles.offerRow}>
                     <Text style={styles.offerWas}>₹{list.toLocaleString("en-IN")}</Text>
                     <View style={styles.offerTag}>
@@ -191,7 +292,7 @@ export default function PlansScreen() {
                     </View>
                   </View>
                 ) : null}
-                {plan.key === "pro" && !current ? (
+                {plan.key === "pro" && !current && !androidStore ? (
                   <View style={styles.codeBlock}>
                     <View style={styles.codeRow}>
                       <TextInput
@@ -223,7 +324,7 @@ export default function PlansScreen() {
                     <Text style={styles.limitText}>{limit}</Text>
                   </View>
                 ))}
-                {plan.key !== "free" && !current ? (
+                {plan.key !== "free" && !current && canBuy ? (
                   <AppButton
                     testID={`plan-choose-${plan.key}`}
                     label={`Choose ${plan.name}`}
@@ -245,7 +346,26 @@ export default function PlansScreen() {
             />
           ) : null}
 
-          <SettingsNote testID="plans-payments-note" text={data.payments_note} />
+          {playReady ? (
+            <AppButton
+              testID="plans-restore-play"
+              label="Restore a purchase"
+              variant="outline"
+              loading={working}
+              onPress={restoreFromPlay}
+            />
+          ) : null}
+
+          <SettingsNote
+            testID="plans-payments-note"
+            text={
+              androidStore
+                ? playReady
+                  ? "Pro is bought through Google Play. Google handles the payment, the renewals and any refund, and your plan starts as soon as Google confirms it."
+                  : "Pro cannot be bought in the app yet."
+                : data.payments_note
+            }
+          />
           <SettingsNote text="Pro improves how often your profile is seen. It never moves you up search results — relevance is not for sale." />
         </>
       ) : null}

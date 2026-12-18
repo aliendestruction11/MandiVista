@@ -288,6 +288,10 @@ class Subscription(BaseDocument):
     expiry_date: Optional[datetime] = None
     auto_renew: bool = False
     payment_reference: Optional[str] = None
+    #: "razorpay" for a web purchase, "google_play" for one made inside the Android
+    #: app. Play purchases are re-checked against Google, so the token is kept.
+    payment_source: Optional[Literal["razorpay", "google_play"]] = None
+    play_purchase_token: Optional[str] = None
     trial_status: TrialStatus = "eligible"
     trial_start: Optional[datetime] = None
     trial_expiry: Optional[datetime] = None

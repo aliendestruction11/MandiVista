@@ -5,6 +5,8 @@ payment once the gateway is connected, so `upgrade` reports what is missing inst
 granting entitlements the user has not paid for.
 """
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import get_current_user
@@ -17,11 +19,22 @@ from app.services.entitlements import (
     get_or_create_subscription,
     start_pro_trial,
 )
+from app.api.payments_google import obfuscated_account_id, refresh_play_subscription
 from app.services.integrations import get_active_config
 from app.services.pricing import get_pricing, quote
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/plans", tags=["plans"])
+
+
+def _play_expiry_lapsed(sub) -> bool:
+    """Whether a Play-backed plan looks finished and so is worth re-checking with Google."""
+    if not sub.play_purchase_token or not sub.expiry_date:
+        return True
+    expiry = sub.expiry_date
+    if not expiry.tzinfo:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return expiry <= datetime.now(timezone.utc)
 
 PLAN_CATALOGUE = [
     {
@@ -64,8 +77,14 @@ PLAN_CATALOGUE = [
 async def list_plans(user: User = Depends(get_current_user)):
     db = get_db()
     sub = await get_or_create_subscription(db, user.id)
+    # Google renews a Play subscription without telling us, so a Play-backed plan that
+    # looks finished is checked with Google before the trader is shown as Free.
+    if sub.play_purchase_token and _play_expiry_lapsed(sub):
+        if await refresh_play_subscription(db, user.id):
+            sub = await get_or_create_subscription(db, user.id)
     ent = entitlements(sub)
     payments_enabled = bool(await get_active_config(db, "razorpay"))
+    play = await get_active_config(db, "google_play")
     pricing = await get_pricing(db)
     quotes = {c: await quote(db, c) for c in ("monthly", "yearly")}
     catalogue = [
@@ -86,6 +105,14 @@ async def list_plans(user: User = Depends(get_current_user)):
         "plans": catalogue,
         "trial_available": sub.trial_status == "eligible" and pricing["trial_days"] > 0,
         "payments_enabled": payments_enabled,
+        # What the Android app needs to start a Play purchase. The product IDs come
+        # from Play Console through the admin panel so the app never hardcodes them.
+        "play": {
+            "enabled": bool(play),
+            "product_monthly": (play or {}).get("product_monthly") or "",
+            "product_yearly": (play or {}).get("product_yearly") or "",
+            "account_id": obfuscated_account_id(user.id) if play else "",
+        },
         "payments_note": (
             "Pay securely through Razorpay. Your plan starts the moment Razorpay confirms the payment."
             if payments_enabled

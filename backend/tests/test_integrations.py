@@ -21,7 +21,7 @@ from conftest import API, unique_mobile
 ADMIN_TOKEN_CACHE = os.path.join(tempfile.gettempdir(), "mv_admin_token.json")
 ADMIN_MOBILE = "9999000001"
 
-KEYS = ["razorpay", "sms", "ai", "whatsapp", "market_data", "export_data"]
+KEYS = ["razorpay", "google_play", "sms", "ai", "whatsapp", "market_data", "export_data"]
 
 
 def _session(mobile: str) -> dict:
